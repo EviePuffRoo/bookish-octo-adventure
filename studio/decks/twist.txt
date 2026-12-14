@@ -1,0 +1,16 @@
+the controls slowly drift and must be re-learned
+you can only see what you have touched
+every action is permanent, nothing resets
+score is the currency you spend to act
+the UI itself is the level
+time moves only when you move
+the obstacle is a replay of your previous attempt
+sound carries the key information
+one button only
+the camera is a character with its own will
+failing changes the world instead of restarting it
+you play the level, not the hero
+the goal is to lose slowly and beautifully
+two systems share one input
+the map is drawn by the player as they go
+everything you collect makes you worse at something
