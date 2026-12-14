@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: styled
+Status: building M1
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -40,3 +40,14 @@ Status: styled
 - **Feel:** the needle dips back 3° before each sweep (anticipation), the sweep eases in (quadratic), and on release it springs back with an overshoot (easeOutBack) and a 2-cycle settle. Plots ink in with stroke reveal. Never instant.
 - **Signature moment: the sprout.** On a correct lock, the vine leaves the dial as one continuous green ballpoint stroke. It runs along graph-paper lines and snaps to grid intersections with a small wobble, crossing the page into its plot over ~1.2s (accelerate, then slow). There it curls into a spiral tendril, ends in a gloop, and two hatched leaves unfurl (scale 0→1.1→1). The receipt chatters out the same seed's line at the same moment.
 - **Banned-default check:** no vignette, particles, emoji, plain shapes, glow or box-shadow. Leaves and gloops replace bursts, and the stamp replaces any modal.
+
+## Milestones  (owner: Producer, human approves)
+- [x] M1 core verb playable: hold to sweep the needle, release to lock, hidden pitch, lock/weed outcomes; placeholder art already ballpoint-on-graph-paper
+- [ ] M2 UI home: catalogue plate, dial, plots, frost line, receipt; start note, pause pen and end stamp as in-world moments
+- [ ] M3 juice, sound, polish: the sprout signature moment, needle easing, stroke reveals, sound
+
+## Change Requests  (anyone appends; only the human resolves)
+- 
+
+## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 
