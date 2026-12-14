@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: M3 built
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -50,5 +50,6 @@ Status: M3 built
 - 2026-12-14 RESOLVED (human): keep the builder's frost timing (100s season, −8s each season, 55s floor) and weeds clearing each season. May revisit.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-14 (M3): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Frost hatching and dashed line now work. The sprout is weak: a straight vertical vine crosses the dial and plot grid, and its leaves are sticks. 3 of 3 locks grew weeds. The receipt clips ("middl"), sits low under the slot, and prints "100 weeds" in the Hz column. The right half of the page is empty. Fixes: route the vine along the grid with real leaves; fix the receipt; check the lock tolerance.
 - 2026-12-14: Fidelity 4, UI home 4, Distinctness 4, Feel 2, Hook 2. Paper, ink and type match the spec. The frost line and hatching are missing, and the margin note is clipped. The needle never animates, the dial overlaps plot 9, and the receipt sits bottom-left, not at the right edge. Both locks grew weeds, so no sprout was seen. Fixes: needle sweep, wobble and spring; check that a lock can succeed; sprout vine (M3); frost line; layout fixes.
 - 
