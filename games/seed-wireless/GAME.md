@@ -11,3 +11,32 @@ Status: pitch
 ## Rules  (owner: /pitch, ≤150 words)
 - Goal / fail state / what changes over a run: Each season brings a seed order (a catalogue page of varieties). Every seed hums at a hidden frequency on the dial, and the wobble in the ink line and the hum grow stronger as the needle gets close. Lock on pitch and the seed sprouts a vine in a graph-paper plot. Lock off pitch and a weed takes the plot. The receipt prints one line per seed: variety, Hz, and "vigorous / middling / weeds". A season ends when the order is filled. You lose the run when weeds take half the plots or the frost line (the season clock) reaches the bottom of the page. Later seasons narrow the tolerance and add drifting seeds whose note slides, plus heirloom seeds that need two locks for a harmonic.
 - Controls: a single button (Space, click or tap). Hold it and the needle sweeps up the dial, speeding up as it goes. Release it and the needle locks, then springs back with easing. Nothing else.
+
+## Look & UI  (owner: /style)
+- **Medium, how it's rendered (Canvas 2D, landscape 16:10, scales to fit):**
+  - Graph paper: fill paper colour, then 1px grid every 12px in grid colour at 45% alpha, every 5th line at 90%. Add 400 random 1–3px paper flecks (grid colour, 8% alpha) once, cached to an offscreen canvas. Slight 0.4° page rotation so it reads as a sheet on a desk.
+  - Ballpoint ink: every line is a polyline with ±0.6px perpendicular jitter, width 1.1–1.8px driven by slow noise (pen pressure), a 2.5px ink "gloop" dot where a stroke starts or stops, and a 1-in-40 chance of a 2–4px skip gap. No solid fills: shapes are filled with 45° hatching clipped to the path (spacing 3px, dense = darker). Strokes are revealed over time (draw by arc length), never popped in.
+  - Receipt: a carbon-copy slip, paper colour with a 6% white wash, torn edge at the top as a zigzag path; text in blue ink at 85% alpha with 1px offset ghosting (carbon smudge). Its shadow is 3 hatched lines along one edge, never a blur.
+- **Palette (mood: Victorian seed catalogue):**
+  - `#EFE8D6` aged cream: graph paper and receipt
+  - `#A9C3B6` faded sage: grid lines, frost hatching, flecks
+  - `#23408E` ballpoint blue: dial, needle, text, receipt print, seed drawings
+  - `#3D6B35` green ballpoint: vines, leaves, "vigorous"
+  - `#A8432A` madder red (chromolithograph ink): weeds, frost line, rubber stamps, warnings
+- **Fonts (Google Fonts, fallbacks `serif` / `cursive` / `monospace` only):**
+  - *IM Fell English*: catalogue headings and variety names; it's a revival of 17th-c. Fell types that Victorian printers still used, so it reads as a real catalogue plate.
+  - *Reenie Beanie*: handwritten margin notes; it looks like quick ballpoint scrawl, matching the medium.
+  - *Cutive Mono*: receipt lines; a typewriter face that suits a shop's duplicate slip.
+- **UI home (everything is on the page; nothing floats over it):**
+  - Title: top margin of the page, "Seed Wireless" in IM Fell with "— Season I" handwritten after it; a pen underline draws itself left→right (600ms, ease-out) at season start.
+  - Seed order: top-left, a catalogue plate (hatched engraving of the seed packet + variety name in IM Fell). The next seed slides in from the left like a page turned under (ease-in-out, 400ms); locked seeds get a pen tick.
+  - Dial (the only control): bottom-centre, a semicircular crystal-radio dial sketched in blue, hand-drawn tick marks with Hz numbers in Reenie Beanie. The needle is a pen line; its wobble amplitude grows as it nears the hidden pitch.
+  - Plots / health: centre-right, a 4×3 block of graph-paper plots ruled in double lines. Weeds are madder scribbles (tight random loops). A madder pencil tick in the right margin marks the halfway count; weeds are tallied beside it in gate-tally marks.
+  - Timer: the frost line, a madder dashed line that crawls down from the top edge; everything above it gets sage hatching (frosted). Each frost hatch line draws itself as it advances.
+  - Score: the receipt, feeding up out of a slot drawn at the page's right edge. Each lock prints one line (variety · Hz · vigorous/middling/weeds) in 6 stepped jerks with a 1px curl at the top; a "vigour" subtotal is reprinted under each line.
+  - Start: no prompt screen. The needle trembles at rest; a handwritten note "hold to listen →" with a drawn arrow points at the dial knob.
+  - Pause (Esc or window blur): a drawn ballpoint pen rolls in and lies across the dial (ease-out roll, 500ms) with "— resting —" scrawled under it. Holding the button rolls it off.
+  - Run end: the receipt tears along a zigzag, drops and slides to page centre (gravity, then friction), and a rubber stamp thuds onto it at −8° in madder: "FROSTED" or "WEEDED", with the season reached. It squashes 6% on impact and settles. Under it is handwritten "hold to sow again"; holding turns to a fresh sheet (page-curl wipe, 700ms).
+- **Feel:** the needle dips back 3° before each sweep (anticipation), the sweep eases in (quadratic), and on release it springs back with an overshoot (easeOutBack) and a 2-cycle settle. Plots ink in with stroke reveal. Never instant.
+- **Signature moment: the sprout.** On a correct lock, the vine leaves the dial as one continuous green ballpoint stroke. It runs along graph-paper lines and snaps to grid intersections with a small wobble, crossing the page into its plot over ~1.2s (accelerate, then slow). There it curls into a spiral tendril, ends in a gloop, and two hatched leaves unfurl (scale 0→1.1→1). The receipt chatters out the same seed's line at the same moment.
+- **Banned-default check:** no vignette, particles, emoji, plain shapes, glow or box-shadow. Leaves and gloops replace bursts, and the stamp replaces any modal.
