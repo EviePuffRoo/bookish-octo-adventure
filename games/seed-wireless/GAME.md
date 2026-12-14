@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: pitch
+Status: styled
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
