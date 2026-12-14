@@ -1,5 +1,5 @@
 // Usage: node studio/shot.mjs games/<slug> [outDir]
-// Saves 3 small screenshots (title, ~3s in, ~8s in) and prints console errors.
+// Saves 4 small screenshots (title, ~3s in, mid-hold, ~8s in) and prints console errors.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import path from 'node:path';
@@ -18,6 +18,10 @@ await page.screenshot({ path: path.join(out, '1-title.png') });
 await page.mouse.click(480, 300); await page.keyboard.press('Space');
 await page.waitForTimeout(3000);
 await page.screenshot({ path: path.join(out, '2-early.png') });
+// Hold-to-act games: capture mid-hold, then release.
+await page.keyboard.down('Space'); await page.waitForTimeout(900);
+await page.screenshot({ path: path.join(out, '2b-hold.png') });
+await page.keyboard.up('Space'); await page.waitForTimeout(600);
 for (const k of ['ArrowLeft','ArrowRight','ArrowUp','Space']) { await page.keyboard.press(k); await page.waitForTimeout(400); }
 await page.waitForTimeout(5000);
 await page.screenshot({ path: path.join(out, '3-mid.png') });
