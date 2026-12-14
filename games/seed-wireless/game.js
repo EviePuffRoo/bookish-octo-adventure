@@ -79,13 +79,33 @@ function nextSeed(){G.plateT=0;G.target=0.08+Math.random()*0.84;G.state='idle';G
 const hzOf=p=>Math.round(HZ_MIN+p*(HZ_MAX-HZ_MIN));
 const tolFrac=()=>G.tol/(HZ_MAX-HZ_MIN);
 
+// ---- sound (WebAudio, synthesised) ----
+let AC=null,humA,humB,humG;
+function audio(){if(AC)return AC;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}
+  humG=AC.createGain();humG.gain.value=0;humG.connect(AC.destination);
+  humA=AC.createOscillator();humB=AC.createOscillator();humA.type='sine';humB.type='triangle';
+  const gb=AC.createGain();gb.gain.value=.5;humA.connect(humG);humB.connect(gb);gb.connect(humG);humA.start();humB.start();return AC}
+function tone(f,t0,dur,type='sine',vol=.12,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05)}
+function sfxLock(grade){if(!AC)return;
+  if(grade==='weeds'){tone(110,0,.45,'sawtooth',.08,70);tone(117,0,.45,'square',.04,66)}
+  else{const b=grade==='vigorous'?[523.25,659.25,783.99]:[440,523.25];b.forEach((f,i)=>tone(f,.05+i*.09,.9,'sine',.12));}
+  for(let i=0;i<6;i++)tone(1800+hash(i)*600,.08+i*.075,.03,'square',.025)} // receipt chatter
+function sfxStamp(){tone(90,0,.35,'sine',.3,40);tone(300,0,.08,'square',.05,100)}
+function sfxFrost(){tone(70,0,.7,'triangle',.1,45)}
+function updateHum(){if(!AC||!humG)return;const t=AC.currentTime,sw=G.state==='sweep'&&!paused&&!G.over;
+  const f=220+G.pos*440,ft=220+G.target*440,prox=clamp(1-Math.abs(G.pos-G.target)/0.15,0,1);
+  humB.frequency.setTargetAtTime(f,t,.03);humA.frequency.setTargetAtTime(ft,t,.03);
+  humG.gain.setTargetAtTime(sw?0.015+prox*prox*0.13:0,t,.04)}
+
 // ---- input ----
 let down=false;
 function setPause(on){
   if(on===paused||G.over||wipe)return;paused=on;
   if(on){down=false;if(G.state==='dip'||G.state==='sweep'){G.state='idle';G.pos=0}pen={t:0,mode:'in'}}
   else pen={t:0,mode:'out'}}
-function press(){if(down)return;down=true;
+function press(){audio();if(AC&&AC.state==='suspended')AC.resume();if(down)return;down=true;
   if(wipe)return;
   if(paused){setPause(false);return}
   if(G.over){if(G.over.t>1.2)wipe={t:0,done:false};return}
@@ -101,7 +121,7 @@ addEventListener('pointerup',release);addEventListener('pointercancel',release);
 function lock(){
   G.lockPos=G.pos;G.state='locked';G.lockT=0;
   const d=Math.abs(G.pos-G.target),t=tolFrac();
-  const grade=d<=t?'vigorous':d<=t*2.2?'middling':'weeds';
+  const grade=d<=t?'vigorous':d<=t*2.2?'middling':'weeds';sfxLock(grade);
   const i=G.idx,col=i%4,row=Math.floor(i/4);
   const plot={col,row,grade,name:G.order[i],hz:hzOf(G.pos),born:G.time,seed:Math.floor(Math.random()*1000)+1};
   plot.vine=makeVine(plot);
@@ -119,24 +139,32 @@ function makeVine(p){
   }
   const h=p.grade==='vigorous'?PLOT.h-30:PLOT.h*0.5,pts=[];
   for(let i=0;i<=24;i++){const t=i/24;pts.push([cx+Math.sin(t*5+p.seed)*8*t,by-t*h])}
+  const grow=pts.slice();
   const top=pts[pts.length-1];const sp=[];for(let i=0;i<=30;i++){const a=i*0.5,r=1+i*0.35;sp.push([top[0]+Math.cos(a)*r-r*0+0,top[1]-6+Math.sin(a)*r])}
   const leaves=[0.35,0.62].map((t,k)=>{const b=pts[Math.round(t*24)],s=k?1:-1;return{x:b[0],y:b[1],s,sz:p.grade==='vigorous'?1:0.7}});
-  return{kind:'vine',pts:pts.concat(sp),leaves};
+  // sprout: leaves the dial knob, runs along grid lines, snapping to intersections, up a gap to the plot
+  const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(o.x-6),route=[[DIAL.cx,DIAL.cy-16],[sn(DIAL.cx),sn(DIAL.cy-60)],[gapX,sn(DIAL.cy-60)],[gapX,sn(by)],[pts[0][0],sn(by)],pts[0]];
+  const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
+    for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*3.2;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
+      trav.push([a[0]+dx*j/k-dy/n*w,a[1]+dy*j/k+dx/n*w])}}
+  const plen=a=>{let l=0;for(let i=1;i<a.length;i++)l+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);return l};
+  const L1=plen(trav),L2=plen(pts.concat(sp));
+  return{kind:'vine',pts:trav.concat(pts.concat(sp)),leaves,L1,L2};
 }
 
 // ---- update ----
-function update(dt){
+function update(dt){updateHum();
   if(wipe){wipe.t+=dt;if(!wipe.done&&wipe.t>0.35){newRun();wipe.done=true}if(wipe.t>0.7)wipe=null}
   if(pen.mode!=='none'){pen.t+=dt;if(pen.mode==='out'&&pen.t>0.5)pen={t:0,mode:'none'}}
   if(paused)return;
   G.time+=dt;G.sT+=dt;G.plateT=Math.min(1,G.plateT+dt/0.4);
-  if(G.over){G.over.t+=dt;return}
-  G.frostT+=dt;if(G.frostT>=G.frostDur){G.frostT=G.frostDur;G.over={t:0,kind:'FROSTED'};return}
+  if(G.over){G.over.t+=dt;if(!G.over.snd&&G.over.t>1.0){G.over.snd=1;sfxStamp()}return}
+  G.frostT+=dt;if(G.frostT>=G.frostDur){G.frostT=G.frostDur;G.over={t:0,kind:'FROSTED',snd:0};return}
   if(G.state==='dip'){G.holdT+=dt;G.pos=-0.03*Math.sin(Math.min(1,G.holdT/0.12)*Math.PI/2)*1; if(G.holdT>0.12){G.state='sweep';G.pos=0;G.sweepT=0}}
   else if(G.state==='sweep'){G.sweepT+=dt;G.vel=0.14+0.55*G.pos*G.pos+0.25*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
   else if(G.state==='locked'){G.lockT+=dt;
     if(G.lockT>1.5){ // done
-      if(G.weeds>=PLOTS/2){G.over={t:0,kind:'WEEDED'};return}
+      if(G.weeds>=PLOTS/2){G.over={t:0,kind:'WEEDED',snd:0};return}
       if(G.idx>=PLOTS){newSeason(false);return}
       nextSeed();
     }}
@@ -144,7 +172,7 @@ function update(dt){
 function needlePos(){
   if(G.state==='locked'){const k=clamp((G.lockT-0.5)/0.7,0,1);
     if(G.lockT<0.5)return G.lockPos;
-    const e=easeOutBack(k);return G.lockPos*(1-e)}
+    const e=easeOutBack(k);return G.lockPos*(1-e)+0.025*Math.exp(-4*k)*Math.sin(4*Math.PI*k)}
   if(G.state==='idle')return G.pos+(noise(G.time*5)-.5)*0.012;
   return G.pos;
 }
@@ -178,14 +206,18 @@ function drawDial(){
 function drawPlots(){
   for(let r=0;r<3;r++)for(let c=0;c<4;c++){
     const o=plotRect(c,r),x=o.x,y=o.y;
-    ink(poly([[x,y],[x+PLOT.w,y],[x+PLOT.w,y+PLOT.h],[x,y+PLOT.h],[x,y]]),BLUE,300+r*4+c,1,1.3);
-    ink(poly([[x+4,y+4],[x+PLOT.w-4,y+4],[x+PLOT.w-4,y+PLOT.h-4],[x+4,y+PLOT.h-4],[x+4,y+4]]),BLUE,350+r*4+c,1,.9);
+    const rv=easeOut(clamp((G.sT-0.15*(r*4+c)*0.4)/0.6,0,1));
+    ink(poly([[x,y],[x+PLOT.w,y],[x+PLOT.w,y+PLOT.h],[x,y+PLOT.h],[x,y]]),BLUE,300+r*4+c,rv,1.3);
+    ink(poly([[x+4,y+4],[x+PLOT.w-4,y+4],[x+PLOT.w-4,y+PLOT.h-4],[x+4,y+PLOT.h-4],[x+4,y+4]]),BLUE,350+r*4+c,rv,.9);
   }
   for(const p of G.plots){
-    const t=clamp((G.time-p.born-0.1)/1.1,0,1),e=easeOut(t),v=p.vine;
+    const v=p.vine,age=G.time-p.born;
+    let t=clamp((age-0.1)/1.1,0,1),e=easeOut(t);
+    if(v.kind==='vine'){const a1=easeIO(clamp(age/1.2,0,1)),a2=easeOut(clamp((age-1.2)/0.9,0,1));
+      e=(v.L1*Math.min(1,a1)+v.L2*a2)/(v.L1+v.L2);t=clamp((age-2.0)/0.4,0,1)*0.3+0.7;t=age<2.0?0:t}
     if(v.kind==='weed'){ink(v.pts,MADDER,p.seed,e,1.4,.8)}
     else{ink(v.pts,GREEN,p.seed,e,1.7);
-      const lt=clamp((t-.7)/.3,0,1),sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
+      const lt=v.kind==='vine'?clamp((age-2.0)/0.5,0,1):0,sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
       if(lt>0)for(const l of v.leaves){const s=sc*l.sz,pp=[];
         for(let i=0;i<=12;i++){const u=i/12*Math.PI;pp.push([l.x+l.s*Math.sin(u)*22*s*Math.cos(0.5)+l.s*i/12*30*s,l.y-i/12*14*s-Math.sin(u)*7*s])}
         for(let i=12;i>=0;i--){const u=i/12*Math.PI;pp.push([l.x+l.s*(i/12*30*s-Math.sin(u)*6*s),l.y-i/12*14*s+Math.sin(u)*7*s])}
