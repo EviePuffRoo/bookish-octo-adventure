@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: playtested
+Status: building M2
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -43,7 +43,7 @@ Status: playtested
 
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable: hold to sweep the needle, release to lock, hidden pitch, lock/weed outcomes; placeholder art already ballpoint-on-graph-paper
-- [ ] M2 UI home: catalogue plate, dial, plots, frost line, receipt; start note, pause pen and end stamp as in-world moments
+- [x] M2 UI home: catalogue plate, dial, plots, frost line, receipt; start note, pause pen and end stamp as in-world moments
 - [ ] M3 juice, sound, polish: the sprout signature moment, needle easing, stroke reveals, sound
 
 ## Change Requests  (anyone appends; only the human resolves)
