@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: building M1
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -50,4 +50,5 @@ Status: building M1
 - 
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-14: Fidelity 4, UI home 4, Distinctness 4, Feel 2, Hook 2. Paper, ink and type match the spec. The frost line and hatching are missing, and the margin note is clipped. The needle never animates, the dial overlaps plot 9, and the receipt sits bottom-left, not at the right edge. Both locks grew weeds, so no sprout was seen. Fixes: needle sweep, wobble and spring; check that a lock can succeed; sprout vine (M3); frost line; layout fixes.
 - 
