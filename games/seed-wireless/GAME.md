@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: playtested
+Status: building M9b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -51,7 +51,7 @@ Status: playtested
 - [x] M7 playtest fixes: (1) shorten the vine: it leaves the dial and goes straight to its plot, with no detour between plots or down past the dial; (2) add more margin notes in the empty lower-left and right areas; (3) a "middling" lock grows a plant, and a "vigorous" sprout is far more visually impressive than a middling one, to signal that it is rare (per the 2026-12-15 Change Request)
 - [x] M8 season variety: build drifting seeds (the hidden pitch slides during the lock) and heirloom seeds (two locks for a harmonic), as Rules describes. Each season brings in at least one new kind of seed to listen for
 - [x] M9 playtest fixes: (1) the sprout vine starts at the needle tip on the dial rim, not the dial centre; it runs left to the outside of the plot grid, up its outer edge, then turns in along the nearest clear edge or row gap to its plot (~1.5s), never crossing plots or dial ticks, per the vine Change Request; (2) each season opens with 2–3 margin notes from earlier seasons already on the page, and more appear as seeds are sown; (3) add a `?season=N` URL switch that starts the run at season N, so playtests can see drifting and heirloom seeds
-- [ ] M9b playtest fixes: (1) when a lock sprouts, a small ballpoint ink knot stays on the dial rim where the needle locked, and the vine grows from that knot. The knot stays after the needle springs back. (2) The vine's path around the dial runs fully outside the tick numbers, with no ink over any tick or number, then follows the M9 route to its plot. (3) Season I also opens with 2–3 margin notes. (4) Margin notes pile up instead of replacing earlier ones, and new note spots near the dial's lower-left and lower-right corners fill the empty page. Notes still never cover plots, dial, vine route or receipt.
+- [x] M9b playtest fixes: (1) when a lock sprouts, a small ballpoint ink knot stays on the dial rim where the needle locked, and the vine grows from that knot. The knot stays after the needle springs back. (2) The vine's path around the dial runs fully outside the tick numbers, with no ink over any tick or number, then follows the M9 route to its plot. (3) Season I also opens with 2–3 margin notes. (4) Margin notes pile up instead of replacing earlier ones, and new note spots near the dial's lower-left and lower-right corners fill the empty page. Notes still never cover plots, dial, vine route or receipt.
 - [ ] M10 reasons to return: (1) the margin-notes ledger tells one continuing story across seasons and runs, saved in localStorage; (2) vigorous sprouts save seed, which unlocks rarer catalogue varieties for later runs; (3) keep the best season and best receipt between runs, shown in-world on the page
 
 ## Change Requests  (anyone appends; only the human resolves)

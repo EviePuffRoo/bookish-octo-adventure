@@ -69,14 +69,14 @@ function newRun(){
   newSeason(true);
 }
 function newSeason(first){
-  G.plots=[];G.idx=0;G.order=[];noteList=[];noteN=0;
+  G.plots=[];G.idx=0;G.order=[];noteList=[];
   const v=VARIETIES.slice().sort(()=>Math.random()-.5);
   for(let i=0;i<PLOTS;i++)G.order.push(v[i]);
   if(!first){G.tol=Math.max(70,G.tol*0.88);G.season++}
   G.kinds=kindsFor(G.season);
   G.sT=0;G.frostT=0;G.frostDur=Math.max(55,100-8*(G.season-1));G.weeds=0;
   nextSeed();
-  if(G.season>1)openingNotes();
+  openingNotes();
 }
 // seed kinds: plain, drift (note slides), swift (slides fast), heirloom (two locks: note, then its octave), twin (heirloom whose octave also slides)
 const KIND_NEW={1:null,2:'drift',3:'heirloom',4:'swift',5:'twin'};
@@ -173,11 +173,12 @@ function makeVine(p){
   const leaves=(vig?[[0.22,-1.0],[0.34,1.0],[0.5,-0.9],[0.62,0.9],[0.78,-0.7],[0.88,0.7]]:[[0.42,-0.95],[0.68,0.95]]).map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
   // sprout: leaves the needle tip on the dial rim, out past the tick numbers, round the outer arc to a lane left of the plot grid,
   // up that lane, then in along the clear gap under the plot's row (or the page edge below the last row) and up into the plot
-  const ta=dialAngle(clamp(p.tip,0,1)),R0=DIAL.r-6,R1=DIAL.r+44,laneX=PLOT.x-40,
+  const ta=dialAngle(clamp(p.tip,0,1)),R0=DIAL.r+4.5,R1=DIAL.r+62,laneX=PLOT.x-40,pol=(an,R)=>[DIAL.cx+Math.cos(an)*R,DIAL.cy+Math.sin(an)*R],
     la=Math.PI+Math.acos(clamp((DIAL.cx-laneX)/R1,-1,1)),gy=p.row<2?o.y+PLOT.h+PLOT.gy/2:o.y+PLOT.h+8;
-  const route=[[DIAL.cx+Math.cos(ta)*R0,DIAL.cy+Math.sin(ta)*R0],[DIAL.cx+Math.cos(ta)*R1,DIAL.cy+Math.sin(ta)*R1]];
-  const na=Math.max(1,Math.ceil(Math.abs(la-ta)*R1/CELL));
-  for(let i=1;i<=na;i++){const q=ta+(la-ta)*i/na;route.push([DIAL.cx+Math.cos(q)*R1,DIAL.cy+Math.sin(q)*R1])}
+  // leave the ink knot on the rim, hug just outside the tick ends to the gap between two Hz numbers, then out past the numbers
+  const step=(DIAL.a1-DIAL.a0)/8,te=DIAL.a0+(clamp(Math.round((ta-DIAL.a0)/step-.5),0,7)+.5)*step;
+  const arcTo=(from,to,R)=>{const n=Math.max(1,Math.ceil(Math.abs(to-from)*R/CELL)),o=[];for(let i=1;i<=n;i++)o.push(pol(from+(to-from)*i/n,R));return o};
+  const route=[pol(ta,DIAL.r),pol(ta,R0),...arcTo(ta,te,R0),pol(te,R1),...arcTo(te,la,R1)];
   route.push([laneX,gy],[pts[0][0],gy],pts[0]);
   const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
     for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*2.6;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
@@ -208,19 +209,27 @@ const NOTES={
 'Giant Sunflower':['Seeds kept for the sparrows. Winter feed.','Blown flat in the gale. Lost it.'],
 'Savoy Cabbage':['Frost sweetens it, so they say. Hardy thing.','Caterpillars. Always the caterpillars.'],
 'Moon Carrot':['Sown by the moon, per the old almanac.','Moon was wrong, or I was. Wrong note.']};
-const noteSlots=[[1010,228,236],[40,466,200],[1010,350,236],[262,470,210],[40,620,200],[262,584,206]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
-let noteList=[],noteN=0;
-function openingNotes(){ // 2-3 notes from earlier seasons already on the page
-  const c=2+Math.floor(Math.random()*2),v=VARIETIES.slice().sort(()=>Math.random()-.5);
+// note regions [x,w,yMin,yMax]: right margin above the receipt, lower-left, between plate and vine lane, the dial's lower-left and lower-right corners
+const noteRegions=[[1010,236,196,455],[40,190,456,790],[305,170,130,430],[872,124,566,790],[250,200,456,610],[250,150,616,720]];
+let noteList=[];
+function openingNotes(n){ // 2-3 notes from earlier seasons already on the page
+  const c=n||2+Math.floor(Math.random()*2),v=VARIETIES.slice().sort(()=>Math.random()-.5);
   for(let i=0;i<c;i++)addNote({name:v[i],grade:Math.random()<.3?'weeds':'vigorous',seed:Math.floor(Math.random()*1000)+1},true)}
-function addNote(p,pre){const slot=noteSlots[noteN%noteSlots.length];noteN++;
+function wrapNote(raw,MW){ctx.font='32px '+F_HAND;const lines=[];let cur='';
+  for(const w of raw.split(' ')){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>MW&&cur){lines.push(cur);cur=w}else cur=test}
+  if(cur)lines.push(cur);return lines}
+function findSpot(raw){ // first free spot, regions in priority order; notes pile up and never overlap
+  for(const [x,w,y0,y1] of noteRegions){const lines=wrapNote(raw,w-8),h=(lines.length-1)*32+44;
+    for(let y=y0+28;y+h-28<=y1;y+=16){let ok=true;
+      for(const n of noteList){if(x-6<n.x+n.w+18&&x+w+10>n.x-6&&y-28<n.y+(n.lines.length-1)*32+16&&y+h-28>n.y-34){ok=false;break}}
+      if(ok)return{x,y,w:w-8,lines}}}
+  return null}
+function addNote(p,pre){
   const t=NOTES[p.name]||['',''];const raw=t[p.grade==='weeds'?1:0];
-  ctx.font='32px '+F_HAND;const MW=slot[2];const words=raw.split(' '),lines=[];let cur='';
-  for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>MW&&cur){lines.push(cur);cur=w}else cur=test}
-  if(cur)lines.push(cur);
-  for(const n of noteList)if(n.x===slot[0]&&n.y===slot[1]&&n.out===undefined)n.out=G.time;
-  noteList.push({w:MW,lines:lines.slice(0,5),x:slot[0],y:slot[1],born:pre?-100:G.time+1.2,bad:p.grade==='weeds',seed:p.seed});
-  noteList=noteList.filter(n=>n.out===undefined||G.time-n.out<0.8);
+  let sp=findSpot(raw);
+  if(!sp&&noteList.length){noteList.shift();sp=findSpot(raw)} // page full: the oldest note is rubbed out
+  if(!sp)return;
+  noteList.push({w:sp.w,lines:sp.lines,x:sp.x,y:sp.y,born:pre?-100:G.time+1.2,bad:p.grade==='weeds',seed:p.seed});
 }
 function drawNotes(){
   for(const n of noteList){
@@ -278,6 +287,11 @@ function drawDial(){
   if(isHeir(G.kind)&&G.first&&(G.stage===1||G.pending)){const a=dialAngle(G.first.pos);
     ink([[cx+Math.cos(a)*(r+4),cy+Math.sin(a)*(r+4)],[cx+Math.cos(a)*(r+16),cy+Math.sin(a)*(r+16)]],GREEN,31,1,2);
     text('I',cx+Math.cos(a)*(r+30),cy+Math.sin(a)*(r+30)+6,F_HAND,26,GREEN,'center')}
+  // ink knots where needles locked on a sprout; they stay after the needle springs back
+  for(const pl of G.plots){if(!pl.vine||pl.vine.kind!=='vine')continue;
+    const ka=dialAngle(clamp(pl.tip,0,1)),kx=cx+Math.cos(ka)*r,ky=cy+Math.sin(ka)*r,kk=easeOut(clamp((G.time-pl.born)/0.25,0,1)),kr=4.2*kk;
+    if(kr<=0)continue;const ring=[];for(let i=0;i<=12;i++){const t=i/12*Math.PI*2,rr=kr*(1+(hash(pl.seed+i)-.5)*.25);ring.push([kx+Math.cos(t)*rr,ky+Math.sin(t)*rr])}
+    hatch(ring,GREEN,2,1,pl.seed);ink(ring,GREEN,pl.seed+3,1,1.5,.3)}
   // needle
   const p=needlePos(),prox=G.state==='locked'?0:clamp(1-Math.abs(p-G.target)/0.4,0,1);
   const amp=(1.2+prox*prox*10);
