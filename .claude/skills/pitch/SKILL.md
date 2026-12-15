@@ -6,7 +6,8 @@ argument-hint: "[optional theme or seed idea]"
 ---
 Act as the **Creative Director** inline (no subagent).
 
-1. Run `bash studio/draw.sh 3`. Read `studio/LEDGER.md`. Redraw any set that
+1. Run `bash studio/draw.sh 3`. Read `studio/LEDGER.md` and `studio/LESSONS.md`. Every pitch must
+   satisfy LESSONS.md (say how in one line). Redraw any set that
    repeats a ledger entry.
 2. Seed idea from the human, if any: $ARGUMENTS. It overrides one constraint
    per set at most. The drawn constraints are the point.
