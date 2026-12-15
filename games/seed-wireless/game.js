@@ -60,7 +60,7 @@ const VARIETIES=['Scarlet Runner','Sweet Pea','Early Nantes','Marrowfat','Cos Le
 const HZ_MIN=100,HZ_MAX=900, PLOTS=12;
 const DIAL={cx:640,cy:775,r:165,a0:Math.PI+0.18,a1:2*Math.PI-0.18};
 const PLOT={x:540,y:150,w:96,h:120,gx:24,gy:14};
-const SLOT={x:1018,w:250,y:716}; // receipt slot at the page's right edge
+const SLOT={x:1000,w:272,y:716}; // receipt slot at the page's right edge
 const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 let G, pen={t:0,mode:'none'}, wipe=null, clock=0, paused=false;
 const SEASON0=Math.max(1,Math.min(10,parseInt(new URLSearchParams(location.search).get('season'))||1));
@@ -113,8 +113,14 @@ function audio(){if(AC)return AC;try{AC=new (window.AudioContext||window.webkitA
 function tone(f,t0,dur,type='sine',vol=.12,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
   o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05)}
-function sfxLock(grade,quiet){if(!AC)return;
+// lock tones: weeds = low falling buzz (saw+square); plain sprout = rising sine chord (3 notes vigorous, 2 middling);
+// drifting = the same chord bent by a wobbling glide (wavering triangle pair); heirloom = bell (triangle fundamental + octave + twelfth, long ring), stage 1 a lower bell
+function sfxLock(grade,quiet,kind,stage){if(!AC)return;
   if(grade==='weeds'){tone(110,0,.45,'sawtooth',.08,70);tone(117,0,.45,'square',.04,66)}
+  else if(isHeir(kind)){const f=stage===0?392:523.25;tone(f,0,1.6,'triangle',.14);tone(f*2,.0,1.3,'sine',.09);tone(f*3,.0,.9,'sine',.05);
+    if(grade==='vigorous')tone(f*1.5,.12,1.2,'triangle',.08);if(stage===1)tone(f*4,.25,1,'sine',.05)}
+  else if(kind==='drift'||kind==='swift'){const b=grade==='vigorous'?[440,554.37,659.25]:[440,554.37],sw=kind==='swift'?1.35:1.15;
+    b.forEach((f,i)=>{tone(f,.05+i*.09,.9,'triangle',.1,f*sw);tone(f*sw,.5+i*.09,.6,'triangle',.06,f)})}
   else{const b=grade==='vigorous'?[523.25,659.25,783.99]:[440,523.25];b.forEach((f,i)=>tone(f,.05+i*.09,.9,'sine',.12));}
   if(!quiet)for(let i=0;i<6;i++)tone(1800+hash(i)*600,.08+i*.075,.03,'square',.025)} // receipt chatter
 function sfxStamp(){tone(90,0,.35,'sine',.3,40);tone(300,0,.08,'square',.05,100)}
@@ -122,7 +128,7 @@ function sfxFrost(){tone(70,0,.7,'triangle',.1,45)}
 function updateHum(){if(!AC||!humG)return;const t=AC.currentTime,sw=G.state==='sweep'&&!paused&&!G.over;
   const f=220+G.pos*440,ft=220+G.target*440,prox=clamp(1-Math.abs(G.pos-G.target)/0.4,0,1);
   humB.frequency.setTargetAtTime(f,t,.03);humA.frequency.setTargetAtTime(ft,t,.03);
-  humG.gain.setTargetAtTime(sw?0.02+prox*prox*0.15:0,t,.04)}
+  humG.gain.setTargetAtTime(sw?0.012+prox*prox*prox*0.28:0,t,.04)}
 
 // ---- input ----
 let down=false;
@@ -148,8 +154,8 @@ function lock(){
   G.lockPos=G.pos;G.state='locked';G.lockT=0;
   const d=Math.abs(G.pos-G.target),t=tolFrac();
   let grade=d<=t?'vigorous':d<=t*2?'middling':'weeds';
-  if(isHeir(G.kind)&&G.stage===0){sfxLock(grade,true);G.first={grade,pos:G.pos};G.pending=true;return}
-  sfxLock(grade);
+  if(isHeir(G.kind)&&G.stage===0){sfxLock(grade,true,G.kind,0);G.first={grade,pos:G.pos};G.pending=true;return}
+  sfxLock(grade,false,G.kind,G.stage);
   const heir=isHeir(G.kind);
   if(heir){const rk={vigorous:0,middling:1,weeds:2},g0=G.first.grade;if(rk[g0]>rk[grade])grade=g0}
   const i=G.idx,col=i%4,row=Math.floor(i/4);
@@ -286,7 +292,7 @@ function drawDial(){
   ink(seg2([cx-r-10,cy],[cx+r+10,cy]),BLUE,13,1,1.4);
   for(let i=0;i<=40;i++){const p=i/40,a=dialAngle(p),big=i%5===0,r0=r-(big?20:11);
     ink([[cx+Math.cos(a)*r0,cy+Math.sin(a)*r0],[cx+Math.cos(a)*r,cy+Math.sin(a)*r]],BLUE,20+i,1,1.2,.4);
-    if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+27),cy+Math.sin(a)*(r+27)+5,F_HAND,22,BLUE,'center')}
+    if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+34),cy+Math.sin(a)*(r+34)+5,F_HAND,26,BLUE,'center')}
   if(isHeir(G.kind)&&G.first&&(G.stage===1||G.pending)){const a=dialAngle(G.first.pos);
     ink([[cx+Math.cos(a)*(r-24),cy+Math.sin(a)*(r-24)],[cx+Math.cos(a)*(r-38),cy+Math.sin(a)*(r-38)]],GREEN,31,1,2);
     text('I',cx+Math.cos(a)*(r-54),cy+Math.sin(a)*(r-54)+8,F_HAND,26,GREEN,'center')} // inside the rim so the vine (outside the numbers) never meets it
@@ -321,7 +327,7 @@ function drawPlots(){
     ink(poly([[x,y],[x+PLOT.w,y],[x+PLOT.w,y+PLOT.h],[x,y+PLOT.h],[x,y]]),BLUE,300+r*4+c,rv,1.3);
     ink(poly([[x+4,y+4],[x+PLOT.w-4,y+4],[x+PLOT.w-4,y+PLOT.h-4],[x+4,y+PLOT.h-4],[x+4,y+4]]),BLUE,350+r*4+c,rv,.9);
   }
-  for(const p of G.plots){if(p.heir){const o=plotRect(p.col,p.row);text('II',o.x+12,o.y+26,F_HAND,22,BLUE,'left',.8)}
+  for(const p of G.plots){if(p.heir){const o=plotRect(p.col,p.row);text('II',o.x+12,o.y+PLOT.h-10,F_HAND,26,BLUE,'left',.8)}
     const v=p.vine,age=G.time-p.born;
     let t=clamp((age-0.1)/1.1,0,1),e=easeOut(t);
     if(v.kind==='vine'){const a1=easeIO(clamp(age/1.5,0,1)),a2=easeOut(clamp((age-1.5)/0.9,0,1));
@@ -338,7 +344,7 @@ function drawPlots(){
   // halfway tick + weed tally (right margin)
   const mx=1010;
   ink([[mx,PLOT.y],[mx+26,PLOT.y]],MADDER,444,1,1.4);
-  text('half → weeded',mx,PLOT.y-10,F_HAND,22,MADDER);
+  text('half → weeded',mx,PLOT.y-10,F_HAND,28,MADDER);
   for(let i=0;i<G.weeds;i++){const g=Math.floor(i/5),k=i%5,gx=mx+6+g*40,gy=PLOT.y+16;
     if(k<4)ink([[gx+k*7,gy],[gx+k*7+1,gy+20]],MADDER,500+i,1,1.4);else ink([[gx-4,gy+15],[gx+30,gy+4]],MADDER,500+i,1,1.4)}
 }
@@ -357,7 +363,7 @@ function drawPlate(){
   text('SEED',x+125,y+135,F_HEAD,22,BLUE,'center');
   text(name,x+w/2,y+235,F_HEAD,26,BLUE,'center');
   const kt=G.kind&&G.kind!=='plain'&&!(G.state==='locked'&&!G.pending)?' · '+KIND_TAG[G.kind]+(isHeir(G.kind)?' '+(G.stage+1)+'/2':''):'';
-  text('No. '+clamp(li+1,1,PLOTS)+' of '+PLOTS+kt,x+w/2,y+272,F_HAND,kt?23:26,BLUE,'center');
+  text('No. '+clamp(li+1,1,PLOTS)+' of '+PLOTS+kt,x+w/2,y+272,F_HAND,kt?26:30,BLUE,'center');
   if(G.state==='locked'&&!G.pending){const k=clamp((G.lockT-0.15)/0.3,0,1);ink([[x+w-70,y+24],[x+w-60,y+38],[x+w-34,y+10]],BLUE,620,k,2)}
   ctx.restore();
 }
@@ -367,7 +373,7 @@ function slip(x,top,w,lines,clipY){
   const edge=[];for(let i=0;i<=15;i++)edge.push([x+i*w/15,top+(i%2?7:0)]);
   ctx.fillStyle=PAPER;ctx.beginPath();edge.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.lineTo(x+w,top+h);ctx.lineTo(x,top+h);ctx.closePath();ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.06)';ctx.fill();
-  for(let i=0;i<3;i++)ink([[x+w+3+i*3,top+10],[x+w+3+i*3,top+h]],BLUE,700+i,1,1,.3);
+  for(let i=0;i<3;i++)ink([[x+w+2+i*2,top+10],[x+w+2+i*2,top+h]],BLUE,700+i,1,1,.3);
   ink(edge,BLUE,701,1,.8,.3);
   ink([[x+w-30,top-1],[x+w-22,top-5],[x+w-12,top+1]],BLUE,702,1,1); // curl
   const vis=lines.slice(-7);
@@ -375,7 +381,7 @@ function slip(x,top,w,lines,clipY){
     const gr=p.grade==='weeds'?'weeds':p.grade==='vigorous'?'vigorous':'middling';
     const col=BLUE,gc=p.grade==='weeds'?MADDER:BLUE;
     for(const [o,al] of [[1,.3],[0,.85]]){const yy=ly+o;
-      text(p.name,x+12+o,yy,F_MONO,13,col,'left',al);text(String(p.hz),x+160+o,yy,F_MONO,13,col,'right',al);text(gr,x+170+o,yy,F_MONO,13,gc,'left',al)}});
+      text(p.name,x+12+o,yy,F_MONO,15,col,'left',al);text(String(p.hz),x+182+o,yy,F_MONO,15,col,'right',al);text(gr,x+190+o,yy,F_MONO,15,gc,'left',al)}});
   ink([[x+12,top+h-34],[x+w-12,top+h-34]],BLUE,703,1,.8,.3);
   text('vigour: '+G.vigour,x+13,top+h-12,F_MONO,16,BLUE,'left',.3);text('vigour: '+G.vigour,x+12,top+h-13,F_MONO,16,BLUE,'left',.85);
   ctx.restore();return h;
@@ -390,10 +396,10 @@ function drawReceipt(){
   ink(poly([[SLOT.x-12,sy],[SLOT.x+SLOT.w+12,sy+1]]),BLUE,710,1,2.2);
   ink(poly([[SLOT.x-4,sy+8],[SLOT.x+SLOT.w+4,sy+9]]),BLUE,711,1,1.2);
   ink(poly([[SLOT.x-12,sy],[SLOT.x-12,sy+16],[SLOT.x+SLOT.w+12,sy+16],[SLOT.x+SLOT.w+12,sy+1]]),BLUE,712,1,1.2);
-  text('duplicate',SLOT.x+SLOT.w/2,sy+40,F_HAND,24,BLUE,'center',.8);
+  text('duplicate',SLOT.x+SLOT.w/2,sy+40,F_HAND,30,BLUE,'center',.8);
 }
 function drawTitle(){
-  const nk=KIND_NEW[Math.min(G.season,5)];if(nk&&G.season<=5&&G.sT<9){const al=clamp(G.sT-0.6,0,1)*clamp((9-G.sT)/1.5,0,1);text(KIND_NOTE[nk],60,106,F_HAND,26,GREEN,'left',al)}
+  const nk=KIND_NEW[Math.min(G.season,5)];if(nk&&G.season<=5&&G.sT<9){const al=clamp(G.sT-0.6,0,1)*clamp((9-G.sT)/1.5,0,1);text(KIND_NOTE[nk],60,108,F_HAND,30,GREEN,'left',al)}
   text('Seed Wireless',60,70,F_HEAD,46,BLUE);
   text('— Season '+['I','II','III','IV','V','VI','VII','VIII','IX','X'][Math.min(G.season-1,9)],360,70,F_HAND,38,BLUE);
   const k=easeOut(clamp(G.sT/0.6,0,1));ink([[56,82],[56+(480-56)*k,84]],BLUE,800,1,1.5);
