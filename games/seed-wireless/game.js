@@ -62,8 +62,9 @@ const PLOT={x:540,y:150,w:96,h:120,gx:24,gy:14};
 const SLOT={x:1018,w:250,y:716}; // receipt slot at the page's right edge
 const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 let G, pen={t:0,mode:'none'}, wipe=null, clock=0, paused=false;
+const SEASON0=Math.max(1,Math.min(10,parseInt(new URLSearchParams(location.search).get('season'))||1));
 function newRun(){
-  G={season:1,tol:140,state:'idle',pos:0,vel:0,holdT:0,lockPos:0,lockT:0,
+  G={season:SEASON0,tol:Math.max(70,140*Math.pow(0.88,SEASON0-1)),state:'idle',pos:0,vel:0,holdT:0,lockPos:0,lockT:0,
      plots:[],weeds:0,order:[],idx:0,target:0,lines:[],vigour:0,over:null,time:0,note:1,sweepT:0,sT:0,frostT:0,frostDur:100,plateT:1,locked:null};
   newSeason(true);
 }
@@ -75,6 +76,7 @@ function newSeason(first){
   G.kinds=kindsFor(G.season);
   G.sT=0;G.frostT=0;G.frostDur=Math.max(55,100-8*(G.season-1));G.weeds=0;
   nextSeed();
+  if(G.season>1)openingNotes();
 }
 // seed kinds: plain, drift (note slides), swift (slides fast), heirloom (two locks: note, then its octave), twin (heirloom whose octave also slides)
 const KIND_NEW={1:null,2:'drift',3:'heirloom',4:'swift',5:'twin'};
@@ -150,7 +152,7 @@ function lock(){
   const heir=isHeir(G.kind);
   if(heir){const rk={vigorous:0,middling:1,weeds:2},g0=G.first.grade;if(rk[g0]>rk[grade])grade=g0}
   const i=G.idx,col=i%4,row=Math.floor(i/4);
-  const plot={col,row,grade,name:G.order[i],hz:hzOf(G.pos),heir,born:G.time,seed:Math.floor(Math.random()*1000)+1};
+  const plot={tip:G.pos,col,row,grade,name:G.order[i],hz:hzOf(G.pos),heir,born:G.time,seed:Math.floor(Math.random()*1000)+1};
   plot.vine=makeVine(plot);
   G.plots.push(plot);addNote(plot);
   if(grade==='weeds')G.weeds++;else G.vigour+=(grade==='vigorous'?2:1)*(heir?2:1);
@@ -169,10 +171,14 @@ function makeVine(p){
   const top=pts[pts.length-1];const sp=[];for(let i=0;i<=30;i++){const a=i*0.5,r=1+i*0.28;sp.push([top[0]+Math.cos(a)*r,top[1]-6+Math.sin(a)*r])}
   const vig=p.grade==='vigorous',sz=vig?1.3:0.75;
   const leaves=(vig?[[0.22,-1.0],[0.34,1.0],[0.5,-0.9],[0.62,0.9],[0.78,-0.7],[0.88,0.7]]:[[0.42,-0.95],[0.68,0.95]]).map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
-  // sprout: leaves the knob, straight up to the clear strip above the dial, along it to a gap between plots, up the gap
-  const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(PLOT.x+Math.min(p.col,2)*(PLOT.w+PLOT.gx)+PLOT.w+PLOT.gx/2),
-    oy=sn(by),stripY=564;
-  const route=[[DIAL.cx,DIAL.cy],[DIAL.cx,stripY],[gapX,stripY],[gapX,oy],[pts[0][0],oy],pts[0]];
+  // sprout: leaves the needle tip on the dial rim, out past the tick numbers, round the outer arc to a lane left of the plot grid,
+  // up that lane, then in along the clear gap under the plot's row (or the page edge below the last row) and up into the plot
+  const ta=dialAngle(clamp(p.tip,0,1)),R0=DIAL.r-6,R1=DIAL.r+44,laneX=PLOT.x-40,
+    la=Math.PI+Math.acos(clamp((DIAL.cx-laneX)/R1,-1,1)),gy=p.row<2?o.y+PLOT.h+PLOT.gy/2:o.y+PLOT.h+8;
+  const route=[[DIAL.cx+Math.cos(ta)*R0,DIAL.cy+Math.sin(ta)*R0],[DIAL.cx+Math.cos(ta)*R1,DIAL.cy+Math.sin(ta)*R1]];
+  const na=Math.max(1,Math.ceil(Math.abs(la-ta)*R1/CELL));
+  for(let i=1;i<=na;i++){const q=ta+(la-ta)*i/na;route.push([DIAL.cx+Math.cos(q)*R1,DIAL.cy+Math.sin(q)*R1])}
+  route.push([laneX,gy],[pts[0][0],gy],pts[0]);
   const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
     for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*2.6;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
       trav.push([a[0]+dx*j/k-dy/n*w,a[1]+dy*j/k+dx/n*w])}}
@@ -202,16 +208,18 @@ const NOTES={
 'Giant Sunflower':['Seeds kept for the sparrows. Winter feed.','Blown flat in the gale. Lost it.'],
 'Savoy Cabbage':['Frost sweetens it, so they say. Hardy thing.','Caterpillars. Always the caterpillars.'],
 'Moon Carrot':['Sown by the moon, per the old almanac.','Moon was wrong, or I was. Wrong note.']};
-const noteSlots=[[1010,228],[40,430],[1010,350],[40,545],[280,450],[40,660],[280,565]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
+const noteSlots=[[1010,228,236],[40,466,200],[1010,350,236],[262,470,210],[40,620,200],[262,584,206]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
 let noteList=[],noteN=0;
-function addNote(p){
+function openingNotes(){ // 2-3 notes from earlier seasons already on the page
+  const c=2+Math.floor(Math.random()*2),v=VARIETIES.slice().sort(()=>Math.random()-.5);
+  for(let i=0;i<c;i++)addNote({name:v[i],grade:Math.random()<.3?'weeds':'vigorous',seed:Math.floor(Math.random()*1000)+1},true)}
+function addNote(p,pre){const slot=noteSlots[noteN%noteSlots.length];noteN++;
   const t=NOTES[p.name]||['',''];const raw=t[p.grade==='weeds'?1:0];
-  ctx.font='32px '+F_HAND;const words=raw.split(' '),lines=[];let cur='';
-  for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>236&&cur){lines.push(cur);cur=w}else cur=test}
+  ctx.font='32px '+F_HAND;const MW=slot[2];const words=raw.split(' '),lines=[];let cur='';
+  for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>MW&&cur){lines.push(cur);cur=w}else cur=test}
   if(cur)lines.push(cur);
-  const slot=noteSlots[noteN%noteSlots.length];noteN++;
   for(const n of noteList)if(n.x===slot[0]&&n.y===slot[1]&&n.out===undefined)n.out=G.time;
-  noteList.push({lines:lines.slice(0,4),x:slot[0],y:slot[1],born:G.time+1.2,bad:p.grade==='weeds',seed:p.seed});
+  noteList.push({w:MW,lines:lines.slice(0,5),x:slot[0],y:slot[1],born:pre?-100:G.time+1.2,bad:p.grade==='weeds',seed:p.seed});
   noteList=noteList.filter(n=>n.out===undefined||G.time-n.out<0.8);
 }
 function drawNotes(){
@@ -222,9 +230,9 @@ function drawNotes(){
     ctx.save();ctx.translate(n.x,n.y);ctx.rotate(rot);ctx.globalAlpha=1;
     n.lines.forEach((ln,i)=>{
       const k=easeOut(clamp((age-i*0.7)/0.9,0,1));if(k<=0)return;
-      ctx.save();ctx.beginPath();ctx.rect(-4,i*32-30,(250)*k+4,42);ctx.clip();
+      ctx.save();ctx.beginPath();ctx.rect(-4,i*32-30,(n.w+14)*k+4,42);ctx.clip();
       text(ln,0,i*32,F_HAND,32,n.bad?MADDER:BLUE,'left',al*0.9);ctx.restore();
-      if(k<1){ctx.fillStyle=n.bad?MADDER:BLUE;ctx.beginPath();ctx.arc(250*k,i*32-8+Math.sin(age*30)*2,1.6,0,7);ctx.fill()}
+      if(k<1){ctx.fillStyle=n.bad?MADDER:BLUE;ctx.beginPath();ctx.arc((n.w+14)*k,i*32-8+Math.sin(age*30)*2,1.6,0,7);ctx.fill()}
     });
     ctx.restore();
   }
@@ -295,14 +303,14 @@ function drawPlots(){
   for(const p of G.plots){if(p.heir){const o=plotRect(p.col,p.row);text('II',o.x+12,o.y+26,F_HAND,22,BLUE,'left',.8)}
     const v=p.vine,age=G.time-p.born;
     let t=clamp((age-0.1)/1.1,0,1),e=easeOut(t);
-    if(v.kind==='vine'){const a1=easeIO(clamp(age/1.2,0,1)),a2=easeOut(clamp((age-1.2)/0.9,0,1));
-      e=(v.L1*Math.min(1,a1)+v.L2*a2)/(v.L1+v.L2);t=clamp((age-2.0)/0.4,0,1)*0.3+0.7;t=age<2.0?0:t}
+    if(v.kind==='vine'){const a1=easeIO(clamp(age/1.5,0,1)),a2=easeOut(clamp((age-1.5)/0.9,0,1));
+      e=(v.L1*Math.min(1,a1)+v.L2*a2)/(v.L1+v.L2);t=age<2.4?0:1}
     if(v.kind==='weed'){ink(v.pts,MADDER,p.seed,e,1.4,.8)}
     else{ink(v.pts,GREEN,p.seed,e,1.7);
-      const lt=v.kind==='vine'?clamp((age-2.0)/0.5,0,1):0,sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
+      const lt=v.kind==='vine'?clamp((age-2.4)/0.5,0,1):0,sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
       if(lt>0)for(const l of v.leaves){const lp=leafPoly(l,sc);
         hatch(lp.poly,GREEN,3,1,p.seed);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+5,1,1.1,.3);ink(lp.axis,GREEN,p.seed+9,1,.9,.2)}
-      if(v.bloom){const bt=clamp((age-2.4)/0.7,0,1),bs=bt<.7?bt/.7*1.15:1.15-(bt-.7)/.3*.15;
+      if(v.bloom){const bt=clamp((age-2.8)/0.7,0,1),bs=bt<.7?bt/.7*1.15:1.15-(bt-.7)/.3*.15;
         if(bt>0)for(let k=0;k<8;k++){const lp=leafPoly({x:v.bloom.x,y:v.bloom.y,d:k*Math.PI/4+0.2,sz:0.8},bs);
           hatch(lp.poly,GREEN,2,1,p.seed+k);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+20+k,1,1.1,.3)}}}
   }
