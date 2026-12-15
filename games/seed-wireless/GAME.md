@@ -47,6 +47,7 @@ Status: playtested
 - [x] M3 juice, sound, polish: the sprout signature moment, needle easing, stroke reveals, sound
 - [x] M4 playtest fixes: (1) the vine routes along grid lines without crossing the dial or other plots, and ends in real hatched leaves; fix the receipt clipping, its Hz/outcome columns ("100 weeds") and its placement (feeds up from the right-edge slot); (2) measure lock success rate and fix tolerance or proximity cue so a listening player sprouts most locks; (3) margin-notes ledger, per the 2026-12-15 Change Request
 - [x] M5 playtest fixes: (1) raise the lock success rate or strengthen the proximity cue so sprouts outnumber weeds; (2) spread the margin notes across the right side and the space between the plots and the dial, and make them larger; (3) print the receipt in blue ink per Look & UI, with red only for the outcome word
+- [ ] M6 playtest fixes: (1) find why receipts print 100 Hz (the lock reading the dial minimum, or a display bug) and fix it; (2) keep margin notes off the vine route and the dial ticks, spreading them into the empty lower-left and right areas; (3) route the vine so it never crosses neighbouring plots or the dial
 
 ## Change Requests  (anyone appends; only the human resolves)
 - 2026-12-15 RESOLVED (human): the receipt ink is blue as the spec says. Red is only for the outcome word.
