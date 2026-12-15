@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: building M9c
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -68,6 +68,7 @@ Status: building M9c
 - 2026-12-14 RESOLVED (human): keep the builder's frost timing (100s season, −8s each season, 55s floor) and weeds clearing each season. May revisit.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-15 (M9c): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The dip (-0.07 for 176ms) and easeOutBack spring are in the code, but at about 1° they are still hard to see. The drift ghost tick is in the code but was not visible. The vine still crosses the 200 tick. Season III shows 2 weeds and 1 vigorous plant; plots are empty boxes. Fixes: route the vine off the 200 tick and season mark; make the needle swings larger; human to decide on the lock success rate.
 - 2026-12-15 (M9b): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The vine now sprouts from a rim knot, but in Season III it still crosses the 200 tick and the "I" mark. The needle dip (3°) and easeOutBack spring are in the code but barely visible. Drift has no visible cue. Season III shows 2 weeds and 1 vigorous plant; heirloom reads 2/2. Fixes: make the dip and spring bigger; add a sliding ghost tick for drift; route the vine off the tick numbers.
 - 2026-12-15 (M9): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Heirloom and leaves work. The vine starts near 200 Hz, not the needle tip, and crosses dial ticks; it is thin, angular, unwobbling. No needle dip or settle, and no visible drift cue. Receipt text is still tiny. Fixes: start the vine at the needle tip and route it outside the plots; add a drift mark and needle spring.
 - 2026-12-15 (M8): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Shots show start, a hold and one vigorous sprout; no drifting or heirloom seed seen, so M8 is unverified. Receipt text is tiny; plots are empty boxes. The vine regressed to a straight vertical line through the plots and over the 500 tick. No visible dip or spring. Fixes: route the vine off plots and ticks; add a visible cue for the new seed kinds; human to decide on more margin notes.
