@@ -2,12 +2,13 @@
 // ---- palette & fonts ----
 const PAPER='#EFE8D6', SAGE='#A9C3B6', BLUE='#23408E', GREEN='#3D6B35', MADDER='#A8432A';
 const F_HEAD='"IM Fell English", serif', F_HAND='"Reenie Beanie", cursive', F_MONO='"Cutive Mono", monospace';
+const DIP_DEPTH=0.07;
 const W=1280, H=800, CELL=12;
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 
 // ---- helpers ----
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const easeOutBack=t=>{const c=1.70158+1;return 1+c*Math.pow(t-1,3)+1.70158*Math.pow(t-1,2)};
+const easeOutBack=(t,s=1.70158)=>{const c=s+1;return 1+c*Math.pow(t-1,3)+s*Math.pow(t-1,2)};
 const easeInQuad=t=>t*t, easeOut=t=>1-(1-t)*(1-t);
 function hash(n){n=Math.sin(n*127.1+311.7)*43758.5453;return n-Math.floor(n)}
 function noise(x){const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return hash(i)*(1-u)+hash(i+1)*u}
@@ -173,7 +174,7 @@ function makeVine(p){
   const leaves=(vig?[[0.22,-1.0],[0.34,1.0],[0.5,-0.9],[0.62,0.9],[0.78,-0.7],[0.88,0.7]]:[[0.42,-0.95],[0.68,0.95]]).map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
   // sprout: leaves the needle tip on the dial rim, out past the tick numbers, round the outer arc to a lane left of the plot grid,
   // up that lane, then in along the clear gap under the plot's row (or the page edge below the last row) and up into the plot
-  const ta=dialAngle(clamp(p.tip,0,1)),R0=DIAL.r+4.5,R1=DIAL.r+62,laneX=PLOT.x-40,pol=(an,R)=>[DIAL.cx+Math.cos(an)*R,DIAL.cy+Math.sin(an)*R],
+  const ta=dialAngle(clamp(p.tip,0,1)),R0=DIAL.r+3,R1=DIAL.r+68,laneX=PLOT.x-40,pol=(an,R)=>[DIAL.cx+Math.cos(an)*R,DIAL.cy+Math.sin(an)*R],
     la=Math.PI+Math.acos(clamp((DIAL.cx-laneX)/R1,-1,1)),gy=p.row<2?o.y+PLOT.h+PLOT.gy/2:o.y+PLOT.h+8;
   // leave the ink knot on the rim, hug just outside the tick ends to the gap between two Hz numbers, then out past the numbers
   const step=(DIAL.a1-DIAL.a0)/8,te=DIAL.a0+(clamp(Math.round((ta-DIAL.a0)/step-.5),0,7)+.5)*step;
@@ -255,7 +256,9 @@ function update(dt){updateHum();
   G.time+=dt;G.sT+=dt;G.plateT=Math.min(1,G.plateT+dt/0.4);
   if(G.over){G.over.t+=dt;if(!G.over.snd&&G.over.t>1.0){G.over.snd=1;sfxStamp()}return}
   G.frostT+=dt;if(G.frostT>=G.frostDur){G.frostT=G.frostDur;G.over={t:0,kind:'FROSTED',snd:0};return}
-  if(G.state==='dip'){G.holdT+=dt;G.pos=-0.03*Math.sin(Math.min(1,G.holdT/0.12)*Math.PI/2)*1; if(G.holdT>0.12){G.state='sweep';G.pos=0;G.sweepT=0}}
+  if(G.state==='dip'){G.holdT+=dt;const h=G.holdT; // anticipation: ease down 70ms, hold ~120ms at the bottom, ease back 70ms, then sweep (the old code snapped to 0 the instant the ramp reached full depth)
+    G.pos=-DIP_DEPTH*(h<0.07?easeOut(h/0.07):h<0.19?1:1-easeIO(clamp((h-0.19)/0.07,0,1)));
+    if(h>=0.26){G.state='sweep';G.pos=0;G.sweepT=0}}
   else if(G.state==='sweep'){G.sweepT+=dt;if(G.drv)G.target=clamp(G.base+G.drv*G.sweepT,0.05,0.95);G.vel=0.12+0.4*G.pos*G.pos+0.2*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
   else if(G.state==='locked'){G.lockT+=dt;
     if(G.lockT>1.5){ // done
@@ -266,9 +269,9 @@ function update(dt){updateHum();
     }}
 }
 function needlePos(){
-  if(G.state==='locked'){const k=clamp((G.lockT-0.5)/0.7,0,1);
-    if(G.lockT<0.5)return G.lockPos;
-    const e=easeOutBack(k);return G.lockPos*(1-e)+0.025*Math.exp(-4*k)*Math.sin(4*Math.PI*k)}
+  if(G.state==='locked'){const k=clamp((G.lockT-0.4)/1.05,0,1);
+    if(G.lockT<0.4)return G.lockPos;
+    const e=easeOutBack(k,2.6);return G.lockPos*(1-e)+0.07*Math.exp(-2.2*k)*Math.sin(4*Math.PI*k)}
   if(G.state==='idle')return G.pos+(noise(G.time*5)-.5)*0.012;
   return G.pos;
 }
@@ -283,10 +286,14 @@ function drawDial(){
   ink(seg2([cx-r-10,cy],[cx+r+10,cy]),BLUE,13,1,1.4);
   for(let i=0;i<=40;i++){const p=i/40,a=dialAngle(p),big=i%5===0,r0=r-(big?20:11);
     ink([[cx+Math.cos(a)*r0,cy+Math.sin(a)*r0],[cx+Math.cos(a)*r,cy+Math.sin(a)*r]],BLUE,20+i,1,1.2,.4);
-    if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+24),cy+Math.sin(a)*(r+24)+5,F_HAND,22,BLUE,'center')}
+    if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+27),cy+Math.sin(a)*(r+27)+5,F_HAND,22,BLUE,'center')}
   if(isHeir(G.kind)&&G.first&&(G.stage===1||G.pending)){const a=dialAngle(G.first.pos);
-    ink([[cx+Math.cos(a)*(r+4),cy+Math.sin(a)*(r+4)],[cx+Math.cos(a)*(r+16),cy+Math.sin(a)*(r+16)]],GREEN,31,1,2);
-    text('I',cx+Math.cos(a)*(r+30),cy+Math.sin(a)*(r+30)+6,F_HAND,26,GREEN,'center')}
+    ink([[cx+Math.cos(a)*(r-24),cy+Math.sin(a)*(r-24)],[cx+Math.cos(a)*(r-38),cy+Math.sin(a)*(r-38)]],GREEN,31,1,2);
+    text('I',cx+Math.cos(a)*(r-54),cy+Math.sin(a)*(r-54)+8,F_HAND,26,GREEN,'center')} // inside the rim so the vine (outside the numbers) never meets it
+  if(G.drv&&(G.state==='idle'||G.state==='sweep'||G.state==='dip')){ // drift mark: a ghost tick that slides with the hidden pitch (offset a little so it hints, not gives it away)
+    const ga=dialAngle(clamp(G.target+(hash(G.idx*13+G.stage)-.5)*0.08,0,1));
+    ink([[cx+Math.cos(ga)*(r-34),cy+Math.sin(ga)*(r-34)],[cx+Math.cos(ga)*(r-8),cy+Math.sin(ga)*(r-8)]],MADDER,41,1,1.6,.5);
+    ink([[cx+Math.cos(ga)*(r-34),cy+Math.sin(ga)*(r-34)],[cx+Math.cos(ga)*(r-34),cy+Math.sin(ga)*(r-34)+.1]],MADDER,42,1,3.2)}
   // ink knots where needles locked on a sprout; they stay after the needle springs back
   for(const pl of G.plots){if(!pl.vine||pl.vine.kind!=='vine')continue;
     const ka=dialAngle(clamp(pl.tip,0,1)),kx=cx+Math.cos(ka)*r,ky=cy+Math.sin(ka)*r,kk=easeOut(clamp((G.time-pl.born)/0.25,0,1)),kr=4.2*kk;
@@ -295,7 +302,7 @@ function drawDial(){
   // needle
   const p=needlePos(),prox=G.state==='locked'?0:clamp(1-Math.abs(p-G.target)/0.4,0,1);
   const amp=(1.2+prox*prox*10);
-  const a=dialAngle(clamp(p,-0.05,1.02)),len=r-6,pts=[];
+  const a=dialAngle(clamp(p,-0.12,1.02)),len=r-6,pts=[];
   for(let i=0;i<=14;i++){const t=i/14,w=(noise(G.time*(8+prox*14)+i*0.6)-.5)*2*amp*t;
     const px=cx+Math.cos(a)*len*t,py=cy+Math.sin(a)*len*t;pts.push([px-Math.sin(a)*w,py+Math.cos(a)*w])}
   ink(pts,BLUE,99,1,1.9,.5);

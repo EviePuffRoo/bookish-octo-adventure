@@ -38,41 +38,49 @@ for (const ms of [700, 1100, 500, 1400, 900, 1200]) {
 }
 await page.screenshot({ path: path.join(out, '4-season3.png') });
 // Feel filmstrip: a fresh run on a fake clock, so motion is caught mid-flight
-// (dip, sweep, lock, spring, settle, sprout). One 4x2 contact sheet.
-const fp = await browser.newPage({ viewport: { width: 960, height: 600 } });
-fp.on('pageerror', e => errors.push(e.message));
-await fp.clock.install();
-await fp.goto('file://' + path.join(dir, 'index.html'));
-await fp.clock.runFor(800);
-await fp.mouse.click(480, 300); await fp.clock.runFor(2500);
-const frames = [];
-const snap = async label => frames.push({ label, b64: (await fp.screenshot()).toString('base64') });
-// Needle trace: every 16ms step logs the drawn needle (needlePos() if the game has it, else G.pos).
-const probe = () => fp.evaluate(() => { try { return { pos: G.pos, target: G.target, state: G.state,
-  needle: typeof needlePos === 'function' ? needlePos() : G.pos }; } catch { return null; } });
-const trace = []; let clockMs = 0, phase = 'hold';
-const step = async ms => { for (let d = 0; d < ms; d += 16) { await fp.clock.runFor(16); clockMs += 16;
-  const s = await probe(); if (s) trace.push({ t: clockMs, phase, ...s }); } };
-// Hold: dense frames through the dip.
-await fp.keyboard.down('Space');
-let at = 0;
-for (const ms of [16, 48, 80, 112, 144]) { await step(ms - at); at = ms; await snap('hold +' + ms + 'ms'); }
-// Sweep: release on target (if G.pos/G.target exist) so a sprout shows; else hold 700ms.
-let midDone = false;
-for (let t = 0; t < 4000; t += 16) {
-  await step(16);
-  const s = trace.at(-1);
-  if (!s) { if (t >= 560) break; continue; }
-  if (!midDone && s.pos >= s.target / 2) { await snap('mid-sweep'); midDone = true; }
-  if (s.pos >= s.target) break;
+// (dip, sweep, lock, spring, settle, sprout). One 6x4 contact sheet.
+// Run twice: once for screenshots, once for the trace alone, because screenshots skew
+// the fake clock's frame timing and would distort the trace.
+async function strip(withShots) {
+  const fp = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  fp.on('pageerror', e => errors.push(e.message));
+  await fp.clock.install();
+  await fp.goto('file://' + path.join(dir, 'index.html'));
+  await fp.clock.runFor(800);
+  await fp.mouse.click(480, 300); await fp.clock.runFor(2500);
+  const frames = [];
+  const snap = async label => withShots && frames.push({ label, b64: (await fp.screenshot()).toString('base64') });
+  // Needle trace: every 16ms step logs the drawn needle (needlePos() if the game has it, else G.pos).
+  const probe = () => fp.evaluate(() => { try { return { pos: G.pos, target: G.target, state: G.state,
+    needle: typeof needlePos === 'function' ? needlePos() : G.pos }; } catch { return null; } });
+  const trace = []; let clockMs = 0, phase = 'hold';
+  const step = async ms => { for (let d = 0; d < ms; d += 16) { await fp.clock.runFor(16); clockMs += 16;
+    const s = await probe(); if (s) trace.push({ t: clockMs, phase, ...s }); } };
+  // Hold: dense frames through the dip.
+  await fp.keyboard.down('Space');
+  let at = 0;
+  for (const ms of [16, 48, 80, 112, 144]) { await step(ms - at); at = ms; await snap('hold +' + ms + 'ms'); }
+  // Sweep: release on target (if G.pos/G.target exist) so a sprout shows; else hold 700ms.
+  let midDone = false;
+  for (let t = 0; t < 4000; t += 16) {
+    await step(16);
+    const s = trace.at(-1);
+    if (!s) { if (t >= 560) break; continue; }
+    if (!midDone && s.pos >= s.target / 2) { await snap('mid-sweep'); midDone = true; }
+    if (s.pos >= s.target) break;
+  }
+  if (!midDone) await snap('mid-sweep');
+  await fp.keyboard.up('Space'); phase = 'release';
+  // Release: a frame every 100ms through lock, spring and settle, then the sprout.
+  at = 0;
+  for (const ms of [100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1600,2200,3200]) {
+    await step(ms - at); at = ms; await snap('release +' + ms + 'ms');
+  }
+  await fp.close();
+  return { frames, trace };
 }
-if (!midDone) await snap('mid-sweep');
-await fp.keyboard.up('Space'); phase = 'release';
-// Release: a frame every 100ms through lock, spring and settle, then the sprout.
-at = 0;
-for (const ms of [100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1600,2200,3200]) {
-  await step(ms - at); at = ms; await snap('release +' + ms + 'ms');
-}
+const { frames } = await strip(true);
+const { trace } = await strip(false);
 fs.writeFileSync(path.join(out, '5-feel-trace.json'), JSON.stringify(trace));
 if (trace.length) {
   const r = a => a.length ? [Math.min(...a), Math.max(...a)].map(v => v.toFixed(3)).join('..') : 'n/a';
