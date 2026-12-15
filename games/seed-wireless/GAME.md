@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: building M4
+Status: M4 built
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -45,7 +45,7 @@ Status: building M4
 - [x] M1 core verb playable: hold to sweep the needle, release to lock, hidden pitch, lock/weed outcomes; placeholder art already ballpoint-on-graph-paper
 - [x] M2 UI home: catalogue plate, dial, plots, frost line, receipt; start note, pause pen and end stamp as in-world moments
 - [x] M3 juice, sound, polish: the sprout signature moment, needle easing, stroke reveals, sound
-- [ ] M4 playtest fixes: (1) the vine routes along grid lines without crossing the dial or other plots, and ends in real hatched leaves; fix the receipt clipping, its Hz/outcome columns ("100 weeds") and its placement (feeds up from the right-edge slot); (2) measure lock success rate and fix tolerance or proximity cue so a listening player sprouts most locks; (3) margin-notes ledger, per the 2026-12-15 Change Request
+- [x] M4 playtest fixes: (1) the vine routes along grid lines without crossing the dial or other plots, and ends in real hatched leaves; fix the receipt clipping, its Hz/outcome columns ("100 weeds") and its placement (feeds up from the right-edge slot); (2) measure lock success rate and fix tolerance or proximity cue so a listening player sprouts most locks; (3) margin-notes ledger, per the 2026-12-15 Change Request
 
 ## Change Requests  (anyone appends; only the human resolves)
 - 2026-12-15 RESOLVED (human): fill the empty right and middle page space with handwritten margin notes (Reenie Beanie, ballpoint, stroke-revealed) about the seeds: thoughts, factoids, memories. The pages become a living ledger of one person's history with these seeds and the wireless. Notes must stay on the page, never cover the plots, dial or receipt, and may appear as seeds are sown.

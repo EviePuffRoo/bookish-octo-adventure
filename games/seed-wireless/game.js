@@ -58,20 +58,20 @@ function text(s,x,y,font,size,color,align='left',alpha=1){ctx.save();ctx.font=si
 const VARIETIES=['Scarlet Runner','Sweet Pea','Early Nantes','Marrowfat','Cos Lettuce','Nasturtium','Painted Lady','Black Beauty','Hollyhock','Giant Sunflower','Savoy Cabbage','Moon Carrot'];
 const HZ_MIN=100,HZ_MAX=900, PLOTS=12;
 const DIAL={cx:640,cy:775,r:165,a0:Math.PI+0.18,a1:2*Math.PI-0.18};
-const PLOT={x:560,y:150,w:100,h:120,gx:12,gy:14};
-const SLOT={x:1020,w:230,y:716}; // receipt slot at the page's right edge
+const PLOT={x:540,y:150,w:96,h:120,gx:24,gy:14};
+const SLOT={x:1018,w:250,y:716}; // receipt slot at the page's right edge
 const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 let G, pen={t:0,mode:'none'}, wipe=null, clock=0, paused=false;
 function newRun(){
-  G={season:1,tol:55,state:'idle',pos:0,vel:0,holdT:0,lockPos:0,lockT:0,
+  G={season:1,tol:90,state:'idle',pos:0,vel:0,holdT:0,lockPos:0,lockT:0,
      plots:[],weeds:0,order:[],idx:0,target:0,lines:[],vigour:0,over:null,time:0,note:1,sweepT:0,sT:0,frostT:0,frostDur:100,plateT:1,locked:null};
   newSeason(true);
 }
 function newSeason(first){
-  G.plots=[];G.idx=0;G.order=[];
+  G.plots=[];G.idx=0;G.order=[];noteList=[];noteN=0;
   const v=VARIETIES.slice().sort(()=>Math.random()-.5);
   for(let i=0;i<PLOTS;i++)G.order.push(v[i]);
-  if(!first){G.tol=Math.max(14,G.tol*0.85);G.season++}
+  if(!first){G.tol=Math.max(36,G.tol*0.88);G.season++}
   G.sT=0;G.frostT=0;G.frostDur=Math.max(55,100-8*(G.season-1));G.weeds=0;
   nextSeed();
 }
@@ -95,9 +95,9 @@ function sfxLock(grade){if(!AC)return;
 function sfxStamp(){tone(90,0,.35,'sine',.3,40);tone(300,0,.08,'square',.05,100)}
 function sfxFrost(){tone(70,0,.7,'triangle',.1,45)}
 function updateHum(){if(!AC||!humG)return;const t=AC.currentTime,sw=G.state==='sweep'&&!paused&&!G.over;
-  const f=220+G.pos*440,ft=220+G.target*440,prox=clamp(1-Math.abs(G.pos-G.target)/0.15,0,1);
+  const f=220+G.pos*440,ft=220+G.target*440,prox=clamp(1-Math.abs(G.pos-G.target)/0.26,0,1);
   humB.frequency.setTargetAtTime(f,t,.03);humA.frequency.setTargetAtTime(ft,t,.03);
-  humG.gain.setTargetAtTime(sw?0.015+prox*prox*0.13:0,t,.04)}
+  humG.gain.setTargetAtTime(sw?0.02+prox*prox*0.15:0,t,.04)}
 
 // ---- input ----
 let down=false;
@@ -121,11 +121,11 @@ addEventListener('pointerup',release);addEventListener('pointercancel',release);
 function lock(){
   G.lockPos=G.pos;G.state='locked';G.lockT=0;
   const d=Math.abs(G.pos-G.target),t=tolFrac();
-  const grade=d<=t?'vigorous':d<=t*2.2?'middling':'weeds';sfxLock(grade);
+  const grade=d<=t?'vigorous':d<=t*2?'middling':'weeds';sfxLock(grade);
   const i=G.idx,col=i%4,row=Math.floor(i/4);
   const plot={col,row,grade,name:G.order[i],hz:hzOf(G.pos),born:G.time,seed:Math.floor(Math.random()*1000)+1};
   plot.vine=makeVine(plot);
-  G.plots.push(plot);
+  G.plots.push(plot);addNote(plot);
   if(grade==='weeds')G.weeds++;else G.vigour+=grade==='vigorous'?2:1;
   G.lines.push(plot);if(G.lines.length>7)G.lines.shift();
   G.idx++;
@@ -137,19 +137,69 @@ function makeVine(p){
     const pts=[];let x=cx-30,y=by-30;for(let i=0;i<70;i++){const a=i*0.9;pts.push([cx+Math.cos(a)*(14+hash(i+p.seed)*18)+(i-35)*0.7,by-40+Math.sin(a)*(12+hash(i*3+p.seed)*16)-i*0.25])}
     return{kind:'weed',pts};
   }
-  const h=p.grade==='vigorous'?PLOT.h-30:PLOT.h*0.5,pts=[];
-  for(let i=0;i<=24;i++){const t=i/24;pts.push([cx+Math.sin(t*5+p.seed)*8*t,by-t*h])}
-  const grow=pts.slice();
-  const top=pts[pts.length-1];const sp=[];for(let i=0;i<=30;i++){const a=i*0.5,r=1+i*0.35;sp.push([top[0]+Math.cos(a)*r-r*0+0,top[1]-6+Math.sin(a)*r])}
-  const leaves=[0.35,0.62].map((t,k)=>{const b=pts[Math.round(t*24)],s=k?1:-1;return{x:b[0],y:b[1],s,sz:p.grade==='vigorous'?1:0.7}});
-  // sprout: leaves the dial knob, runs along grid lines, snapping to intersections, up a gap to the plot
-  const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(o.x-6),route=[[DIAL.cx,DIAL.cy-16],[sn(DIAL.cx),sn(DIAL.cy-60)],[gapX,sn(DIAL.cy-60)],[gapX,sn(by)],[pts[0][0],sn(by)],pts[0]];
+  const h=p.grade==='vigorous'?PLOT.h-42:PLOT.h*0.45,pts=[];
+  for(let i=0;i<=24;i++){const t=i/24;pts.push([cx+Math.sin(t*5+p.seed)*5*t,by-t*h])}
+  const top=pts[pts.length-1];const sp=[];for(let i=0;i<=30;i++){const a=i*0.5,r=1+i*0.28;sp.push([top[0]+Math.cos(a)*r,top[1]-6+Math.sin(a)*r])}
+  const sz=p.grade==='vigorous'?1:0.75;
+  const leaves=[[0.42,-0.95],[0.68,0.95]].map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
+  // sprout: leaves the knob, drops below the dial baseline, runs out right, up to the clear strip above the dial, along it to a gap between plots, up the gap
+  const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(PLOT.x+Math.min(p.col,2)*(PLOT.w+PLOT.gx)+PLOT.w+PLOT.gx/2),
+    oy=sn(by),outX=864,stripY=552;
+  const route=[[DIAL.cx,DIAL.cy],[DIAL.cx,792],[outX,792],[outX,stripY],[gapX,stripY],[gapX,oy],[pts[0][0],oy],pts[0]];
   const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
-    for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*3.2;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
+    for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*2.6;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
       trav.push([a[0]+dx*j/k-dy/n*w,a[1]+dy*j/k+dx/n*w])}}
   const plen=a=>{let l=0;for(let i=1;i<a.length;i++)l+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);return l};
   const L1=plen(trav),L2=plen(pts.concat(sp));
   return{kind:'vine',pts:trav.concat(pts.concat(sp)),leaves,L1,L2};
+}
+function leafPoly(l,sc){ // pointed lens leaf, base on the stem, pointing up and out
+  const len=32*l.sz*sc,wd=8.5*l.sz*sc,dir=-Math.PI/2+l.d,ca=Math.cos(dir),sa=Math.sin(dir),up=[],dn=[];
+  for(let i=0;i<=10;i++){const t=i/10,w=wd*Math.sin(Math.PI*Math.pow(t,0.8));
+    const bx=l.x+ca*len*t,by=l.y+sa*len*t;up.push([bx-sa*w,by+ca*w]);dn.push([bx+sa*w,by-ca*w])}
+  return{poly:up.concat(dn.reverse()),axis:[[l.x,l.y],[l.x+ca*len,l.y+sa*len]]};
+}
+
+// ---- margin notes ledger ----
+const NOTES={
+'Scarlet Runner':['Grandfather grew these up the shed. Hummed to them, too.','Slugs got the lot. He would have laughed.'],
+'Sweet Pea':['Picked before breakfast, pinned to Mother\'s collar.','Thin and yellow. Wrong weather, wrong note.'],
+'Early Nantes':['Sweetest carrot there is. Sow thin, say the books.','Forked and bitter. Stones in the bed, I expect.'],
+'Marrowfat':['Soaked overnight, as the Wireless Society advises.','Mouldy in the pod. Do not tell Mr Hale.'],
+'Cos Lettuce':['Crisp by June. Mrs Pym swears by it with vinegar.','Bolted at once. Hot week.'],
+'Nasturtium':['Peppery leaves in sandwiches. Pretty on the wall.','Only leaves, no flowers. Too much dung.'],
+'Painted Lady':['Seen in the Crystal Palace show, 1887.','Faded to dull pink. A poor tuning.'],
+'Black Beauty':['Heard the hum clear as a bell on the wireless.','Shrivelled. Mistuned by a hair.'],
+'Hollyhock':['Taller than Father by August. He measured.','Rust on every leaf. Burn them.'],
+'Giant Sunflower':['Seeds kept for the sparrows. Winter feed.','Blown flat in the gale. Lost it.'],
+'Savoy Cabbage':['Frost sweetens it, so they say. Hardy thing.','Caterpillars. Always the caterpillars.'],
+'Moon Carrot':['Sown by the moon, per the old almanac.','Moon was wrong, or I was. Wrong note.']};
+const noteSlots=[[306,170],[306,260],[306,350],[306,440],[1022,236],[1022,310],[1022,384],[306,520]];
+let noteList=[],noteN=0;
+function addNote(p){
+  const t=NOTES[p.name]||['',''];const raw=t[p.grade==='weeds'?1:0];
+  ctx.font='25px '+F_HAND;const words=raw.split(' '),lines=[];let cur='';
+  for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>224&&cur){lines.push(cur);cur=w}else cur=test}
+  if(cur)lines.push(cur);
+  const slot=noteSlots[noteN%noteSlots.length];noteN++;
+  for(const n of noteList)if(n.x===slot[0]&&n.y===slot[1]&&n.out===undefined)n.out=G.time;
+  noteList.push({lines:lines.slice(0,3),x:slot[0],y:slot[1],born:G.time+1.2,bad:p.grade==='weeds',seed:p.seed});
+  noteList=noteList.filter(n=>n.out===undefined||G.time-n.out<0.8);
+}
+function drawNotes(){
+  for(const n of noteList){
+    let al=1;if(n.out!==undefined)al=1-clamp((G.time-n.out)/0.7,0,1);
+    const age=G.time-n.born;if(age<0)continue;
+    const rot=(hash(n.seed)-.5)*0.03;
+    ctx.save();ctx.translate(n.x,n.y);ctx.rotate(rot);ctx.globalAlpha=1;
+    n.lines.forEach((ln,i)=>{
+      const k=easeOut(clamp((age-i*0.7)/0.9,0,1));if(k<=0)return;
+      ctx.save();ctx.beginPath();ctx.rect(-4,i*25-24,(240)*k+4,34);ctx.clip();
+      text(ln,0,i*25,F_HAND,25,n.bad?MADDER:BLUE,'left',al*0.9);ctx.restore();
+      if(k<1){ctx.fillStyle=n.bad?MADDER:BLUE;ctx.beginPath();ctx.arc(240*k,i*25-6+Math.sin(age*30)*2,1.6,0,7);ctx.fill()}
+    });
+    ctx.restore();
+  }
 }
 
 // ---- update ----
@@ -161,7 +211,7 @@ function update(dt){updateHum();
   if(G.over){G.over.t+=dt;if(!G.over.snd&&G.over.t>1.0){G.over.snd=1;sfxStamp()}return}
   G.frostT+=dt;if(G.frostT>=G.frostDur){G.frostT=G.frostDur;G.over={t:0,kind:'FROSTED',snd:0};return}
   if(G.state==='dip'){G.holdT+=dt;G.pos=-0.03*Math.sin(Math.min(1,G.holdT/0.12)*Math.PI/2)*1; if(G.holdT>0.12){G.state='sweep';G.pos=0;G.sweepT=0}}
-  else if(G.state==='sweep'){G.sweepT+=dt;G.vel=0.14+0.55*G.pos*G.pos+0.25*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
+  else if(G.state==='sweep'){G.sweepT+=dt;G.vel=0.12+0.4*G.pos*G.pos+0.2*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
   else if(G.state==='locked'){G.lockT+=dt;
     if(G.lockT>1.5){ // done
       if(G.weeds>=PLOTS/2){G.over={t:0,kind:'WEEDED',snd:0};return}
@@ -189,8 +239,8 @@ function drawDial(){
     ink([[cx+Math.cos(a)*r0,cy+Math.sin(a)*r0],[cx+Math.cos(a)*r,cy+Math.sin(a)*r]],BLUE,20+i,1,1.2,.4);
     if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+24),cy+Math.sin(a)*(r+24)+5,F_HAND,22,BLUE,'center')}
   // needle
-  const p=needlePos(),prox=G.state==='locked'?0:clamp(1-Math.abs(p-G.target)/0.18,0,1);
-  const amp=(1.2+prox*prox*9);
+  const p=needlePos(),prox=G.state==='locked'?0:clamp(1-Math.abs(p-G.target)/0.26,0,1);
+  const amp=(1.2+prox*prox*10);
   const a=dialAngle(clamp(p,-0.05,1.02)),len=r-6,pts=[];
   for(let i=0;i<=14;i++){const t=i/14,w=(noise(G.time*(8+prox*14)+i*0.6)-.5)*2*amp*t;
     const px=cx+Math.cos(a)*len*t,py=cy+Math.sin(a)*len*t;pts.push([px-Math.sin(a)*w,py+Math.cos(a)*w])}
@@ -218,10 +268,8 @@ function drawPlots(){
     if(v.kind==='weed'){ink(v.pts,MADDER,p.seed,e,1.4,.8)}
     else{ink(v.pts,GREEN,p.seed,e,1.7);
       const lt=v.kind==='vine'?clamp((age-2.0)/0.5,0,1):0,sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
-      if(lt>0)for(const l of v.leaves){const s=sc*l.sz,pp=[];
-        for(let i=0;i<=12;i++){const u=i/12*Math.PI;pp.push([l.x+l.s*Math.sin(u)*22*s*Math.cos(0.5)+l.s*i/12*30*s,l.y-i/12*14*s-Math.sin(u)*7*s])}
-        for(let i=12;i>=0;i--){const u=i/12*Math.PI;pp.push([l.x+l.s*(i/12*30*s-Math.sin(u)*6*s),l.y-i/12*14*s+Math.sin(u)*7*s])}
-        hatch(pp,GREEN,3,1,p.seed);ink(pp.concat([pp[0]]),GREEN,p.seed+5,1,1.1,.4)}}
+      if(lt>0)for(const l of v.leaves){const lp=leafPoly(l,sc);
+        hatch(lp.poly,GREEN,3,1,p.seed);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+5,1,1.1,.3);ink(lp.axis,GREEN,p.seed+9,1,.9,.2)}}
   }
   // halfway tick + weed tally (right margin)
   const mx=1010;
@@ -259,9 +307,10 @@ function slip(x,top,w,lines,clipY){
   ink([[x+w-30,top-1],[x+w-22,top-5],[x+w-12,top+1]],BLUE,702,1,1); // curl
   const vis=lines.slice(-7);
   vis.forEach((p,i)=>{const ly=top+36+i*26;
-    const s=p.name.slice(0,13).padEnd(13)+' '+p.hz+' '+(p.grade==='weeds'?'weeds':p.grade==='vigorous'?'vigor':'middl');
+    const gr=p.grade==='weeds'?'weeds':p.grade==='vigorous'?'vigorous':'middling';
     const col=p.grade==='weeds'?MADDER:BLUE;
-    text(s,x+13,ly+1,F_MONO,14,col,'left',.3);text(s,x+12,ly,F_MONO,14,col,'left',.85)});
+    for(const [o,al] of [[1,.3],[0,.85]]){const yy=ly+o;
+      text(p.name,x+12+o,yy,F_MONO,13,col,'left',al);text(String(p.hz),x+160+o,yy,F_MONO,13,col,'right',al);text(gr,x+170+o,yy,F_MONO,13,col,'left',al)}});
   ink([[x+12,top+h-34],[x+w-12,top+h-34]],BLUE,703,1,.8,.3);
   text('vigour: '+G.vigour,x+13,top+h-12,F_MONO,16,BLUE,'left',.3);text('vigour: '+G.vigour,x+12,top+h-13,F_MONO,16,BLUE,'left',.85);
   ctx.restore();return h;
@@ -340,7 +389,7 @@ function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=SAGE;ctx.fillRect(0,0,W,H);
   ctx.translate(W/2,H/2);ctx.rotate(0.4*Math.PI/180);ctx.translate(-W/2,-H/2);
   ctx.drawImage(paper,0,0);
-  drawTitle();drawPlots();drawPlate();drawDial();
+  drawTitle();drawNotes();drawPlots();drawPlate();drawDial();
   if(!G.over)drawReceipt();
   drawFrost();
   if(G.over)drawOver();
