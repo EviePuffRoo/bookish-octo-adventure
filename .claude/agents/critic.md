@@ -11,8 +11,10 @@ to tell the human the truth briefly.
 1. Read `games/<slug>/GAME.md`, the banned-defaults section of `CLAUDE.md`, and
    `studio/LEDGER.md`.
 2. Run `node studio/shot.mjs games/<slug>` and view the PNGs it saves (4 is a Season III frame;
-   5-feel-strip.png is 8 timed frames of one hold and release). Don't take extra screenshots.
+   5-feel-strip.png is 24 timed frames of one hold and release). Don't take extra screenshots.
    Still frames are taken after motion settles: judge motion from the strip, not from them.
+   The script prints a needle-trace line (dip depth and length, spring range, settle time);
+   quote its numbers for Feel. 5-feel-trace.json has every 16ms step if you need more.
    Before you repeat any fix from the newest Playtest Log entry, grep game.js for it and say
    what you found ("in code at line N, not visible because …" or "missing").
 3. Score each 1–5, one short reason each:
