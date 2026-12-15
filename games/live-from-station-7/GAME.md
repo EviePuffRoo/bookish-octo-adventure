@@ -12,3 +12,33 @@ Status: pitch
 ## Rules  (owner: /pitch, ≤150 words)
 - Goal / fail state / what changes over a run: Each run is one ~3-min broadcast segment. Sledge out, collect specimens, return to the station before the slot ends. Tipping over cuts to "technical difficulties": keep one specimen plus sympathy ratings. Ratings become funding for gear (outriggers, goggles, runners). Completing a herbarium family page permanently weakens that family's affliction. Producer requests (an icon in the station bug, e.g. "something red") pay bonus ratings. Before each run, pick a route from the weather-bug forecast (risk vs reward). Season progression: zones open outward (moraine → sea ice → nunatak → polar night); segments shorten as daylight fades. Final goal: a live shot of the Arctic poppy in polar night.
 - Controls: ←/→ lean to counter tilt; ↑/↓ steer; Space brake. Collect by sledging over a specimen. Forecast route picked with mouse or arrow keys plus Enter.
+
+## Look & UI  (owner: /style)
+- **Medium: a hand-coloured copperplate botanical plate that is also the live TV picture (Canvas 2D, 16:10, scales to fit).**
+  - Paper: cold rag white, faint vertical chain lines every 26px (ink 5% alpha), 14 pale foxing spots, all cached offscreen. A platemark (a pressed rectangle inset 18px, 1px ink line plus a 1px paper-white highlight offset by 1px) frames the picture: the plate edge is the TV edge.
+  - Engraving: every tone is parallel hatching, never a fill. Snow is mostly bare paper with sparse lines that follow the slope. Ice and sky get closer lines (darker = tighter, 2–6px). Every line swells and tapers (width 0.5→1.6→0.5px along its length) and has ±0.4px jitter. Shadows are cross-hatched at 45° over the base hatch.
+  - Hand-colouring: only specimens, the sledge, the sun and the broadcast lamp get a watercolour wash. The wash is a blotchy noise-edged fill at 55% alpha, misregistered 2px from the linework, with a 2px darker pooled edge (same hue, 80% alpha).
+- **Palette (mood: an 1850s hand-tinted Arctic flora plate):**
+  - `#F1EFE8` cold rag paper: snow, paper, highlights
+  - `#2A2420` sepia engraver's ink: all lines, all text
+  - `#557287` Prussian wash: sea ice, sky, frost
+  - `#717F3B` sap green: moss, lichen, saxifrage leaves, ratings going up
+  - `#D49A22` gamboge: Arctic poppy, the sun, the ON AIR lamp, producer requests
+- **Fonts (Google Fonts, fallback `serif` only, min 16px at 1×):**
+  - *Old Standard TT* (roman, italic, small caps): captions, Latin names and numerals. It is a revival of the modern-face type used in 19th-c. scientific folios, so plate captions read as real ones.
+  - *Pinyon Script*: the engraver's copperplate hand, used only for titles and the producer's notes. It is the script lettered at the foot of old plates.
+- **UI home (all inside the platemark, as parts of the plate):**
+  - Station bug, top-right: an engraved oval cartouche reading "Pl. VII", which is both the plate number and the station ident. Inside it sit the gamboge ON AIR lamp (it pulses 0.9→1.0 every 2s), the forecast glyph, and the producer request: a tiny tinted specimen with "wanted" in Pinyon. The cartouche breathes at a 3s scale of 0.98→1.0.
+  - Lower-third, bottom: an engraved scroll ribbon (the plate's caption ribbon). On the left is the name super, swapped on each collect for a caption such as "Fig. 3. *Saxifraga oppositifolia*". On the right are ratings, "Viewers 41 200", whose digits roll like odometer drums (ease-out, 40ms stagger).
+  - Timer: the sun, a gamboge-washed engraved disc with ruled rays, arcs low across the sky. As it sinks, the sky hatching tightens and the plate darkens. At 20s left, the ribbon's far end curls to show "Back to the studio" in Pinyon.
+  - Balance (health): a plumb-bob hangs from the sledge's mast in front of an engraved arc scale. Its last 15° on each side is cross-hatched solid. The horizon and platemark counter-tilt 30% of the sledge's tilt (the cameraman fighting it). Specimens visibly pile on the sledge's left or right rail, so the lopsided load can be seen.
+  - Afflictions show on the plate: moss grows engraved frost-ferns inward from the platemark, lichen shows as a sap-green crust creeping along the left rail, and seed pods rattle loose on the runners.
+- **Title / pause / end:**
+  - Title: the opening plate. "LIVE FROM STATION 7" sits in small caps at the top margin, "A Botanical Broadcast" in Pinyon below, and the sledge is parked by the hut. An engraved floor-manager's hand reaches in from the platemark corner and counts down 3-2-1 on its fingers, then points. The first lean rocks the sledge free. There is no prompt text.
+  - Pause (Esc or window blur): the plate is turned like a folio leaf (page-curl, 600ms) to a "Please Stand By" test card. Its centre is engraved concentric rings around a pressed poppy.
+  - Tip-over: the picture freezes, slips vertically three times (each smaller and slower), then turns to the test card, now captioned "Technical Difficulties" in Pinyon. The kept specimen is pressed at its centre, and sympathy viewers roll up in the ribbon.
+  - Return: the plate becomes a herbarium sheet. Each specimen settles into place as "Fig. n" with its caption writing itself. Gear and route choice happen on a two-page folio spread: the herbarium on the left, and the engraved forecast map with inked route lines on the right.
+- **Feel:** The sledge rides a spring-damper, and the mast and plumb-bob lag it with follow-through (2-cycle settle). Leaning has a 60ms wind-up dip. Brake squashes the sledge 4% and kicks up hatched snow spray (engraved curls, never dots). Easing everywhere; nothing moves linearly.
+- **Signature moment: "pressed live."** On a collect, the plant is plucked with a 1-frame stretch and arcs up toward the ribbon. In flight it turns from a tinted living plant to a flat engraving: its wash drains away as hatching draws along its outline. It lands in the ribbon with a squash (1.15→0.95→1), and its Latin caption writes itself in. At that moment, its weight thumps onto one sledge rail, and the whole plate lurches with the sledge.
+- **Sound mood:** wind hiss, runner scrape pitched to speed, a muffled studio brass sting on collect, a 1kHz line-up tone for technical difficulties, and distant applause on return.
+- **Approved exceptions:** none. Banned-default check: no particles (spray is engraved curls), no vignette (darkening is hatching), no modals (test card and folio), no hearts or Score text.
