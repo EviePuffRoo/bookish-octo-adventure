@@ -1,5 +1,5 @@
 # Seed Wireless
-Status: building M9
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
@@ -65,6 +65,7 @@ Status: building M9
 - 2026-12-14 RESOLVED (human): keep the builder's frost timing (100s season, −8s each season, 55s floor) and weeds clearing each season. May revisit.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-15 (M9): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Heirloom and leaves work. The vine starts near 200 Hz, not the needle tip, and crosses dial ticks; it is thin, angular, unwobbling. No needle dip or settle, and no visible drift cue. Receipt text is still tiny. Fixes: start the vine at the needle tip and route it outside the plots; add a drift mark and needle spring.
 - 2026-12-15 (M8): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Shots show start, a hold and one vigorous sprout; no drifting or heirloom seed seen, so M8 is unverified. Receipt text is tiny; plots are empty boxes. The vine regressed to a straight vertical line through the plots and over the 500 tick. No visible dip or spring. Fixes: route the vine off plots and ticks; add a visible cue for the new seed kinds; human to decide on more margin notes.
 - 2026-12-15 (M6): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The receipt now prints 192 Hz, so the 100 Hz bug is fixed. The needle barely moves on lock and has no tick at rest. Only 1 margin note; the lower-left and right areas are still empty. The vine detours between plots and down past the dial. Fixes: shorter, direct vine; more margin notes; human to decide whether "middling" grows a plant.
 - 2026-12-15 (M5): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The receipt is now blue with a red outcome word. 2 of 3 locks sprouted. Two receipts show 100 Hz, which looks like a bug. The vine route cuts through plots and the dial. One note overlaps the vine and the 700 tick. Fixes: check the 100 Hz value; move notes off the vine and ticks; route the vine around plots.
