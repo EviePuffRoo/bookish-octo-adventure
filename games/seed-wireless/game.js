@@ -72,10 +72,32 @@ function newSeason(first){
   const v=VARIETIES.slice().sort(()=>Math.random()-.5);
   for(let i=0;i<PLOTS;i++)G.order.push(v[i]);
   if(!first){G.tol=Math.max(70,G.tol*0.88);G.season++}
+  G.kinds=kindsFor(G.season);
   G.sT=0;G.frostT=0;G.frostDur=Math.max(55,100-8*(G.season-1));G.weeds=0;
   nextSeed();
 }
-function nextSeed(){G.plateT=0;G.target=0.08+Math.random()*0.84;G.state='idle';G.pos=0}
+// seed kinds: plain, drift (note slides), swift (slides fast), heirloom (two locks: note, then its octave), twin (heirloom whose octave also slides)
+const KIND_NEW={1:null,2:'drift',3:'heirloom',4:'swift',5:'twin'};
+const KIND_NOTE={drift:'new this season: drifting seeds, the note slides',heirloom:'new this season: heirlooms, lock the note, then its octave',swift:'new this season: swift drifters, the note runs',twin:'new this season: twin heirlooms, the octave slides'};
+const KIND_TAG={drift:'drifting',swift:'swift drift',heirloom:'heirloom',twin:'twin heirloom'};
+function kindsFor(season){
+  const pool=['drift','heirloom','swift','twin'].slice(0,Math.min(4,season-1)),k=[];
+  if(!pool.length)return Array(PLOTS).fill('plain');
+  const nw=KIND_NEW[Math.min(season,5)],cnt=season<=5?4:3;
+  if(season<=5)for(let i=0;i<cnt;i++)k.push(nw);
+  while(k.length<PLOTS)k.push(Math.random()<0.4?'plain':pool[Math.floor(Math.random()*pool.length)]);
+  if(season>5)for(let i=0;i<k.length;i++)if(Math.random()<0.15)k[i]='plain';
+  return k.sort(()=>Math.random()-.5);
+}
+const isHeir=k=>k==='heirloom'||k==='twin';
+function nextSeed(){G.plateT=0;G.kind=G.kinds[G.idx]||'plain';G.stage=0;G.pending=false;G.first=null;
+  if(isHeir(G.kind)){G.t1=0.05+Math.random()*0.33;G.t2=(2*hzOf(G.t1)-HZ_MIN)/(HZ_MAX-HZ_MIN);G.base=G.t1}
+  else G.base=0.08+Math.random()*0.84;
+  startStage()}
+function startStage(){G.target=G.base;G.drv=0;
+  const k=G.kind;if(k==='drift'||k==='swift'||(k==='twin'&&G.stage===1)){const sp=k==='swift'?0.075:k==='twin'?0.05:0.04;
+    G.drv=(G.base>0.55?-1:G.base<0.3?1:(Math.random()<.5?-1:1))*sp}
+  G.state='idle';G.pos=0}
 const hzOf=p=>Math.round(HZ_MIN+p*(HZ_MAX-HZ_MIN));
 const tolFrac=()=>G.tol/(HZ_MAX-HZ_MIN);
 
@@ -88,10 +110,10 @@ function audio(){if(AC)return AC;try{AC=new (window.AudioContext||window.webkitA
 function tone(f,t0,dur,type='sine',vol=.12,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
   o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05)}
-function sfxLock(grade){if(!AC)return;
+function sfxLock(grade,quiet){if(!AC)return;
   if(grade==='weeds'){tone(110,0,.45,'sawtooth',.08,70);tone(117,0,.45,'square',.04,66)}
   else{const b=grade==='vigorous'?[523.25,659.25,783.99]:[440,523.25];b.forEach((f,i)=>tone(f,.05+i*.09,.9,'sine',.12));}
-  for(let i=0;i<6;i++)tone(1800+hash(i)*600,.08+i*.075,.03,'square',.025)} // receipt chatter
+  if(!quiet)for(let i=0;i<6;i++)tone(1800+hash(i)*600,.08+i*.075,.03,'square',.025)} // receipt chatter
 function sfxStamp(){tone(90,0,.35,'sine',.3,40);tone(300,0,.08,'square',.05,100)}
 function sfxFrost(){tone(70,0,.7,'triangle',.1,45)}
 function updateHum(){if(!AC||!humG)return;const t=AC.currentTime,sw=G.state==='sweep'&&!paused&&!G.over;
@@ -103,7 +125,7 @@ function updateHum(){if(!AC||!humG)return;const t=AC.currentTime,sw=G.state==='s
 let down=false;
 function setPause(on){
   if(on===paused||G.over||wipe)return;paused=on;
-  if(on){down=false;if(G.state==='dip'||G.state==='sweep'){G.state='idle';G.pos=0}pen={t:0,mode:'in'}}
+  if(on){down=false;if(G.state==='dip'||G.state==='sweep'){G.state='idle';G.pos=0;G.target=G.base}pen={t:0,mode:'in'}}
   else pen={t:0,mode:'out'}}
 function press(){audio();if(AC&&AC.state==='suspended')AC.resume();if(down)return;down=true;
   if(wipe)return;
@@ -122,12 +144,16 @@ addEventListener('pointerup',release);addEventListener('pointercancel',release);
 function lock(){
   G.lockPos=G.pos;G.state='locked';G.lockT=0;
   const d=Math.abs(G.pos-G.target),t=tolFrac();
-  const grade=d<=t?'vigorous':d<=t*2?'middling':'weeds';sfxLock(grade);
+  let grade=d<=t?'vigorous':d<=t*2?'middling':'weeds';
+  if(isHeir(G.kind)&&G.stage===0){sfxLock(grade,true);G.first={grade,pos:G.pos};G.pending=true;return}
+  sfxLock(grade);
+  const heir=isHeir(G.kind);
+  if(heir){const rk={vigorous:0,middling:1,weeds:2},g0=G.first.grade;if(rk[g0]>rk[grade])grade=g0}
   const i=G.idx,col=i%4,row=Math.floor(i/4);
-  const plot={col,row,grade,name:G.order[i],hz:hzOf(G.pos),born:G.time,seed:Math.floor(Math.random()*1000)+1};
+  const plot={col,row,grade,name:G.order[i],hz:hzOf(G.pos),heir,born:G.time,seed:Math.floor(Math.random()*1000)+1};
   plot.vine=makeVine(plot);
   G.plots.push(plot);addNote(plot);
-  if(grade==='weeds')G.weeds++;else G.vigour+=grade==='vigorous'?2:1;
+  if(grade==='weeds')G.weeds++;else G.vigour+=(grade==='vigorous'?2:1)*(heir?2:1);
   G.lines.push(plot);if(G.lines.length>7)G.lines.shift();
   G.idx++;
 }
@@ -213,11 +239,12 @@ function update(dt){updateHum();
   if(G.over){G.over.t+=dt;if(!G.over.snd&&G.over.t>1.0){G.over.snd=1;sfxStamp()}return}
   G.frostT+=dt;if(G.frostT>=G.frostDur){G.frostT=G.frostDur;G.over={t:0,kind:'FROSTED',snd:0};return}
   if(G.state==='dip'){G.holdT+=dt;G.pos=-0.03*Math.sin(Math.min(1,G.holdT/0.12)*Math.PI/2)*1; if(G.holdT>0.12){G.state='sweep';G.pos=0;G.sweepT=0}}
-  else if(G.state==='sweep'){G.sweepT+=dt;G.vel=0.12+0.4*G.pos*G.pos+0.2*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
+  else if(G.state==='sweep'){G.sweepT+=dt;if(G.drv)G.target=clamp(G.base+G.drv*G.sweepT,0.05,0.95);G.vel=0.12+0.4*G.pos*G.pos+0.2*G.pos;G.pos+=G.vel*dt;if(G.pos>=1){G.pos=1;lock()}}
   else if(G.state==='locked'){G.lockT+=dt;
     if(G.lockT>1.5){ // done
       if(G.weeds>=PLOTS/2){G.over={t:0,kind:'WEEDED',snd:0};return}
       if(G.idx>=PLOTS){newSeason(false);return}
+      if(G.pending){G.pending=false;G.stage=1;G.base=G.t2;startStage();return}
       nextSeed();
     }}
 }
@@ -240,6 +267,9 @@ function drawDial(){
   for(let i=0;i<=40;i++){const p=i/40,a=dialAngle(p),big=i%5===0,r0=r-(big?20:11);
     ink([[cx+Math.cos(a)*r0,cy+Math.sin(a)*r0],[cx+Math.cos(a)*r,cy+Math.sin(a)*r]],BLUE,20+i,1,1.2,.4);
     if(big)text(String(hzOf(p)),cx+Math.cos(a)*(r+24),cy+Math.sin(a)*(r+24)+5,F_HAND,22,BLUE,'center')}
+  if(isHeir(G.kind)&&G.first&&(G.stage===1||G.pending)){const a=dialAngle(G.first.pos);
+    ink([[cx+Math.cos(a)*(r+4),cy+Math.sin(a)*(r+4)],[cx+Math.cos(a)*(r+16),cy+Math.sin(a)*(r+16)]],GREEN,31,1,2);
+    text('I',cx+Math.cos(a)*(r+30),cy+Math.sin(a)*(r+30)+6,F_HAND,26,GREEN,'center')}
   // needle
   const p=needlePos(),prox=G.state==='locked'?0:clamp(1-Math.abs(p-G.target)/0.4,0,1);
   const amp=(1.2+prox*prox*10);
@@ -262,7 +292,7 @@ function drawPlots(){
     ink(poly([[x,y],[x+PLOT.w,y],[x+PLOT.w,y+PLOT.h],[x,y+PLOT.h],[x,y]]),BLUE,300+r*4+c,rv,1.3);
     ink(poly([[x+4,y+4],[x+PLOT.w-4,y+4],[x+PLOT.w-4,y+PLOT.h-4],[x+4,y+PLOT.h-4],[x+4,y+4]]),BLUE,350+r*4+c,rv,.9);
   }
-  for(const p of G.plots){
+  for(const p of G.plots){if(p.heir){const o=plotRect(p.col,p.row);text('II',o.x+12,o.y+26,F_HAND,22,BLUE,'left',.8)}
     const v=p.vine,age=G.time-p.born;
     let t=clamp((age-0.1)/1.1,0,1),e=easeOut(t);
     if(v.kind==='vine'){const a1=easeIO(clamp(age/1.2,0,1)),a2=easeOut(clamp((age-1.2)/0.9,0,1));
@@ -289,7 +319,7 @@ function drawPlate(){
   ctx.fillStyle=PAPER;ctx.fillRect(x+2,y+2,w-4,h-4); // page turned under: covers grid
   ink(poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]),BLUE,600,1,1.4);
   ink(poly([[x+6,y+6],[x+w-6,y+6],[x+w-6,y+h-6],[x,y+h-6].map((v,i)=>i?v:x+6),[x+6,y+6]]),BLUE,601,1,.9);
-  const li=G.state==='locked'?G.idx-1:G.idx,name=G.order[clamp(li,0,PLOTS-1)];
+  const li=G.state==='locked'&&!G.pending?G.idx-1:G.idx,name=G.order[clamp(li,0,PLOTS-1)];
   const pk=[[x+60,y+50],[x+190,y+50],[x+190,y+190],[x+60,y+190]];
   hatch(pk,BLUE,6,1,3);ink(poly(pk.concat([pk[0]])),BLUE,610,1,1.5);
   ink([[x+60,y+50],[x+125,y+80],[x+190,y+50]],BLUE,612,1,1.2); // flap
@@ -297,8 +327,9 @@ function drawPlate(){
   ink(poly(lab.concat([lab[0]])),BLUE,611,1,1.2);
   text('SEED',x+125,y+135,F_HEAD,22,BLUE,'center');
   text(name,x+w/2,y+235,F_HEAD,26,BLUE,'center');
-  text('No. '+clamp(li+1,1,PLOTS)+' of '+PLOTS,x+w/2,y+270,F_HAND,26,BLUE,'center');
-  if(G.state==='locked'){const k=clamp((G.lockT-0.15)/0.3,0,1);ink([[x+w-70,y+24],[x+w-60,y+38],[x+w-34,y+10]],BLUE,620,k,2)}
+  const kt=G.kind&&G.kind!=='plain'&&!(G.state==='locked'&&!G.pending)?' · '+KIND_TAG[G.kind]+(isHeir(G.kind)?' '+(G.stage+1)+'/2':''):'';
+  text('No. '+clamp(li+1,1,PLOTS)+' of '+PLOTS+kt,x+w/2,y+272,F_HAND,kt?23:26,BLUE,'center');
+  if(G.state==='locked'&&!G.pending){const k=clamp((G.lockT-0.15)/0.3,0,1);ink([[x+w-70,y+24],[x+w-60,y+38],[x+w-34,y+10]],BLUE,620,k,2)}
   ctx.restore();
 }
 function slip(x,top,w,lines,clipY){
@@ -333,6 +364,7 @@ function drawReceipt(){
   text('duplicate',SLOT.x+SLOT.w/2,sy+40,F_HAND,24,BLUE,'center',.8);
 }
 function drawTitle(){
+  const nk=KIND_NEW[Math.min(G.season,5)];if(nk&&G.season<=5&&G.sT<9){const al=clamp(G.sT-0.6,0,1)*clamp((9-G.sT)/1.5,0,1);text(KIND_NOTE[nk],60,106,F_HAND,26,GREEN,'left',al)}
   text('Seed Wireless',60,70,F_HEAD,46,BLUE);
   text('— Season '+['I','II','III','IV','V','VI','VII','VIII','IX','X'][Math.min(G.season-1,9)],360,70,F_HAND,38,BLUE);
   const k=easeOut(clamp(G.sT/0.6,0,1));ink([[56,82],[56+(480-56)*k,84]],BLUE,800,1,1.5);
