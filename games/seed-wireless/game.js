@@ -111,7 +111,8 @@ function press(){audio();if(AC&&AC.state==='suspended')AC.resume();if(down)retur
   if(G.over){if(G.over.t>1.2)wipe={t:0,done:false};return}
   if(G.state==='idle'){G.state='dip';G.holdT=0}}
 function release(){if(!down)return;down=false;
-  if(G.state==='dip'||G.state==='sweep')lock()}
+  if(G.state==='dip'){G.state='idle';G.pos=0;return} // tapped before the sweep began: nothing heard yet, so no lock (it used to lock at the dial minimum, 100 Hz)
+  if(G.state==='sweep')lock()}
 addEventListener('blur',()=>setPause(true));
 addEventListener('keydown',e=>{if(e.code==='Escape'){setPause(!paused);return}if(e.code==='Space'){e.preventDefault();if(!e.repeat)press()}});
 addEventListener('keyup',e=>{if(e.code==='Space')release()});
@@ -144,7 +145,7 @@ function makeVine(p){
   const leaves=[[0.42,-0.95],[0.68,0.95]].map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
   // sprout: leaves the knob, drops below the dial baseline, runs out right, up to the clear strip above the dial, along it to a gap between plots, up the gap
   const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(PLOT.x+Math.min(p.col,2)*(PLOT.w+PLOT.gx)+PLOT.w+PLOT.gx/2),
-    oy=sn(by),outX=864,stripY=552;
+    oy=sn(by),outX=924,stripY=552;
   const route=[[DIAL.cx,DIAL.cy],[DIAL.cx,792],[outX,792],[outX,stripY],[gapX,stripY],[gapX,oy],[pts[0][0],oy],pts[0]];
   const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
     for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*2.6;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
@@ -174,7 +175,7 @@ const NOTES={
 'Giant Sunflower':['Seeds kept for the sparrows. Winter feed.','Blown flat in the gale. Lost it.'],
 'Savoy Cabbage':['Frost sweetens it, so they say. Hardy thing.','Caterpillars. Always the caterpillars.'],
 'Moon Carrot':['Sown by the moon, per the old almanac.','Moon was wrong, or I was. Wrong note.']};
-const noteSlots=[[1010,180],[300,175],[770,575],[1010,330],[300,305],[300,435],[300,575]];
+const noteSlots=[[1010,228],[40,500],[1010,350],[40,625]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
 let noteList=[],noteN=0;
 function addNote(p){
   const t=NOTES[p.name]||['',''];const raw=t[p.grade==='weeds'?1:0];
