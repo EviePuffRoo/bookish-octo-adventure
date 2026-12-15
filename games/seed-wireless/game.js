@@ -141,18 +141,19 @@ function makeVine(p){
   const h=p.grade==='vigorous'?PLOT.h-42:PLOT.h*0.45,pts=[];
   for(let i=0;i<=24;i++){const t=i/24;pts.push([cx+Math.sin(t*5+p.seed)*5*t,by-t*h])}
   const top=pts[pts.length-1];const sp=[];for(let i=0;i<=30;i++){const a=i*0.5,r=1+i*0.28;sp.push([top[0]+Math.cos(a)*r,top[1]-6+Math.sin(a)*r])}
-  const sz=p.grade==='vigorous'?1:0.75;
-  const leaves=[[0.42,-0.95],[0.68,0.95]].map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
-  // sprout: leaves the knob, drops below the dial baseline, runs out right, up to the clear strip above the dial, along it to a gap between plots, up the gap
+  const vig=p.grade==='vigorous',sz=vig?1.3:0.75;
+  const leaves=(vig?[[0.22,-1.0],[0.34,1.0],[0.5,-0.9],[0.62,0.9],[0.78,-0.7],[0.88,0.7]]:[[0.42,-0.95],[0.68,0.95]]).map(([t,d])=>{const b=pts[Math.round(t*24)];return{x:b[0],y:b[1],d,sz}});
+  // sprout: leaves the knob, straight up to the clear strip above the dial, along it to a gap between plots, up the gap
   const sn=v=>Math.round(v/CELL)*CELL,gapX=sn(PLOT.x+Math.min(p.col,2)*(PLOT.w+PLOT.gx)+PLOT.w+PLOT.gx/2),
-    oy=sn(by),outX=924,stripY=552;
-  const route=[[DIAL.cx,DIAL.cy],[DIAL.cx,792],[outX,792],[outX,stripY],[gapX,stripY],[gapX,oy],[pts[0][0],oy],pts[0]];
+    oy=sn(by),stripY=564;
+  const route=[[DIAL.cx,DIAL.cy],[DIAL.cx,stripY],[gapX,stripY],[gapX,oy],[pts[0][0],oy],pts[0]];
   const trav=[];for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(L/CELL));
     for(let j=(i?1:0);j<=k;j++){const w=(j===0||j===k&&i===route.length-2)?0:(hash(p.seed*7+i*50+j)-.5)*2.6;const dx=b[0]-a[0],dy=b[1]-a[1],n=L||1;
       trav.push([a[0]+dx*j/k-dy/n*w,a[1]+dy*j/k+dx/n*w])}}
   const plen=a=>{let l=0;for(let i=1;i<a.length;i++)l+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);return l};
   const L1=plen(trav),L2=plen(pts.concat(sp));
-  return{kind:'vine',pts:trav.concat(pts.concat(sp)),leaves,L1,L2};
+  const bloom=vig?{x:top[0],y:top[1]-6}:null;
+  return{kind:'vine',pts:trav.concat(pts.concat(sp)),leaves,bloom,L1,L2};
 }
 function leafPoly(l,sc){ // pointed lens leaf, base on the stem, pointing up and out
   const len=32*l.sz*sc,wd=8.5*l.sz*sc,dir=-Math.PI/2+l.d,ca=Math.cos(dir),sa=Math.sin(dir),up=[],dn=[];
@@ -175,7 +176,7 @@ const NOTES={
 'Giant Sunflower':['Seeds kept for the sparrows. Winter feed.','Blown flat in the gale. Lost it.'],
 'Savoy Cabbage':['Frost sweetens it, so they say. Hardy thing.','Caterpillars. Always the caterpillars.'],
 'Moon Carrot':['Sown by the moon, per the old almanac.','Moon was wrong, or I was. Wrong note.']};
-const noteSlots=[[1010,228],[40,500],[1010,350],[40,625]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
+const noteSlots=[[1010,228],[40,430],[1010,350],[40,545],[280,450],[40,660],[280,565]]; // right margin and empty lower-left only: clear of plots, vine route, dial ticks, receipt
 let noteList=[],noteN=0;
 function addNote(p){
   const t=NOTES[p.name]||['',''];const raw=t[p.grade==='weeds'?1:0];
@@ -270,7 +271,10 @@ function drawPlots(){
     else{ink(v.pts,GREEN,p.seed,e,1.7);
       const lt=v.kind==='vine'?clamp((age-2.0)/0.5,0,1):0,sc=lt<.7?lt/.7*1.1:1.1-(lt-.7)/.3*.1;
       if(lt>0)for(const l of v.leaves){const lp=leafPoly(l,sc);
-        hatch(lp.poly,GREEN,3,1,p.seed);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+5,1,1.1,.3);ink(lp.axis,GREEN,p.seed+9,1,.9,.2)}}
+        hatch(lp.poly,GREEN,3,1,p.seed);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+5,1,1.1,.3);ink(lp.axis,GREEN,p.seed+9,1,.9,.2)}
+      if(v.bloom){const bt=clamp((age-2.4)/0.7,0,1),bs=bt<.7?bt/.7*1.15:1.15-(bt-.7)/.3*.15;
+        if(bt>0)for(let k=0;k<8;k++){const lp=leafPoly({x:v.bloom.x,y:v.bloom.y,d:k*Math.PI/4+0.2,sz:0.8},bs);
+          hatch(lp.poly,GREEN,2,1,p.seed+k);ink(lp.poly.concat([lp.poly[0]]),GREEN,p.seed+20+k,1,1.1,.3)}}}
   }
   // halfway tick + weed tally (right margin)
   const mx=1010;
