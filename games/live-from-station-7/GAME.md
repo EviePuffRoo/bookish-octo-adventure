@@ -11,7 +11,7 @@ Status: building M1r
 
 ## Rules  (owner: /pitch, ≤150 words)
 - Goal / fail state / what changes over a run: Each run is one ~3-min broadcast segment. Sledge out, collect specimens, return to the station before the slot ends. Tipping over cuts to "technical difficulties": keep one specimen plus sympathy ratings. Ratings become funding for gear (outriggers, goggles, runners). Completing a herbarium family page permanently weakens that family's affliction. Producer requests (an icon in the station bug, e.g. "something red") pay bonus ratings. Before each run, pick a route from the weather-bug forecast (risk vs reward). Season progression: zones open outward (moraine → sea ice → nunatak → polar night); segments shorten as daylight fades. Final goal: a live shot of the Arctic poppy in polar night.
-- Controls: ←/→ lean to counter tilt; ↑/↓ steer; Space brake. Collect by sledging over a specimen. Forecast route picked with mouse or arrow keys plus Enter.
+- Controls: ←/→ lean to counter tilt, and leaning also steers between lanes (human, 2026-12-16); Space brake. Collect by sledging over a specimen. Forecast route picked with mouse or arrow keys plus Enter.
 
 ## Look & UI  (owner: /style)
 - **Medium: a hand-coloured copperplate botanical plate that is also the live TV picture (Three.js WebGL, 16:10, scales to fit; changed from Canvas 2D by the human, 2026-12-16). The engraving, hatching and washes below are still the look: make them in Three.js (e.g. hatching shaders or line geometry), never smooth-shaded 3D.**
@@ -47,6 +47,7 @@ Status: building M1r
 - [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
 - [x] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
 - [x] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
+- [ ] M1s lean steers lanes (human, 2026-12-16): leaning (keys or phone tilt) drifts the sledge across lanes, so the balance input is also the steering; remove ↑/↓ and swipe steering; keep the platemark fixed
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
