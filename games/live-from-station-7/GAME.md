@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: styled
+Status: building M1
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -44,7 +44,7 @@ Status: styled
 - **Approved exceptions:** none. Banned-default check: no particles (spray is engraved curls), no vignette (darkening is hatching), no modals (test card and folio), no hearts or Score text.
 
 ## Milestones  (owner: Producer, human approves)
-- [ ] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
+- [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
