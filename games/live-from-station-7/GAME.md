@@ -42,3 +42,15 @@ Status: styled
 - **Signature moment: "pressed live."** On a collect, the plant is plucked with a 1-frame stretch and arcs up toward the ribbon. In flight it turns from a tinted living plant to a flat engraving: its wash drains away as hatching draws along its outline. It lands in the ribbon with a squash (1.15→0.95→1), and its Latin caption writes itself in. At that moment, its weight thumps onto one sledge rail, and the whole plate lurches with the sledge.
 - **Sound mood:** wind hiss, runner scrape pitched to speed, a muffled studio brass sting on collect, a 1kHz line-up tone for technical difficulties, and distant applause on return.
 - **Approved exceptions:** none. Banned-default check: no particles (spray is engraved curls), no vignette (darkening is hatching), no modals (test card and folio), no hearts or Score text.
+
+## Milestones  (owner: Producer, human approves)
+- [ ] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
+- [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
+- [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
+- [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
+
+## Change Requests  (anyone appends; only the human resolves)
+- 
+
+## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 
