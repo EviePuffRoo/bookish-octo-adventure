@@ -4,6 +4,8 @@ const PAPER = '#F1EFE8', INK = '#2A2420', PRUSSIAN = '#557287', SAP = '#717F3B',
 const FONT_TEXT = '"Old Standard TT", serif', FONT_HAND = '"Pinyon Script", serif';
 const W = 1280, H = 800, PM = 18;      // plate design size and platemark inset
 const TIP_DEG = 45, DANGER_DEG = 30;
+const BRINK_T = 0.7;                   // seconds teetering on the brink before the picture is lost (a chance to recover)
+const BOB_K = 90, BOB_C = 3.4;         // plumb-bob spring: damping ratio ~0.18, so it rings about two cycles
 const CRUISE = 210;                    // internal speed units
 const WORLD_K = 12 / 210;              // internal speed -> world units per second
 const LANE = 5.2, CHUNK = 19, AHEAD = 105;
@@ -303,8 +305,9 @@ for (const sx of [-1, 1]) {
   for (const sz of [-1.45, 1.45]) body.add(cyl(0.05, 0.85, sx * 1.25, 0.9, sz));
   body.add(box(0.08, 0.08, 2.95, sx * 1.25, 1.32, 0));
 }
-body.add(box(0.1, 2.0, 0.1, 0, 1.45, 1.4));
-body.add(box(0.06, 0.95, 0.06, 0, 3.4, 1.4));
+const mastG = new THREE.Group(); body.add(mastG);   // mast and pennant swing on their own spring (follow-through)
+mastG.add(box(0.1, 2.0, 0.1, 0, 1.45, 1.4));
+mastG.add(box(0.06, 0.95, 0.06, 0, 3.4, 1.4));
 // pennant: streams with the wind; hangs when calm
 const PN = 9, PLEN = 1.5, penPos = new Float32Array(PN * 2 * 3);
 const penGeo = new THREE.BufferGeometry(); penGeo.setAttribute('position', new THREE.BufferAttribute(penPos, 3));
@@ -313,7 +316,7 @@ const penant = new THREE.Mesh(penGeo, new THREE.MeshBasicMaterial({ color: C('#E
 const penLineGeo = new THREE.BufferGeometry(); const penLinePos = new Float32Array((PN * 2) * 3);
 penLineGeo.setAttribute('position', new THREE.BufferAttribute(penLinePos, 3));
 const penLine = new THREE.LineLoop(penLineGeo, new THREE.LineBasicMaterial({ color: C(INK) }));
-penant.frustumCulled = false; penLine.frustumCulled = false; body.add(penant); body.add(penLine);
+penant.frustumCulled = false; penLine.frustumCulled = false; mastG.add(penant); mastG.add(penLine);
 let penW = 0;
 function posePennant(w, tt) {
   const phi = clamp(w, -1, 1) * 1.38, I = Math.abs(w), sx = Math.sin(phi), sy = -Math.cos(phi);
@@ -464,10 +467,13 @@ const overScene = new THREE.Scene(); overScene.add(duskMesh); overScene.add(wind
 
 // ---------- game state ----------
 let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, windV, windF, tiltS = 0, fontsReady = 0;
+let bw, bwV, prevVr, prevVrV, wu, brink, brakeS, sqV, flights, ft, curls, frameDt = 0.016, curlAcc = 0, lastState = '';
+let mastR, mastV, prevOm;
 let playT, uiT = 0, titleT, pauseT, resuming, retT, viewers, sympathy, symDone, pending, snapOK, grab;
 const snapCv = document.createElement('canvas'), snapC = snapCv.getContext('2d');
 const BASE_VIEWERS = 41200, NS = 6, odo = [];
 const keys = {};
+let lastType = null;
 const ctl = { tilt: 0, zone: 0, brake: false };
 function clearWorld() { for (const o of objs || []) if (o.mesh) scene.remove(o.mesh); for (const g of [cargoGroup, crustGroup, podGroup]) g.clear(); }
 function reset() {
@@ -476,7 +482,8 @@ function reset() {
   zs = 0.5; zv = 0; ySp = 0; yV = 0; squash = 1; dip = 0; cargo = []; counts = { lichen: 0, moss: 0, pod: 0 };
   objs = []; nextChunk = 1; windV = 0; windF = 0; caption = { fig: 'Pl. VII.', latin: 'The Moraine, live' }; captionT = uiT; shake = 0; tipT = 0; tipDir = 1; frost = 0;
   playT = 0; titleT = 0; pauseT = 0; resuming = false; retT = 0; sympathy = 0; symDone = false; pending = null; snapOK = false; grab = false;
-  viewers = BASE_VIEWERS; setOdo(viewers, true);
+  bw = 0; bwV = 0; prevVr = 0; prevVrV = 0; wu = 0; brink = 0; brakeS = 0; sqV = 0; flights = []; ft = 0; curls = []; mastR = 0; mastV = 0; prevOm = 0;
+  viewers = BASE_VIEWERS; setOdo(viewers, true); lastType = null;
 }
 reset();
 window.G = { pos: 0, target: 1, state: 'idle' };
@@ -504,7 +511,7 @@ function genUntil(dMax) {
 }
 
 // ---------- sound: wind hiss and bump thud (WebAudio, started on first input) ----------
-let ac = null, windGain = null, windFilt = null;
+let ac = null, windGain = null, windFilt = null, noiseBuf = null, scrapeGain = null, scrapeFilt = null, toneNode = null, nextBeep = 0;
 function initAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -515,6 +522,36 @@ function initAudio() {
   windFilt = ac.createBiquadFilter(); windFilt.type = 'bandpass'; windFilt.frequency.value = 600; windFilt.Q.value = 0.8;
   windGain = ac.createGain(); windGain.gain.value = 0;
   src.connect(windFilt); windFilt.connect(windGain); windGain.connect(ac.destination); src.start();
+  noiseBuf = buf;
+  const s2 = ac.createBufferSource(); s2.buffer = buf; s2.loop = true; s2.playbackRate.value = 0.8;   // runner scrape, pitched to speed
+  scrapeFilt = ac.createBiquadFilter(); scrapeFilt.type = 'bandpass'; scrapeFilt.frequency.value = 900; scrapeFilt.Q.value = 3;
+  scrapeGain = ac.createGain(); scrapeGain.gain.value = 0;
+  s2.connect(scrapeFilt); scrapeFilt.connect(scrapeGain); scrapeGain.connect(ac.destination); s2.start();
+}
+function sting() {                               // muffled studio brass: a low chord and a late fourth, through a lowpass
+  if (!ac) return; const n = ac.currentTime, f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = 'lowpass'; f.frequency.value = 850; f.Q.value = 0.6;
+  g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.15, n + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.7);
+  f.connect(g); g.connect(ac.destination);
+  for (const [fr, dl] of [[196, 0], [247, 0.01], [294, 0.02], [392, 0.1]]) {
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.detune.value = (dl * 400) - 3;
+    o.connect(f); o.start(n + dl); o.stop(n + 0.75);
+  }
+}
+function beep(fr, du, vol) {
+  if (!ac) return; const n = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = fr; g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(vol, n + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, n + du);
+  o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + du + 0.02);
+}
+function applause() {                            // distant: filtered noise clapped in many small bursts, swelling then thinning
+  if (!ac || !noiseBuf) return; const n = ac.currentTime, src = ac.createBufferSource(), f = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.5; lp.type = 'lowpass'; lp.frequency.value = 3200;
+  g.gain.setValueAtTime(0, n); src.connect(f); f.connect(lp); lp.connect(g); g.connect(ac.destination);
+  for (let i = 0; i < 80; i++) {
+    const tt = n + 0.15 + i * 0.04 + Math.random() * 0.03, env = Math.pow(Math.sin(Math.PI * i / 80), 0.8);
+    g.gain.setValueAtTime(0.01 + 0.09 * env * (0.4 + Math.random() * 0.6), tt); g.gain.setTargetAtTime(0.003, tt + 0.004, 0.018);
+  }
+  g.gain.setValueAtTime(0, n + 3.6); src.start(n); src.stop(n + 3.7);
 }
 function thud(k) {
   if (!ac) return; const n = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
@@ -523,9 +560,18 @@ function thud(k) {
   o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + 0.32);
 }
 function audioStep(I) {
-  if (!windGain) return; const n = ac.currentTime;
+  if (!windGain) { lastState = state; return; } const n = ac.currentTime;
   windGain.gain.setTargetAtTime(state === 'play' ? 0.012 + 0.2 * I : 0.0, n, 0.15);
   windFilt.frequency.setTargetAtTime(450 + 1500 * I, n, 0.15);
+  const sp = clamp(speed / CRUISE, 0, 1.2), br = (keys.Space || ctl.brake) ? 1 : 0;
+  scrapeGain.gain.setTargetAtTime(state === 'play' ? 0.05 * sp * sp * (1 + 0.9 * br) : 0, n, 0.1);
+  scrapeFilt.frequency.setTargetAtTime(500 + 1300 * sp - 250 * br, n, 0.1);
+  if (state !== lastState) { if (state === 'return') applause(); lastState = state; }
+  if (state === 'cut' && tipT > 2.1 && !toneNode) {             // 1kHz line-up tone under the test card
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 1000; g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.05, n + 0.05);
+    o.connect(g); g.connect(ac.destination); o.start(); toneNode = { o, g };
+  } else if (state !== 'cut' && toneNode) { toneNode.g.gain.setTargetAtTime(0.0001, n, 0.03); toneNode.o.stop(n + 0.2); toneNode = null; }
+  if (state === 'play' && brink > 0 && uiT > nextBeep) { nextBeep = uiT + 0.2; beep(660, 0.1, 0.07); }
 }
 
 // ---------- input ----------
@@ -614,9 +660,19 @@ function addCargo(type) {
   }
 }
 
+const FLIGHT = 0.9;
+let curlBurst = 0;
+function pluck(o) {                              // the plant leaves the snow and flies to the ribbon; it only lands (and weighs) when it arrives
+  const v = new THREE.Vector3(o.mesh.position.x, 1.1, o.mesh.position.z).project(camera);
+  flights.push({ type: o.type, x0: (v.x + 1) / 2 * W, y0: (1 - v.y) / 2 * H, t0: ft, done: false, landT: 0 });
+  sting();
+}
 function update(dt) {
-  uiT += dt;
+  uiT += dt; frameDt = dt;
   if (state === 'pause') { pauseT += resuming ? -dt : dt; if (resuming && pauseT <= 0) { state = 'play'; resuming = false; pauseT = 0; } return; }
+  ft += dt;
+  for (const f of flights) if (!f.done && ft - f.t0 >= FLIGHT) { f.done = true; f.landT = ft; lastType = f.type; thud(0.55); addCargo(f.type); }
+  while (flights.length && flights[0].done && ft - flights[0].landT > 0.6) flights.shift();
   if (state === 'return') { retT += dt; return; }
   t += dt; touchStep(dt);
   if (state === 'wait') titleT += dt;
@@ -632,8 +688,11 @@ function update(dt) {
     zv += (lt * 0.8 - zv) * (1 - Math.exp(-dt * 8));
     zs += zv * dt; if (zs < 0.06 || zs > 0.94) { zs = clamp(zs, 0.06, 0.94); zv = 0; }
     cam += speed * dt * WORLD_K;
-    const prev = leanEff; leanEff += (lt - leanEff) * (1 - Math.exp(-dt / 0.06));   // 60ms wind-up
+    const prev = leanEff, dl = lt - leanEff; leanEff += dl * (1 - Math.exp(-dt / 0.06));   // 60ms wind-up
     dip = Math.max(dip * Math.exp(-dt * 14), 0) + Math.abs(leanEff - prev) * 4;
+    // anticipation: the sledge first rolls the opposite way (a visible dip), and rebounds a little when the lean lets go
+    const wuT = -dl * (Math.abs(lt) >= Math.abs(leanEff) ? 11 : 3);
+    wu += (wuT - wu) * (1 - Math.exp(-dt / 0.03));
     const lean = leanEff * 90 / (1 + 0.05 * n);
     let bias = 0; for (const c of cargo) bias += c.side * SPECIES[c.type].w * 3;
     bias -= counts.lichen * 2.5;
@@ -649,42 +708,65 @@ function update(dt) {
     windF = gf; windV += (gv - windV) * (1 - Math.exp(-dt * 6));
     const wind = windF * 15 * (0.5 + 0.5 * sp);
     const damp = braking ? 4.4 : 2.6;
-    const a = 1.6 * theta - damp * omega + bias + wind + lean;
+    // gentler fall: past the danger zone the sledge is slowed (extra damping, half the tipping pull), so a new player has time to lean back
+    const ex = clamp((Math.abs(theta) - DANGER_DEG) / (TIP_DEG - DANGER_DEG), 0, 1);
+    const a = (1.6 - 0.8 * ex) * theta - (damp + 3.2 * ex) * omega + bias + wind + lean;
     omega += a * dt; theta += omega * dt;
-    bobV += (-90 * (bobRel + theta) - 7 * bobV) * dt; bobRel += bobV * dt;
-    squash += ((braking && speed > 80 ? 0.96 : 1) - squash) * (1 - Math.exp(-dt * 12));
+    const bk = braking && speed > 80 ? 1 : 0;
+    if (bk && brakeS < 0.05) sqV += 0.5;            // a small rise before the squash
+    brakeS += (bk - brakeS) * (1 - Math.exp(-dt * 10));
+    sqV += (-(squash - (1 - 0.04 * bk)) * 260 - sqV * 17) * dt; squash += sqV * dt;
     for (const o of objs) {
-      if (o.kind === 'spec' && !o.taken && Math.abs(o.d - cam) < 1.9 && Math.abs(o.z - zs) < 0.13) { o.taken = true; o.mesh.visible = false; addCargo(o.type); }
+      if (o.kind === 'spec' && !o.taken && Math.abs(o.d - cam) < 1.9 && Math.abs(o.z - zs) < 0.13) { o.taken = true; o.mesh.visible = false; pluck(o); }
       if (o.kind === 'bump' && !o.hit && Math.abs(o.d - cam) < 1.6 && Math.abs(o.z - zs) < 0.16) {
-        o.hit = true; omega += o.sign * (speed / CRUISE) * 22 * (0.3 + 0.7 * calm); yV += 130 * (speed / CRUISE); shake = 0.9; thud(0.4 + 0.6 * (speed / CRUISE));
+        o.hit = true; omega += o.sign * (speed / CRUISE) * 22 * (0.3 + 0.7 * calm); yV += 130 * (speed / CRUISE); shake = 0.9; curlBurst = 14; thud(0.4 + 0.6 * (speed / CRUISE));
       }
     }
     frost += (Math.min(counts.moss, 6) - frost) * (1 - Math.exp(-dt * 1.2));
-    if (Math.abs(theta) >= TIP_DEG) { state = 'tip'; tipT = 0; tipDir = Math.sign(theta) || 1; }
+    // a beat of warning: teetering on the brink, the picture can still be saved before Technical Difficulties
+    if (Math.abs(theta) >= TIP_DEG) {
+      brink += dt; shake = Math.max(shake, 0.45);
+      if (Math.abs(theta) > TIP_DEG + 4) { theta = Math.sign(theta) * (TIP_DEG + 4); if (omega * theta > 0) omega *= 0.3; }
+      if (brink >= BRINK_T) { state = 'tip'; tipT = 0; tipDir = Math.sign(theta) || 1; }
+    } else brink = Math.max(0, brink - dt * (Math.abs(theta) < TIP_DEG - 3 ? 2.5 : 0.4));
+    bobStep(dt);
+
   } else if (state === 'tip') {
     tipT += dt; speed *= Math.exp(-dt * 3);
-    omega += tipDir * 500 * dt; theta += omega * dt; theta = clamp(theta, -100, 100);
-    bobV += (-90 * (bobRel + theta) - 7 * bobV) * dt; bobRel += bobV * dt;
+    omega += tipDir * 420 * dt; theta += omega * dt; theta = clamp(theta, -100, 100);
+    bobStep(dt);
     cam += speed * dt * WORLD_K;
-    if (tipT > 1.2) { state = 'cut'; tipT = 0; grab = true; }
+    if (tipT > 1.4) { state = 'cut'; tipT = 0; grab = true; }
   } else if (state === 'cut') {
     tipT += dt;
     if (tipT > 3.0 && !symDone) { symDone = true; sympathy = 3200 + 400 * cargo.length; }
   }
-  if (state !== 'play') windV *= Math.exp(-dt * 3);
+  if (state !== 'play') { windV *= Math.exp(-dt * 3); wu *= Math.exp(-dt * 10); brink = state === 'tip' ? brink : 0; }
   audioStep(Math.min(1, Math.abs(windV)));
   { const vt = BASE_VIEWERS + cargo.length * 1850 + Math.floor(cam / 30) * 150 + sympathy; if (vt !== viewers) { viewers = vt; setOdo(vt); } }
   yV += (-140 * ySp - 11 * yV) * dt; ySp += yV * dt;
   for (let i = objs.length - 1; i >= 0; i--) if (objs[i].d < cam - 14) { scene.remove(objs[i].mesh); objs.splice(i, 1); }
 }
 
+function bobStep(dt) {                            // the plumb-bob is a true pendulum in the world; the sledge rolls under it
+  if (dt < 1e-4) return;
+  const vr = theta + wu, v = (vr - prevVr) / dt;
+  bwV += 0.35 * (v - prevVrV);                    // the pivot is shoved sideways by the roll: the bob lags, then rings
+  mastV -= 0.25 * (v - prevVrV);                  // the mast whips against the roll, then settles in two cycles
+  mastV += (-120 * mastR - 3.2 * mastV) * dt; mastR = clamp(mastR + mastV * dt, -14, 14);
+  prevVr = vr; prevVrV = v;
+  bwV += (-BOB_K * bw - BOB_C * bwV) * dt; bw = clamp(bw + bwV * dt, -60, 60);
+  bobRel = bw - vr;
+}
 // ---------- pose the 3D scene ----------
 function pose() {
   const xs = laneX(zs), sp = speed / CRUISE;
   sledge.position.set(xs, -(dip * 0.8 + ySp) / 55, 0);
-  body.rotation.set(0, 0, -rad(theta));
+  body.rotation.set(0, 0, -rad(theta + wu));
   sledge.rotation.y = -zv * 0.12;
   sledge.scale.set(1, squash, 1 + (1 - squash) * -0.5);
+  sledge.rotation.x = -0.05 * brakeS;             // nose dips as the brake bites
+  { const a = -rad(mastR); mastG.rotation.z = a; mastG.position.set(0.45 * Math.sin(a), 0.45 - 0.45 * Math.cos(a), 0); }
   bobPivot.rotation.z = -rad(clamp(bobRel, -70, 70));
   posePennant(penW += ((windV * 1.15 + 0.06 * Math.sin(t * 0.9)) - penW) * Math.min(1, 0.2), t);
   windMat.uniforms.uWind.value = windV; windMat.uniforms.uT.value = t;
@@ -713,10 +795,10 @@ function pose() {
   sun.quaternion.copy(camera.quaternion);
   skyDusk.value = duskMat.uniforms.uDusk.value = pr * pr;
   // feel trace hooks for studio/shot.mjs: lean (theta/12deg) as the "pos", the plumb needle as the drawn needle
-  window.G = { pos: theta / 12, target: 1, state: state === 'play' ? 'locked' : 'idle', theta, omega, bob: bobRel };
+  window.G = { pos: theta / 12, target: 1, state: state === 'play' ? 'locked' : 'idle', theta, omega, bob: bobRel, wu, zs, aim: (objs.find(o => o.kind === 'spec' && !o.taken && o.d > cam - 2) || {}).z, cargo: cargo.length, flights: flights.length, curls: curls.length };
 }
 window.FEEL_KEY = 'ArrowRight';
-window.needlePos = () => clamp(0.5 + bobRel / (2 * TIP_DEG), 0, 1);
+window.needlePos = () => clamp(-bobRel / TIP_DEG, -1.5, 1.5);   // 0 at rest, negative while the wind-up dips the other way
 
 // ---------- overlay: plate UI, test card, herbarium, leaf turn ----------
 const X0 = PM, Y0 = PM, WI = W - PM * 2, HI = H - PM * 2;
@@ -728,20 +810,21 @@ function txt(c, s, x, y, font, align, col, caps) {
   c.fillText(s, x, y); if ('fontVariantCaps' in c) c.fontVariantCaps = 'normal';
 }
 // 2D engraved specimens (flat pressed versions of the 3D ones)
-function drawSpec2d(c, type, x, y, s, press) {
+function drawSpec2d(c, type, x, y, s, press, drain) {   // drain 0..1: the wash fades and the outline is engraved in
   c.save(); c.translate(x, y); c.scale(s, s);
-  const k = 1 - 0.6 * (press || 0);
+  const k = (1 - 0.6 * (press || 0)) * (1 - (drain || 0));
+  const ol = b => { if (!drain) return; c.save(); c.setLineDash([260 * drain, 600]); c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); b(); c.stroke(); c.restore(); };
   if (type === 'pod') {
     c.fillStyle = INK; c.beginPath(); lens(c, 0, 0, 1, -28, 1.4); lens(c, 1, -20, -9, -22, 1.1); lens(c, 1, -20, 9, -24, 1.1); c.fill();
     for (const [bx, by, rx, ry] of [[0, -34, 6.5, 8.5], [-10, -23, 5, 7], [10, -25, 5, 7]]) {
       const b = () => blob(c, bx, by, rx, ry, 4 + bx, 8);
-      wash2d(c, GAMBOGE, b, k); hatchIn(c, b, bx - rx, by - ry, rx * 2, ry * 2, rad(70), 2.2, 4 + by, 1.0);
+      wash2d(c, GAMBOGE, b, k); ol(b); hatchIn(c, b, bx - rx, by - ry, rx * 2, ry * 2, rad(70), 2.2, 4 + by, 1.0);
     }
   } else {
     const b = type === 'lichen'
       ? () => { blob(c, 0, -6, 12, 6, 3, 9); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; blob(c, Math.cos(a) * 14, -6 + Math.sin(a) * 5.5, 8, 4.5, 5 + i, 7); } }
       : () => { blob(c, 0, -10, 22, 12, 6, 10); blob(c, 14, -5, 7, 5, 8, 7); blob(c, -15, -4, 6, 4.5, 9, 7); };
-    wash2d(c, SAP, b, k); hatchIn(c, b, -26, -22, 52, 24, rad(type === 'lichen' ? 20 : 75), 2.4, 11, 1.0);
+    wash2d(c, SAP, b, k); ol(b); hatchIn(c, b, -26, -22, 52, 24, rad(type === 'lichen' ? 20 : 75), 2.4, 11, 1.0);
     c.fillStyle = INK; c.beginPath(); lens(c, -22, 1, 22, 1, 1.0); c.fill();
   }
   c.restore();
@@ -814,22 +897,23 @@ function buildFrost() {
   }
   c.fill(); c.restore();
 }
-// ratings: odometer drums, right digit first, 40ms stagger, ease-out roll
-function odoPos(s) { return s.from + (s.to - s.from) * easeOut(clamp((uiT - s.t0) / 0.55, 0, 1)); }
+// ratings: odometer drums, right digit first, 40ms stagger, ease-out roll. Each drum counts whole ticks (floor(v/10^j)),
+// so it always ends exactly on a digit and carries roll forward like a real odometer.
+function odoPos(s) { return s.from + (s.to - s.from) * easeOut(clamp((uiT - s.t0) / s.dur, 0, 1)); }
 function setOdo(v, init) {
-  const str = String(v).padStart(NS, '0').slice(-NS);
   for (let i = 0; i < NS; i++) {
-    const dg = +str[i];
-    if (init || !odo[i]) { odo[i] = { from: dg, to: dg, t0: 0, up: -9 }; continue; }
-    const s = odo[i], cur = Math.round(s.to);
-    if (((cur % 10) + 10) % 10 !== dg) { s.from = odoPos(s); s.to = cur + ((dg - cur) % 10 + 10) % 10; s.t0 = uiT + (NS - 1 - i) * 0.04; s.up = uiT; }
+    const j = NS - 1 - i, tgt = Math.floor(v / Math.pow(10, j));
+    if (init || !odo[i]) { odo[i] = { from: tgt, to: tgt, t0: 0, dur: 0.5, up: -9 }; continue; }
+    const s = odo[i]; if (tgt === s.to) continue;
+    let from = odoPos(s); if (Math.abs(tgt - from) > 12) from = tgt - Math.sign(tgt - from) * 12;   // long jumps only show the last turns
+    odo[i] = { from, to: tgt, t0: uiT + j * 0.04, dur: 0.55 + Math.min(0.3, Math.abs(tgt - from) * 0.03), up: uiT };
   }
 }
 function drawBug(c) {
   const br = 0.99 + 0.01 * Math.sin(uiT * Math.PI * 2 / 3);
   c.save(); c.translate(BUG_X, BUG_Y); c.scale(br, br);
   c.drawImage(bugL.cv, -170, -80, 340, 160);
-  const k = (1 + Math.sin(uiT * Math.PI)) / 2, r = 11 * (0.94 + 0.06 * k);        // ON AIR lamp, 0.9 to 1.0 every 2s
+  const k = brink > 0 ? (1 + Math.sin(uiT * 38)) / 2 : (1 + Math.sin(uiT * Math.PI)) / 2, r = 11 * (0.94 + 0.06 * k);        // ON AIR lamp, 0.9 to 1.0 every 2s
   wash2d(c, GAMBOGE, () => blob(c, -104, -14, r, r, 3, 10), 0.9 + 0.1 * k);
   c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(-104, -14, r + 1.5, 0, Math.PI * 2); c.stroke();
   c.fillStyle = INK; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; lens(c, -104 + Math.cos(a) * (r + 3), -14 + Math.sin(a) * (r + 3), -104 + Math.cos(a) * (r + 3 + 5 * k), -14 + Math.sin(a) * (r + 3 + 5 * k), 0.7); } c.fill();
@@ -838,7 +922,7 @@ function drawBug(c) {
 function drawRibbon(c) {
   c.drawImage(ribL.cv, 0, RB_T, W, 150);
   // name super: Fig. n. and the Latin name write themselves in
-  const rv = easeOut(clamp((uiT - captionT) / 0.8, 0, 1));
+  const rv = easeOut(clamp((uiT - captionT) / 0.8, 0, 1)); // the caption writes itself in when the plant lands
   c.save(); c.beginPath(); c.rect(150, RB_Y + 2, rv * 760, 54); c.clip();
   txt(c, caption.fig, 160, RB_Y + 38, '24px ' + FONT_TEXT);
   c.font = '24px ' + FONT_TEXT; const fw = c.measureText(caption.fig + ' ').width;
@@ -982,6 +1066,55 @@ function drawTitle(c) {
   c.restore();
   c.save(); drawHand(c, titleT, out); c.restore();
 }
+// engraved snow curls: a swelling, tapering spiral stroke, thrown off the runners by the brake and by bumps
+const _sv = new THREE.Vector3();
+function scr(x, y, z) { _sv.set(x, y, z); sledge.localToWorld(_sv); _sv.project(camera); return [(_sv.x + 1) / 2 * W, (1 - _sv.y) / 2 * H]; }
+function stepCurls(dt) {
+  if (state === 'pause') return;
+  const braking = state === 'play' && (keys.Space || ctl.brake) && speed > 80;
+  if (braking) curlAcc += dt * 30; else curlAcc = 0;
+  let n = Math.floor(curlAcc); curlAcc -= n;
+  if (curlBurst > 0) { n += curlBurst; curlBurst = 0; }
+  while (n-- > 0 && curls.length < 60) {
+    const sd = Math.random() < 0.5 ? -1 : 1, [x, y] = scr(sd * 1.05, 0.15, 1.5);
+    curls.push({ x, y, vx: sd * (50 + Math.random() * 140), vy: -(70 + Math.random() * 140), age: 0, life: 0.5 + Math.random() * 0.4, r: 9 + Math.random() * 10, rot: Math.random() * 6.28, sp: sd * (3 + Math.random() * 4) });
+  }
+  for (let i = curls.length - 1; i >= 0; i--) {
+    const q = curls[i]; q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 380 * dt; q.vx *= Math.exp(-1.8 * dt); q.rot += q.sp * dt;
+    if (q.age > q.life) curls.splice(i, 1);
+  }
+}
+function drawCurls(c) {
+  c.save(); c.strokeStyle = INK; c.lineCap = 'round';
+  for (const q of curls) {
+    const k = q.age / q.life, al = (1 - k) * Math.min(1, k * 8) * 0.9, N = 14;
+    c.globalAlpha = al; c.save(); c.translate(q.x, q.y); c.rotate(q.rot);
+    let px = q.r, py = 0;
+    for (let i = 1; i <= N; i++) {
+      const f = i / N, a = f * Math.PI * 2.3, r = q.r * (1 - f * 0.78), x = Math.cos(a) * r, y = Math.sin(a) * r;
+      c.lineWidth = 0.5 + 1.7 * Math.sin(Math.PI * f); c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke(); px = x; py = y;
+    }
+    c.restore();
+  }
+  c.restore();
+}
+// "pressed live": pluck (1-frame stretch), arc to the ribbon while the wash drains and the engraving draws in, land with a squash
+const TGT = [112, RB_Y + 34];
+function drawFlights(c) {
+  if (lastType) {                                  // the pressed specimen resting in the ribbon
+    const lf = flights.filter(f => f.done && f.type === lastType).pop(), u = lf ? clamp((ft - lf.landT) / 0.4, 0, 1) : 1;
+    const sq = u < 0.4 ? lerp(1.15, 0.95, easeIO(u / 0.4)) : lerp(0.95, 1, easeOut((u - 0.4) / 0.6));
+    c.save(); c.beginPath(); c.translate(TGT[0], TGT[1] + 14); c.scale(1 / sq, sq); drawSpec2d(c, lastType, 0, 0, 1.15, 1, 1); c.restore();
+  }
+  for (const f of flights) {
+    if (f.done) continue;
+    const a = clamp((ft - f.t0) / FLIGHT, 0, 1), u = easeIO(a), ox = f.x0, oy = f.y0, cx = (ox + TGT[0]) / 2 + 60, cy = Math.min(oy, TGT[1]) - 190;
+    const x = (1 - u) * (1 - u) * ox + 2 * (1 - u) * u * cx + u * u * TGT[0], y = (1 - u) * (1 - u) * oy + 2 * (1 - u) * u * cy + u * u * (TGT[1] + 12);
+    const stretch = (ft - f.t0) < 0.06 ? 1 : 0, dr = easeIO(clamp(a / 0.8, 0, 1)), sc = lerp(2.3, 1.15, u);
+    c.save(); c.translate(x, y); c.rotate(Math.sin(a * Math.PI * 2) * 0.25 * (1 - a));
+    c.scale(stretch ? 0.75 : 1, stretch ? 1.5 : 1); drawSpec2d(c, f.type, 0, 0, sc, dr, dr); c.restore();
+  }
+}
 function drawOverlay() {
   if (artKey !== fontsReady) buildArt();
   const c = overL.c;
@@ -1002,8 +1135,9 @@ function drawOverlay() {
   } else if (state === 'return' && snapOK) {
     under = ['sheet']; leaf = retT < 0.7 ? easeIO(retT / 0.7) : -1;
   }
+  stepCurls(frameDt); drawCurls(c);
   if (under) { c.save(); if (under[0] === 'card') drawCard(c, under[1], under[2]); else drawSheet(c, Math.max(0, retT - 0.7)); c.restore(); }
-  drawBug(c); drawRibbon(c);
+  drawBug(c); drawRibbon(c); drawFlights(c);
   if (slip !== null) drawSlip(c, slip);
   if (leaf >= 0) drawLeaf(c, leaf);
   c.strokeStyle = PAPER; c.lineWidth = 1; c.strokeRect(PM + 1.5, PM + 1.5, W - PM * 2, H - PM * 2);
