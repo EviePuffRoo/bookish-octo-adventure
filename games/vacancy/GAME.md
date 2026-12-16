@@ -9,12 +9,12 @@ Status: pitch
 - Drawn constraints: stained glass with lead lines / chess clock / tether / one button / desert motel sign at dusk
 
 ## Rules  (owner: /pitch, ≤150 words)
-- Goal / fail state: A run is one dusk (60–90 s). Your clock ticks while airborne, lit panes and chains win time back, and the run ends when your flag falls.
+- Goal / fail state: One dusk (60–90 s). Your clock ticks while airborne, lit panes and chains win time back, and the run ends when your flag falls.
 - Every run varies: a random sign and one condition (dust storm, full moon, monsoon, bats).
-- Unlocks, with two paths to each: do a feat to unlock it now, or spend glow, which every run earns, failed runs included. Unlockables: moth species that look and play differently (luna: long tether; hawk: fast, short clock), powers, conditions, and signs on the road. Lit panes persist, and a full sign opens the next motel and its hazard.
-- Grind payoff: mastery ranks per moth unlock new wing colours and patterns, which can only be earned by playing.
-- Paid option (not in v1): a glow bundle that only speeds unlocks and never sells anything exclusive.
-- Phone-first: portrait, playable in the first second, pauses and resumes instantly.
+- Unlocks, two paths each: a feat unlocks it now, or glow buys it (every run earns glow, failed runs too). Unlockables: moth species that look and play differently (luna: long tether; hawk: fast, short clock), powers, conditions, signs. Lit panes persist, and a full sign opens the next motel.
+- Grind payoff: per-moth mastery ranks earn wing colours that only play can earn.
+- Paid option (not in v1): glow bundles that only speed unlocks, with nothing exclusive.
+- Phone-first: portrait, playable instantly, pauses and resumes cleanly.
 - Controls: One button (tap or hold, or Space/click). Hold to tether, release to fling.
 
 ## Look & UI  (owner: /style, ≤250 words)
