@@ -9,11 +9,13 @@ Status: pitch
 - Drawn constraints: stained glass with lead lines / chess clock / tether / one button / desert motel sign at dusk
 
 ## Rules  (owner: /pitch, ≤150 words)
-- Goal / fail state: A run is one dusk (60–90 s). Your clock ticks while you're airborne. Lit panes and unbroken chains win time back, and the run ends when your flag falls.
-- What changes every run: each dusk draws a random sign from the road and one condition (dust storm, full moon, power surge, monsoon, bats).
-- What you collect and keep: lit panes stay lit, and full signs flip to NO VACANCY and open the next motel with a new hazard. Moth species unlock through feats, not grinding, and each looks and plays differently (luna: long tether; hawk: fast, short clock; atlas: heavy momentum). Every motel also gives a wing pattern. Glow buys small upgrades.
-- Phone-first: portrait, playable in the first second, pauses instantly and resumes cleanly.
-- Controls: One button (tap or hold anywhere, or Space/click). Hold to tether, release to fling.
+- Goal / fail state: A run is one dusk (60–90 s). Your clock ticks while airborne, lit panes and chains win time back, and the run ends when your flag falls.
+- Every run varies: a random sign and one condition (dust storm, full moon, monsoon, bats).
+- Unlocks, with two paths to each: do a feat to unlock it now, or spend glow, which every run earns, failed runs included. Unlockables: moth species that look and play differently (luna: long tether; hawk: fast, short clock), powers, conditions, and signs on the road. Lit panes persist, and a full sign opens the next motel and its hazard.
+- Grind payoff: mastery ranks per moth unlock new wing colours and patterns, which can only be earned by playing.
+- Paid option (not in v1): a glow bundle that only speeds unlocks and never sells anything exclusive.
+- Phone-first: portrait, playable in the first second, pauses and resumes instantly.
+- Controls: One button (tap or hold, or Space/click). Hold to tether, release to fling.
 
 ## Look & UI  (owner: /style, ≤250 words)
 - Medium & rendering technique (how it's actually drawn in Canvas/SVG/CSS):
