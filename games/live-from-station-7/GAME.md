@@ -1,5 +1,8 @@
 # Live From Station 7
-Status: playtested
+Status: scrapped (2026-12-16, human: something still isn't hitting right)
+
+## Post-mortem  (owner: human, recorded by Producer)
+- 2026-12-16: Scrapped after the M4 playtest. Human: "Something still isn't hitting right." Details and keeps to follow.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
