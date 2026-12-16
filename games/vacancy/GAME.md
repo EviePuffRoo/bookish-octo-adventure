@@ -9,8 +9,11 @@ Status: pitch
 - Drawn constraints: stained glass with lead lines / chess clock / tether / one button / desert motel sign at dusk
 
 ## Rules  (owner: /pitch, ≤150 words)
-- Goal / fail state / what changes over a run: A run is one dusk (60–90 s). Your side of the clock ticks while you're airborne. Lit panes push the plunger and win time back, and chaining panes without touching down earns combo time. The run ends when your flag falls. Every lit pane stays lit across runs, and each run's glow buys wing upgrades (tether reach, momentum kept, glow radius, clock bonus, extra moths). Once a sign is fully lit it flips to NO VACANCY and the road map opens the next motel. Each motel adds one glass hazard (flickering tubes, spinning letters, cracked panes, monsoon rain). Signs past the hand-made ones are generated, and a daily dusk sign is the same for everyone.
-- Controls: One button (Space, click or tap). Hold to tether, release to fling. Nothing else.
+- Goal / fail state: A run is one dusk (60–90 s). Your clock ticks while you're airborne. Lit panes and unbroken chains win time back, and the run ends when your flag falls.
+- What changes every run: each dusk draws a random sign from the road and one condition (dust storm, full moon, power surge, monsoon, bats).
+- What you collect and keep: lit panes stay lit, and full signs flip to NO VACANCY and open the next motel with a new hazard. Moth species unlock through feats, not grinding, and each looks and plays differently (luna: long tether; hawk: fast, short clock; atlas: heavy momentum). Every motel also gives a wing pattern. Glow buys small upgrades.
+- Phone-first: portrait, playable in the first second, pauses instantly and resumes cleanly.
+- Controls: One button (tap or hold anywhere, or Space/click). Hold to tether, release to fling.
 
 ## Look & UI  (owner: /style, ≤250 words)
 - Medium & rendering technique (how it's actually drawn in Canvas/SVG/CSS):
