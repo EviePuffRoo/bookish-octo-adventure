@@ -1,5 +1,5 @@
 # Vacancy
-Status: pitch
+Status: styled
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You're a moth swinging around a motel's stained-glass sign, lighting every pane before your chess clock runs out, one motel at a time down an endless highway.

@@ -27,5 +27,5 @@ to tell the human the truth briefly.
 4. List up to 3 fixes, most important first, each tagged [builder] (code) or
    [human] (design decision).
 
-Reply in ≤150 words using the scorecard format. The Producer appends a summary
+Reply using the scorecard format. The Producer appends a summary
 version to the Playtest Log. Don't soften scores to be nice: a 3 is fine.
