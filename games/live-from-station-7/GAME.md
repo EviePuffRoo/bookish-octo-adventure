@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M1u
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -65,4 +65,4 @@ Status: building M1u
 - [builder] M1t: GAME.md says wind streaks sweep "from the side they push"; I made them sweep in the direction of the push (a gust pushing right blows left to right, pennant streams right), which is the physical reading → proposal: confirm, or flip if you meant they enter from the pushed edge. RESOLVED (human, 2026-12-16): direction is right; make the streaks more visible → M1u.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
-- 
+- 2026-12-16 (M1u): Fidelity 3, UI home 2, Distinct 4, Feel 2, Hook 3. Hatching, rag paper and platemark are right; wash, foxing, chain lines and sun disc are missing. Only UI is the Latin caption; the plumb-bob is in-world. Feel trace JSON was empty,; strip shows no visible lean or settle. Wind streaks read well. Fixes: fix the trace and show the lean; build M2 (ribbon, Pl. VII bug, sun timer, title hand); human rules on the static frame.
