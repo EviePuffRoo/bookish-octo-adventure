@@ -18,14 +18,14 @@ Status: pitch
 - Controls: One button (tap or hold, or Space/click). Hold to tether, release to fling.
 
 ## Look & UI  (owner: /style, ≤250 words)
-- Medium & rendering technique (how it's actually drawn in Canvas/SVG/CSS):
-- Palette (max 5 hex, with roles):
-- Type: display font + body font (Google Fonts or hand-drawn), and why:
-- UI home: where score/health/menus physically live in the world:
-- Title screen, pause, and end screen as in-world moments:
-- Motion: easing, anticipation, one signature "juice" moment:
-- Sound mood (even if silent v1):
-- Approved exceptions to banned defaults:
+- Medium & rendering: Canvas. The world is one leaded window, and the sky is flat dusk bands with no gradients. Pane = polygon + offset radial blob + 20 faint streaks, 35% brightness when unlit, and lit panes get a blurred 'lighter' glow pass. Lead is 4px with round joins. Solder joints are the tether points. The tether is sagging copper wire.
+- Palette: #2B1D2A lead and night; #E8892B amber glow; #C8473A brick letters; #7A8C6A sage desert and unlit glass; #F3D9A4 cream highlights and paper.
+- Type: Rye (roadside sign lettering) and Special Elite (typewritten motel register).
+- UI home: a front-desk counter fills the bottom 18%. It holds a walnut chess clock with MOTH and SIGN dials that clacks per lit pane, a swinging key tag showing the chain, a glow jar, a postcard-rack road map, and a moth specimen board.
+- Title, pause, end: The title is VACANCY buzzing on letter by letter, and the first tap tethers. On pause both plungers go half-down. At the end the flag falls and a typed register card slides out, and a tap files it.
+- Motion: wings fold 80 ms before latching, the wire springs with overshoot, and the wings snap open on release. Panes strike with two neon flickers. Signature: on completion the NO tube clunks on, the sign shudders, and light ripples through the lead onto the counter.
+- Sound: hum, neon buzz, clock clack, cicadas. v1 has clack and buzz (WebAudio).
+- Approved exceptions: none.
 
 ## Milestones  (owner: Producer, human approves)
 - [ ] M1 core verb playable with placeholder art that is already in-medium
