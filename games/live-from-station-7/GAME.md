@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M1b
+Status: building M1r
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -46,7 +46,7 @@ Status: building M1b
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
 - [x] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
-- [ ] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
+- [x] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
@@ -57,6 +57,8 @@ Status: building M1b
 
 - [builder] M1b: sledge is now rear-on but the world still scrolls sideways past it, so travel direction reads oddly → proposal: have the track run toward the camera (specimens grow from the horizon, ←/→ also slides across lanes) in a later milestone. RESOLVED (human): approved, track runs into the distance → M1r.
 - [builder] M1b: tilt axis in landscape phones is untested on real hardware (beta used, auto-zeroed at first reading) → proposal: human tests on a phone and report sign or feel.
+- [builder] M1r: ↑/↓ now slide the sledge between lanes (↑ left, ↓ right, swipe up/down likewise), which duplicates what leaning suggests → proposal: human confirms the mapping or swaps it.
+- [builder] M1r: the platemark stays fixed while only the picture counter-tilts 30% (scissored 3D view inside a static frame) → proposal: accept, or rotate the frame in M3 with a render-to-texture pass.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 
