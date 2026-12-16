@@ -1,3 +1,4 @@
 html,body{margin:0;height:100%;background:#F1EFE8;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
 canvas{display:block;background:#F1EFE8}
+canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

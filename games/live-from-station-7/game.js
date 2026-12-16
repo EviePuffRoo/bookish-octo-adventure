@@ -114,6 +114,7 @@ const sky = document.createElement('canvas'); sky.width = W + SKY_X * 2; sky.hei
 // ---------- game state ----------
 let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, started;
 const keys = {};
+const ctl = { tilt: 0, zone: 0, steer: 0, brake: false };   // touch / tilt inputs
 function reset() {
   state = 'wait'; t = 0; cam = 0; speed = 0; theta = 0; omega = 0; leanEff = 0; bobRel = 0; bobV = 0;
   zs = 0.55; zv = 0; ySp = 0; yV = 0; squash = 1; dip = 0; cargo = []; counts = { lichen: 0, moss: 0, pod: 0 };
@@ -144,6 +145,57 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
+// ---------- touch: tilt to lean, swipe to steer, hold to brake ----------
+let tiltBase = null, tiltLive = false, tiltAsked = false, lastTiltT = 0;
+function onTilt(e) {
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  let v = e.gamma, a = Math.abs(ang);
+  if (a === 90) v = (ang === 90 || ang === -270) ? e.beta : -e.beta;
+  else if (a === 180) v = -e.gamma;
+  if (v == null || isNaN(v)) return;
+  tiltLive = true; lastTiltT = performance.now();
+  if (tiltBase === null) tiltBase = v;
+  ctl.tiltRaw = v - tiltBase;
+}
+function askTilt() {
+  if (tiltAsked) return; tiltAsked = true;
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') addEventListener('deviceorientation', onTilt); }).catch(() => {});
+  else if (D) addEventListener('deviceorientation', onTilt);
+}
+const touches = new Map();
+function touchStep() {
+  const now = performance.now(); let steer = 0, brake = false, zone = 0;
+  const useTilt = tiltLive && now - lastTiltT < 500;
+  for (const o of touches.values()) {
+    const dx = o.x - o.x0, dy = o.y - o.y0;
+    if (!useTilt && o.zone) { zone += o.zone; continue; }          // fallback touch zones at the screen edges
+    if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx)) { o.moved = true; steer += clamp(dy / 70, -1, 1); }
+    else if (!o.moved && now - o.t0 > 120) brake = true;
+  }
+  ctl.steer = clamp(steer, -1, 1); ctl.brake = brake; ctl.zone = clamp(zone, -1, 1);
+  ctl.tilt = useTilt ? clamp((ctl.tiltRaw || 0) / 18, -1, 1) : 0;
+  if (Math.abs(ctl.tilt) < 0.06) ctl.tilt = 0;
+}
+function tpos(e, t) { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width, y: (t.clientY - r.top) / r.height }; }
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); askTilt();
+  for (const t of e.changedTouches) {
+    const p = tpos(e, t), edge = tiltLive ? 0 : (p.x < 0.28 ? -1 : p.x > 0.72 ? 1 : 0);
+    touches.set(t.identifier, { x0: p.y * 0 + p.x * 1000, y0: p.y * 1000, x: p.x * 1000, y: p.y * 1000, t0: performance.now(), zone: edge, moved: false });
+  }
+  if (state === 'wait') { state = 'play'; omega += (ctl.zone || Math.sign(ctl.tiltRaw || 0)) * 6; }
+  if (state === 'cut' && tipT > 2) reset();
+}, { passive: false });
+cv.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) { const o = touches.get(t.identifier), p = tpos(e, t); if (o) { o.x = p.x * 1000; o.y = p.y * 1000; } }
+}, { passive: false });
+const touchEnd = e => { for (const t of e.changedTouches) touches.delete(t.identifier); if (!touches.size) { ctl.steer = 0; ctl.brake = false; ctl.zone = 0; } };
+cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
+// Android and desktop browsers expose orientation without a prompt
+if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') askTilt();
+
 // ---------- update ----------
 function addCargo(type) {
   const sp = SPECIES[type];
@@ -158,21 +210,21 @@ function laneY(z) { return lerp(HOR + 130, 710, z); }
 function laneS(z) { return lerp(0.72, 1.15, z); }
 
 function update(dt) {
-  t += dt;
+  t += dt; touchStep();
   shake = Math.max(0, shake - dt * 3);
   if (state === 'wait') { speed = 0; }
   if (state === 'play') {
-    const n = cargo.length, pods = counts.pod, braking = !!keys.Space;
+    const n = cargo.length, pods = counts.pod, braking = !!keys.Space || ctl.brake;
     // speed and brake (seed pods slow braking)
     const target = braking ? 55 : CRUISE, rate = braking ? 3.4 / (1 + 0.45 * pods) : 1.1;
     speed += (target - speed) * (1 - Math.exp(-dt * rate));
     // steer
-    const dz = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+    const dz = clamp((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0) + ctl.steer, -1, 1);
     zv += (dz * 0.8 - zv) * (1 - Math.exp(-dt * 8));
     zs += zv * dt; if (zs < 0.06 || zs > 0.94) { zs = clamp(zs, 0.06, 0.94); zv = 0; }
     cam += speed * dt;
     // lean, 60ms wind-up
-    const lt = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    const lt = clamp((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + ctl.tilt + ctl.zone, -1, 1);
     const prev = leanEff; leanEff += (lt - leanEff) * (1 - Math.exp(-dt / 0.06));
     dip = Math.max(dip * Math.exp(-dt * 14), 0) + Math.abs(leanEff - prev) * 4;
     const lean = leanEff * 78 / (1 + 0.08 * n);
@@ -262,51 +314,50 @@ function drawBump(c, o, s) {
   c.restore();
 }
 function drawSledge(c, x, yy) {
-  const sg = (cargo.length) ? 1 : 1;
   c.save(); c.translate(x, yy);
   c.scale(laneS(zs) * 1.3, laneS(zs) * 1.3 * squash);
-  c.translate(0, -14); c.rotate(rad(theta)); c.translate(0, 14);
+  c.translate(0, -14); c.rotate(rad(theta)); c.translate(0, 14);   // rear-on: lean tips it left/right
   const dipY = dip * 0.8 + ySp; c.translate(0, dipY);
-  // runners
-  c.strokeStyle = INK; c.lineCap = 'round'; c.lineWidth = 2.6; c.beginPath();
-  c.moveTo(-86, -3); c.lineTo(66, -3); c.quadraticCurveTo(98, -3, 98, -22); c.stroke();
-  c.lineWidth = 1.3; c.beginPath(); c.moveTo(-86, -7); c.lineTo(64, -7); c.stroke();
+  // two runners seen end-on, upturned tails
+  c.strokeStyle = INK; c.lineCap = 'round';
+  for (const rx of [-62, 62]) {
+    c.lineWidth = 3; c.beginPath(); c.moveTo(rx - 9, -2); c.lineTo(rx + 9, -2); c.stroke();
+    c.lineWidth = 1.4; c.beginPath(); c.moveTo(rx - 5, -6); c.lineTo(rx + 5, -6); c.stroke();
+    c.lineWidth = 2.2; c.beginPath(); c.moveTo(rx, -3); c.lineTo(rx, -22); c.stroke();
+  }
   // pods rattle loose on the runners
   const rat = Math.min(counts.pod, 4);
   for (let i = 0; i < rat; i++) {
-    const jx = Math.sin(t * 38 + i * 2) * 1.8 * (speed / CRUISE), jy = Math.abs(Math.sin(t * 31 + i)) * -3 * (speed / CRUISE);
-    const px = -62 + i * 26 + jx, py = -2 + jy;
+    const side = i % 2 ? 1 : -1, jx = Math.sin(t * 38 + i * 2) * 1.8 * (speed / CRUISE), jy = Math.abs(Math.sin(t * 31 + i)) * -3 * (speed / CRUISE);
+    const px = side * (62 + 13 + Math.floor(i / 2) * 9) + jx, py = -2 + jy;
     wash(c, GAMBOGE, () => blob(c, px, py - 4, 5, 6.5, i * 3.1, 7));
     c.fillStyle = INK; c.beginPath(); lens(c, px - 3, py - 8, px + 3, py - 1, 1.1); c.fill();
   }
-  // uprights
-  c.fillStyle = INK; c.beginPath();
-  for (const ux of [-62, -20, 22, 64]) lens(c, ux, -6, ux, -19, 2.4);
-  c.fill();
-  // deck, washed
-  const deck = () => { c.moveTo(-82, -31); c.lineTo(82, -31); c.lineTo(80, -18); c.lineTo(-80, -18); c.closePath(); };
-  wash(c, PRUSSIAN, deck);
-  hatchIn(c, deck, -82, -31, 164, 13, rad(0), 2.6, 5, 1.1);
-  hatchIn(c, deck, -82, -31, 164, 13, rad(50), 4, 9, 0.9, INK, 0.7);
-  c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-82, -31); c.lineTo(82, -31); c.lineTo(80, -18); c.lineTo(-80, -18); c.closePath(); c.stroke();
-  // rails
-  c.lineWidth = 1.5; c.beginPath(); c.moveTo(-82, -31); c.lineTo(-82, -50); c.moveTo(82, -31); c.lineTo(82, -50); c.moveTo(-82, -50); c.quadraticCurveTo(0, -43, 82, -50); c.stroke();
-  // lichen crust creeping along the left rail
+  // deck: rear face, with the top surface receding above it
+  const face = () => { c.moveTo(-84, -33); c.lineTo(84, -33); c.lineTo(82, -19); c.lineTo(-82, -19); c.closePath(); };
+  const top = () => { c.moveTo(-84, -33); c.lineTo(-76, -41); c.lineTo(76, -41); c.lineTo(84, -33); c.closePath(); };
+  wash(c, PRUSSIAN, face);
+  hatchIn(c, face, -84, -33, 168, 14, rad(0), 2.6, 5, 1.1);
+  hatchIn(c, face, -84, -33, 168, 14, rad(50), 4, 9, 0.9, INK, 0.7);
+  hatchIn(c, top, -84, -41, 168, 8, rad(90), 5, 11, 0.8, INK, 0.6);
+  c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-84, -33); c.lineTo(84, -33); c.lineTo(82, -19); c.lineTo(-82, -19); c.closePath(); c.stroke();
+  c.lineWidth = 1.2; c.beginPath(); c.moveTo(-84, -33); c.lineTo(-76, -41); c.lineTo(76, -41); c.lineTo(84, -33); c.stroke();
+  // left and right rails (posts plus top bars)
+  c.lineWidth = 2.2; c.beginPath(); c.moveTo(-80, -38); c.lineTo(-80, -70); c.moveTo(80, -38); c.lineTo(80, -70); c.stroke();
+  c.lineWidth = 1.5; c.beginPath(); c.moveTo(-80, -70); c.lineTo(-80, -66); c.moveTo(-80, -52); c.lineTo(-56, -52); c.moveTo(80, -52); c.lineTo(56, -52); c.stroke();
+  // lichen crust creeping up the left rail
   const lc = Math.min(counts.lichen, 5);
-  if (lc) {
-    const crust = () => { for (let i = 0; i < lc * 2; i++) blob(c, -80 + i * 7, -33 + (i % 2) * -1, 6, 3.5, i * 2.3, 7); };
-    wash(c, SAP, crust);
-  }
-  // cargo piled on rails
+  if (lc) wash(c, SAP, () => { for (let i = 0; i < lc * 2; i++) blob(c, -80 + (i % 2) * 2, -36 - i * 3.2, 5, 3.2, i * 2.3, 7); });
+  // cargo piled on the left and right rails
   const stack = { '-1': 0, '1': 0 };
   for (const it of cargo) {
     const k = it.side, i = stack[k]++, age = clamp((t - it.born) / 0.35, 0, 1);
-    const px = k * (62 - (i % 3) * 20), py = -31 - Math.floor(i / 3) * 14 - (1 - easeOut(age)) * 40;
+    const px = k * (66 - (i % 3) * 12), py = -38 - Math.floor(i / 3) * 13 - (1 - easeOut(age)) * 40;
     c.save(); c.translate(px, py); drawSpecimen(c, it.type, i * 4.7 + (it.type === 'pod' ? 2 : 0), 0.55 * (age < 1 ? 1 + 0.15 * Math.sin(age * Math.PI) : 1)); c.restore();
   }
-  // mast, arm, plumb-bob and arc scale
-  const PX = 30, PY = -104;
-  c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -31); c.lineTo(0, PY); c.lineTo(PX, PY); c.stroke();
+  // central mast and arc scale with plumb-bob
+  const PX = 0, PY = -118;
+  c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -38); c.lineTo(0, PY); c.stroke();
   const a0 = rad(90 - TIP_DEG), a1 = rad(90 + TIP_DEG), r0 = 36, r1 = 42;
   const band = (A, B) => { c.moveTo(PX + Math.cos(A) * r0, PY + Math.sin(A) * r0); c.arc(PX, PY, r1, A, B); c.arc(PX, PY, r0, B, A, true); c.closePath(); };
   const dA = rad(90 - DANGER_DEG), dB = rad(90 + DANGER_DEG);
@@ -320,7 +371,7 @@ function drawSledge(c, x, yy) {
   c.fill();
   const ba = rad(90 + clamp(bobRel, -60, 60)), bl = 31, bx = PX + Math.cos(ba) * bl, by = PY + Math.sin(ba) * bl;
   c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.moveTo(PX, PY); c.lineTo(bx, by); c.stroke();
-  c.beginPath(); c.moveTo(bx, by + 0); c.save(); c.translate(bx, by); c.rotate(ba - Math.PI / 2);
+  c.save(); c.translate(bx, by); c.rotate(ba - Math.PI / 2);
   c.beginPath(); c.moveTo(0, 0); c.lineTo(5, 2); c.lineTo(0, 11); c.lineTo(-5, 2); c.closePath(); c.fillStyle = INK; c.fill(); c.restore();
   c.restore();
 }
@@ -356,7 +407,7 @@ function drawScene(c) {
   for (const o of list) {
     if (o.kind === 'sledge') {
       const y = laneY(zs), s = laneS(zs);
-      crossShadow(c, SX, y + 2, 118 * s, 10 * s, 3);
+      crossShadow(c, SX, y + 2, 96 * s, 9 * s, 3);
       drawSledge(c, SX, y);
       continue;
     }

@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M1
+Status: building M1b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -45,7 +45,7 @@ Status: building M1
 
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
-- [ ] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
+- [x] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
@@ -53,6 +53,9 @@ Status: building M1
 ## Change Requests  (anyone appends; only the human resolves)
 - 2026-12-16 view: draw the sledge rear-on, not side-on, so ←/→ lean reads as a sideways tip. RESOLVED (human): rear-on → M1b.
 - 2026-12-16 mobile: phones need controls. Tilt the phone to lean (device orientation; one tap to grant motion permission on iOS, touch zones as fallback), swipe up/down to steer, hold a thumb anywhere to brake. No floating on-screen buttons. RESOLVED (human): tilt → M1b.
+
+- [builder] M1b: sledge is now rear-on but the world still scrolls sideways past it, so travel direction reads oddly → proposal: have the track run toward the camera (specimens grow from the horizon, ←/→ also slides across lanes) in a later milestone.
+- [builder] M1b: tilt axis in landscape phones is untested on real hardware (beta used, auto-zeroed at first reading) → proposal: human tests on a phone and report sign or feel.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 
