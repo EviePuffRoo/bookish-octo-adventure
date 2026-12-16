@@ -1,14 +1,14 @@
 # Seed Wireless
 Status: scrapped (2026-12-15, human: not fun)
 
-## Concept  (owner: /pitch, ≤120 words)
+## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You tune a crystal radio to the frequency each seed hums at, and if you hit the note a ballpoint vine sprouts across the graph paper.
 - Core verb: tune
 - Twist: one button only (hold to sweep the needle, release to lock)
 - Player feeling we're after (3 words): patient, listening, green-fingered
 - Drawn constraints: ballpoint pen on graph paper / a receipt that prints as you play / tune / one button only / a Victorian seed catalogue
 
-## Rules  (owner: /pitch, ≤150 words)
+## Rules  (owner: /pitch)
 - Goal / fail state / what changes over a run: Each season brings a seed order (a catalogue page of varieties). Every seed hums at a hidden frequency on the dial, and the wobble in the ink line and the hum grow stronger as the needle gets close. Lock on pitch and the seed sprouts a vine in a graph-paper plot. Lock off pitch and a weed takes the plot. The receipt prints one line per seed: variety, Hz, and "vigorous / middling / weeds". A season ends when the order is filled. You lose the run when weeds take half the plots or the frost line (the season clock) reaches the bottom of the page. Later seasons narrow the tolerance and add drifting seeds whose note slides, plus heirloom seeds that need two locks for a harmonic.
 - Controls: a single button (Space, click or tap). Hold it and the needle sweeps up the dial, speeding up as it goes. Release it and the needle locks, then springs back with easing. Nothing else.
 
@@ -68,7 +68,7 @@ Status: scrapped (2026-12-15, human: not fun)
 - 2026-12-15 RESOLVED (human): fill the empty right and middle page space with handwritten margin notes (Reenie Beanie, ballpoint, stroke-revealed) about the seeds: thoughts, factoids, memories. The pages become a living ledger of one person's history with these seeds and the wireless. Notes must stay on the page, never cover the plots, dial or receipt, and may appear as seeds are sown.
 - 2026-12-14 RESOLVED (human): keep the builder's frost timing (100s season, −8s each season, 55s floor) and weeds clearing each season. May revisit.
 
-## Playtest Log  (owner: critic, newest first, ≤80 words each)
+## Playtest Log  (owner: critic, newest first)
 - 2026-12-15 (M9c): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The dip (-0.07 for 176ms) and easeOutBack spring are in the code, but at about 1° they are still hard to see. The drift ghost tick is in the code but was not visible. The vine still crosses the 200 tick. Season III shows 2 weeds and 1 vigorous plant; plots are empty boxes. Fixes: route the vine off the 200 tick and season mark; make the needle swings larger; human to decide on the lock success rate.
 - 2026-12-15 (M9b): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. The vine now sprouts from a rim knot, but in Season III it still crosses the 200 tick and the "I" mark. The needle dip (3°) and easeOutBack spring are in the code but barely visible. Drift has no visible cue. Season III shows 2 weeds and 1 vigorous plant; heirloom reads 2/2. Fixes: make the dip and spring bigger; add a sliding ghost tick for drift; route the vine off the tick numbers.
 - 2026-12-15 (M9): Fidelity 4, UI home 4, Distinctness 4, Feel 3, Hook 3. Heirloom and leaves work. The vine starts near 200 Hz, not the needle tip, and crosses dial ticks; it is thin, angular, unwobbling. No needle dip or settle, and no visible drift cue. Receipt text is still tiny. Fixes: start the vine at the needle tip and route it outside the plots; add a drift mark and needle spring.

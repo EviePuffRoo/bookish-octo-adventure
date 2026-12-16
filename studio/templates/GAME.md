@@ -1,18 +1,18 @@
 # <Title>
 Status: pitch | styled | building M<n> | playtested | shipped
 
-## Concept  (owner: /pitch, ≤120 words)
+## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat):
 - Core verb:
 - Twist:
 - Player feeling we're after (3 words):
 - Drawn constraints: medium / UI home / verb / twist / mood
 
-## Rules  (owner: /pitch, ≤150 words)
+## Rules  (owner: /pitch)
 - Goal / fail state / what changes over a run:
 - Controls:
 
-## Look & UI  (owner: /style, ≤250 words)
+## Look & UI  (owner: /style)
 - Medium & rendering technique (how it's actually drawn in Canvas/SVG/CSS):
 - Palette (max 5 hex, with roles):
 - Type: display font + body font (Google Fonts or hand-drawn), and why:
@@ -30,5 +30,5 @@ Status: pitch | styled | building M<n> | playtested | shipped
 ## Change Requests  (anyone appends; only the human resolves)
 - 
 
-## Playtest Log  (owner: critic, newest first, ≤80 words each)
+## Playtest Log  (owner: critic, newest first)
 - 

@@ -4,7 +4,7 @@ Status: scrapped (2026-12-16, human: something still isn't hitting right)
 ## Post-mortem  (owner: human, recorded by Producer)
 - 2026-12-16: Scrapped after the M4 playtest. The balance mechanic was never fun, and tuning, juice and meta loops couldn't fix it. Keep: the engraved botanical plate look (hatching on rag paper, platemark, watercolour washes).
 
-## Concept  (owner: /pitch, ≤120 words)
+## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
 - Core verb: balance
 - Twist: every specimen collected adds lopsided weight plus its species' affliction (lichen pulls left, moss frosts the screen edge, seed pods slow braking).
@@ -12,7 +12,7 @@ Status: scrapped (2026-12-16, human: something still isn't hitting right)
 - Drawn constraints: antique botanical illustration plate / TV broadcast lower-third + station bug / balance / everything you collect makes you worse at something / Arctic research station
 - Extra loops: producer requests, forecast route.
 
-## Rules  (owner: /pitch, ≤150 words)
+## Rules  (owner: /pitch)
 - Goal / fail state / what changes over a run: Each run is one ~3-min broadcast segment. Sledge out, collect specimens, return to the station before the slot ends. Tipping over cuts to "technical difficulties": keep one specimen plus sympathy ratings. Ratings become funding for gear (outriggers, goggles, runners). Completing a herbarium family page permanently weakens that family's affliction. Producer requests (an icon in the station bug, e.g. "something red") pay bonus ratings. Before each run, pick a route from the weather-bug forecast (risk vs reward). Season progression: zones open outward (moraine → sea ice → nunatak → polar night); segments shorten as daylight fades. Final goal: a live shot of the Arctic poppy in polar night.
 - Controls: ←/→ lean to counter tilt, and leaning also steers between lanes (human, 2026-12-16); Space brake. Collect by sledging over a specimen. Forecast route picked with mouse or arrow keys plus Enter.
 
@@ -75,7 +75,7 @@ Status: scrapped (2026-12-16, human: something still isn't hitting right)
 - [builder] M4: the producer request is by species (a tinted specimen) since "something red" has no matching plants → proposal: accept, or add coloured varieties later.
 - [builder] M4: tip-over BRINK_T raised to 1.0s and the danger-zone slowdown strengthened, per the coordinator's "tip over gentler" → proposal: confirm feel.
 
-## Playtest Log  (owner: critic, newest first, ≤80 words each)
+## Playtest Log  (owner: critic, newest first)
 - 2026-12-16 (M4): Fidelity 4, UI home 5, Distinct 4, Feel 3, Hook 4. All UI is in-plate, including the test card. Wash edges are still unpooled and the sledge reads as a grey slab. The wind-up dip is 48ms and shallow; settle takes ~3.3s with no 2-cycle bob. The odometer still clips mid-digit, and there's a stray "\" in the ribbon. A single held key tips over in ~2.2s. Fixes: dip ≥60ms, settle <1.5s, odometer; human rules on tip.
 - 2026-12-16 (M2): Fidelity 4, UI home 4, Distinct 4, Feel 2, Hook 3. Paper, hatching, type and washes all show; foxing is faint and wash edges are not pooled. Cartouche, ribbon odometer and sun are in-world, but the odometer rolls mid-digit. Wind-up and brake squash are in code but not visible; settle takes ~1.5s and the tip slams fast. Fixes: show the dip and a 2-cycle plumb-bob settle; fix the odometer digits; human decides on a gentler tip.
 - 2026-12-16 (M1u): Fidelity 3, UI home 2, Distinct 4, Feel 2, Hook 3. Hatching, rag paper and platemark are right; wash, foxing, chain lines and sun disc are missing. Only UI is the Latin caption; the plumb-bob is in-world. Feel trace JSON was empty; strip shows no visible lean or settle. Wind streaks read well. Fixes: fix the trace and show the lean; build M2 (ribbon, Pl. VII bug, sun timer, title hand); human rules on the static frame.
