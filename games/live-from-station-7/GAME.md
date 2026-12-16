@@ -53,6 +53,7 @@ Status: playtested
 - [x] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments; plus playtest fix (human, 2026-12-16): the feel trace (shot.mjs / 5-feel-trace.json) records real needle data, and the lean, dip and release spring visibly read in the screenshot strip
 - [x] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound; plus playtest fixes (human, 2026-12-16): (1) the wind-up dip registers in the feel trace and the strip, with a visible 2-cycle plumb-bob settle; (2) odometer digits roll cleanly, never stuck mid-digit; (3) a gentler tip-over for new players: slower fall past the danger zone, with a beat of warning before Technical Difficulties
 - [x] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
+- [ ] M4b playtest fixes (human, 2026-12-16): (1) the wind-up dip is visibly deeper and lasts at least 60ms; after release the plumb-bob settles in under 1.5s with two clear swings; (2) odometer drums come to rest on whole digits, never clipped, and the stray "\" mark in the ribbon centre is gone. Tip-over (human ruling): the opening stays mild, and holding one key still tips over in about 2s; leave that as is.
 
 ## Change Requests  (anyone appends; only the human resolves)
 - 2026-12-16 view: draw the sledge rear-on, not side-on, so ←/→ lean reads as a sideways tip. RESOLVED (human): rear-on → M1b.
