@@ -278,6 +278,17 @@ function makeSpec(type) {
 const hummockGeo = geoSph;
 function makeBump() { const g = solid(hummockGeo, null, { hull: true, bias: 0.05 }); g.scale.set(1.6, 0.5, 1.2); return g; }
 
+function makeSastrugi(sign) {          // a field of engraved wind-ridges, slanted toward the side the jolt throws you
+  const g = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    const r = solid(geoSph, null, { hull: true, bias: 0.3 });
+    r.scale.set(1.9 - k * 0.12, 0.3, 0.34);
+    r.position.set(sign * (k - 1.5) * 0.35, 0, (k - 1.5) * 0.85);
+    r.rotation.y = sign * 0.22; g.add(r);
+  }
+  return g;
+}
+
 const sledge = new THREE.Group();     // origin at the runner soles: lean rolls about it
 const body = new THREE.Group(); sledge.add(body);
 for (const sx of [-1, 1]) {
@@ -291,6 +302,29 @@ for (const sx of [-1, 1]) {
   body.add(box(0.08, 0.08, 2.95, sx * 1.25, 1.32, 0));
 }
 body.add(box(0.1, 2.0, 0.1, 0, 1.45, 1.4));
+body.add(box(0.06, 0.95, 0.06, 0, 3.4, 1.4));
+// pennant: streams with the wind; hangs when calm
+const PN = 9, PLEN = 1.5, penPos = new Float32Array(PN * 2 * 3);
+const penGeo = new THREE.BufferGeometry(); penGeo.setAttribute('position', new THREE.BufferAttribute(penPos, 3));
+const pidx = []; for (let i = 0; i < PN - 1; i++) { const a = i * 2; pidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } penGeo.setIndex(pidx);
+const penant = new THREE.Mesh(penGeo, new THREE.MeshBasicMaterial({ color: C('#E4C47A'), side: THREE.DoubleSide }));
+const penLineGeo = new THREE.BufferGeometry(); const penLinePos = new Float32Array((PN * 2) * 3);
+penLineGeo.setAttribute('position', new THREE.BufferAttribute(penLinePos, 3));
+const penLine = new THREE.LineLoop(penLineGeo, new THREE.LineBasicMaterial({ color: C(INK) }));
+penant.frustumCulled = false; penLine.frustumCulled = false; body.add(penant); body.add(penLine);
+let penW = 0;
+function posePennant(w, tt) {
+  const phi = clamp(w, -1, 1) * 1.38, I = Math.abs(w), sx = Math.sin(phi), sy = -Math.cos(phi);
+  const px = -sy, py = sx;                              // perpendicular, for the pennant's width
+  for (let i = 0; i < PN; i++) {
+    const u = i / (PN - 1), s = u * PLEN, fl = Math.sin(tt * (7 + 14 * I) - u * 7) * u * (0.04 + 0.2 * I);
+    const half = 0.17 * (1 - u * 0.95), cx = s * sx + px * fl, cy = 3.72 + s * sy + py * fl;
+    penPos.set([cx + px * half, cy + py * half, 1.4, cx - px * half, cy - py * half, 1.4], i * 6);
+    penLinePos.set([cx + px * half, cy + py * half, 1.4], i * 3);
+    penLinePos.set([cx - px * half, cy - py * half, 1.4], (PN * 2 - 1 - i) * 3);
+  }
+  penGeo.attributes.position.needsUpdate = true; penLineGeo.attributes.position.needsUpdate = true;
+}
 // plumb-bob plate: engraved arc scale on a transparent plane, bob hangs from its pivot
 const PW = 2.4, PH = 1.4, PCY = 2.3, plateCv = document.createElement('canvas');
 plateCv.width = 512; plateCv.height = 300;
@@ -334,8 +368,41 @@ function makeLayer(order) {
 }
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const paperL = makeLayer(0), overL = makeLayer(1);
+const windMat = new THREE.ShaderMaterial({
+  uniforms: { uScale: U.uScale, uInk: U.uInk, uT: { value: 0 }, uWind: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `uniform float uScale, uT, uWind; uniform vec3 uInk; varying vec2 vUv;
+  float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  void main(){
+    float I = abs(uWind); if (I < 0.03) discard;
+    float dir = uWind > 0.0 ? 1.0 : -1.0;
+    vec2 p = vec2(vUv.x * 1280.0, (1.0 - vUv.y) * 800.0);
+    if (p.x < 22.0 || p.x > 1258.0 || p.y < 22.0 || p.y > 778.0) discard;
+    float x = dir > 0.0 ? p.x : 1280.0 - p.x;
+    float ROW = 34.0, i0 = floor(p.y / ROW), cov = 0.0;
+    for (int k = -1; k <= 1; k++) {
+      float i = i0 + float(k);
+      float h = h1(i + 1.3), h2 = h1(i * 3.7 + 5.0), h3 = h1(i * 1.9 + 9.0);
+      if (h > I * 0.95 + 0.06) continue;
+      float yc = (i + 0.5) * ROW + (h2 - 0.5) * 16.0 + sin(x * 0.012 + i) * 2.5;
+      float len = 110.0 + h3 * 150.0, sp = 650.0 + h2 * 550.0, span = 1280.0 + len + 100.0;
+      float xh = mod(uT * sp + h * span, span) - 60.0;
+      float along = (xh - x) / len;
+      if (along >= 0.0 && along <= 1.0) {
+        float w = 0.3 + 1.5 * sin(3.14159 * pow(along, 0.6)) * (1.0 - along * 0.4);
+        cov = max(cov, clamp((w - abs(p.y - yc)) * uScale + 0.5, 0.0, 1.0));
+      }
+      vec2 q = vec2(x - (xh + 3.0), p.y - (yc - 8.0)); float r = length(q), a = atan(q.y, q.x);
+      float arc = step(abs(a), 2.5);
+      cov = max(cov, clamp((0.8 - abs(r - 7.0)) * uScale + 0.5, 0.0, 1.0) * arc * step(0.55, h3));
+      cov = max(cov, clamp((0.7 - abs(r - 3.5)) * uScale + 0.5, 0.0, 1.0) * step(abs(a - 0.8), 2.2) * step(0.55, h3));
+    }
+    gl_FragColor = vec4(uInk, cov * clamp(I * 1.1, 0.0, 0.8));
+  }`,
+});
+const windMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), windMat); windMesh.renderOrder = 0.5; windMesh.frustumCulled = false;
 const paperScene = new THREE.Scene(); paperScene.add(paperL.mesh);
-const overScene = new THREE.Scene(); overScene.add(overL.mesh);
+const overScene = new THREE.Scene(); overScene.add(windMesh); overScene.add(overL.mesh);
 (function () {
   const c = paperL.c; c.scale(OK, OK);
   c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
@@ -352,7 +419,7 @@ const overScene = new THREE.Scene(); overScene.add(overL.mesh);
 })();
 
 // ---------- game state ----------
-let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, fontsReady = 0;
+let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, windV, windF, tiltS = 0, fontsReady = 0;
 const keys = {};
 const ctl = { tilt: 0, zone: 0, brake: false };
 function clearWorld() { for (const o of objs || []) if (o.mesh) scene.remove(o.mesh); for (const g of [cargoGroup, crustGroup, podGroup]) g.clear(); }
@@ -360,23 +427,23 @@ function reset() {
   clearWorld();
   state = 'wait'; t = 0; cam = 0; speed = 0; theta = 0; omega = 0; leanEff = 0; bobRel = 0; bobV = 0;
   zs = 0.5; zv = 0; ySp = 0; yV = 0; squash = 1; dip = 0; cargo = []; counts = { lichen: 0, moss: 0, pod: 0 };
-  objs = []; nextChunk = 2; caption = ''; captionT = 0; shake = 0; tipT = 0; tipDir = 1; frost = 0;
+  objs = []; nextChunk = 1; windV = 0; windF = 0; caption = ''; captionT = 0; shake = 0; tipT = 0; tipDir = 1; frost = 0;
 }
 reset();
 const laneX = z => lerp(-LANE, LANE, z);
 function genUntil(dMax) {
   while (nextChunk * CHUNK < dMax) {
     const c = nextChunk++, r = k => rnd(c * 11 + k);
-    const d = c * CHUNK + r(1) * 10, z = 0.1 + r(2) * 0.82;
+    const d = c === 1 ? 24 : c * CHUNK + r(1) * 10, z = c <= 3 ? 0.35 + r(2) * 0.3 : 0.1 + r(2) * 0.82;
     const type = r(3) < 0.34 ? 'lichen' : r(3) < 0.67 ? 'moss' : 'pod';
     const mesh = new THREE.Group(); const m = makeSpec(type); m.scale.setScalar(1.6); mesh.add(m); mesh.add(shadow(1.8, 1.2));
     mesh.position.set(laneX(z), 0, -d); scene.add(mesh);
     objs.push({ kind: 'spec', type, d, z, seed: c * 9.3, taken: false, mesh, inner: m });
-    if (r(4) < 0.65) {
+    if (r(4) < 0.65 && d > 100) {
       let bz = 0.1 + r(5) * 0.82; if (Math.abs(bz - z) < 0.2) bz = (bz + 0.45) % 0.9 + 0.05;
-      const bd = d + 6 + r(6) * 6, bm = new THREE.Group(); bm.add(makeBump()); bm.add(shadow(3.6, 2.8));
+      const bd = d + 6 + r(6) * 6, bm = new THREE.Group(); const sg = r(7) < 0.5 ? -1 : 1; bm.add(makeSastrugi(sg)); bm.add(shadow(4, 4));
       bm.position.set(laneX(bz), 0, -bd); scene.add(bm);
-      objs.push({ kind: 'bump', d: bd, z: bz, sign: r(7) < 0.5 ? -1 : 1, hit: false, mesh: bm });
+      objs.push({ kind: 'bump', d: bd, z: bz, sign: sg, hit: false, mesh: bm });
     }
     for (let k = 0; k < 2; k++) {                     // drifts off the track for depth and motion cues
       const side = r(20 + k) < 0.5 ? -1 : 1, dx = side * (LANE + 4 + r(22 + k) * 26), dd = d + r(24 + k) * CHUNK;
@@ -386,10 +453,35 @@ function genUntil(dMax) {
   }
 }
 
+// ---------- sound: wind hiss and bump thud (WebAudio, started on first input) ----------
+let ac = null, windGain = null, windFilt = null;
+function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  ac = new AC();
+  const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  windFilt = ac.createBiquadFilter(); windFilt.type = 'bandpass'; windFilt.frequency.value = 600; windFilt.Q.value = 0.8;
+  windGain = ac.createGain(); windGain.gain.value = 0;
+  src.connect(windFilt); windFilt.connect(windGain); windGain.connect(ac.destination); src.start();
+}
+function thud(k) {
+  if (!ac) return; const n = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(38, n + 0.22);
+  g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.5 * k, n + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.3);
+  o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + 0.32);
+}
+function audioStep(I) {
+  if (!windGain) return; const n = ac.currentTime;
+  windGain.gain.setTargetAtTime(state === 'play' ? 0.012 + 0.2 * I : 0.0, n, 0.15);
+  windFilt.frequency.setTargetAtTime(450 + 1500 * I, n, 0.15);
+}
+
 // ---------- input ----------
 addEventListener('keydown', e => {
   if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-  keys[e.code] = true;
+  keys[e.code] = true; initAudio();
   if (state === 'wait' && ['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     state = 'play'; omega += (e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0) * 6;   // first lean rocks the sledge free
   }
@@ -416,7 +508,7 @@ function askTilt() {
   else if (D) addEventListener('deviceorientation', onTilt);
 }
 const touches = new Map();
-function touchStep() {
+function touchStep(dt) {
   const now = performance.now(); let brake = false, zone = 0;
   const useTilt = tiltLive && now - lastTiltT < 500;
   for (const o of touches.values()) {
@@ -424,12 +516,12 @@ function touchStep() {
     if (now - o.t0 > 120) brake = true;
   }
   ctl.brake = brake; ctl.zone = clamp(zone, -1, 1);
-  ctl.tilt = useTilt ? clamp((ctl.tiltRaw || 0) / 18, -1, 1) : 0;
-  if (Math.abs(ctl.tilt) < 0.06) ctl.tilt = 0;
+  tiltS += ((useTilt ? ctl.tiltRaw || 0 : 0) - tiltS) * (1 - Math.exp(-dt * 7));   // smoothed, so shaky hands do not jerk the lean
+  ctl.tilt = clamp(Math.sign(tiltS) * Math.max(0, Math.abs(tiltS) - 3) / 30, -1, 1);   // 3 deg dead zone, full lean at 33 deg
 }
 function tpos(t) { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width, y: (t.clientY - r.top) / r.height }; }
 cv.addEventListener('touchstart', e => {
-  e.preventDefault(); askTilt();
+  e.preventDefault(); askTilt(); initAudio();
   for (const tc of e.changedTouches) {
     const p = tpos(tc), edge = tiltLive ? 0 : (p.x < 0.28 ? -1 : p.x > 0.72 ? 1 : 0);
     touches.set(tc.identifier, { x0: p.x * 1000, y0: p.y * 1000, x: p.x * 1000, y: p.y * 1000, t0: performance.now(), zone: edge, moved: false });
@@ -467,7 +559,7 @@ function addCargo(type) {
 }
 
 function update(dt) {
-  t += dt; touchStep();
+  t += dt; touchStep(dt);
   shake = Math.max(0, shake - dt * 3);
   genUntil(cam + AHEAD + 12);
   if (state === 'wait') speed = 0;
@@ -481,20 +573,29 @@ function update(dt) {
     cam += speed * dt * WORLD_K;
     const prev = leanEff; leanEff += (lt - leanEff) * (1 - Math.exp(-dt / 0.06));   // 60ms wind-up
     dip = Math.max(dip * Math.exp(-dt * 14), 0) + Math.abs(leanEff - prev) * 4;
-    const lean = leanEff * 78 / (1 + 0.08 * n);
-    let bias = 0; for (const c of cargo) bias += c.side * SPECIES[c.type].w * 5;
-    bias -= counts.lichen * 4;
-    const wind = (6 * Math.sin(t * 0.8) + 4 * Math.sin(t * 2.1 + 1)) * (speed / CRUISE);
-    const steerKick = -zv * speed * 0.1;
-    const damp = braking ? 4.2 : 2.2;
-    const a = 3 * theta - damp * omega + bias + wind + steerKick + lean;
+    const lean = leanEff * 90 / (1 + 0.05 * n);
+    let bias = 0; for (const c of cargo) bias += c.side * SPECIES[c.type].w * 3;
+    bias -= counts.lichen * 2.5;
+    // gusts: telegraphed by streaks and pennant ~1s before the force arrives; calm for the opening stretch
+    const calm = clamp((cam - 90) / 300, 0, 1), sc = 0.2 + 0.8 * calm, sp = speed / CRUISE;
+    let gv = 0, gf = 0;
+    for (let i = Math.floor((t - 5) / 7.5) - 1; i <= Math.floor((t - 5) / 7.5) + 1; i++) {
+      if (i < 0) continue;
+      const r = k => rnd(i * 5.3 + k), st = 5 + i * 7.5 + r(1) * 3, du = 2.4 + r(2) * 1.2, sg = r(3) < 0.5 ? -1 : 1, str = (0.6 + 0.4 * r(4)) * sc;
+      if (t < st) { const w = clamp((t - (st - 1.2)) / 1.2, 0, 1); gv += sg * str * 0.4 * w * w; }
+      else if (t < st + du) { const e = Math.pow(Math.sin(Math.PI * (t - st) / du), 2); gv += sg * str * Math.max(e, 0.4 * (1 - (t - st) / 0.6 > 0 ? 1 - (t - st) / 0.6 : 0)); gf += sg * str * e; }
+    }
+    windF = gf; windV += (gv - windV) * (1 - Math.exp(-dt * 6));
+    const wind = windF * 15 * (0.5 + 0.5 * sp);
+    const damp = braking ? 4.4 : 2.6;
+    const a = 1.6 * theta - damp * omega + bias + wind + lean;
     omega += a * dt; theta += omega * dt;
     bobV += (-90 * (bobRel + theta) - 7 * bobV) * dt; bobRel += bobV * dt;
     squash += ((braking && speed > 80 ? 0.96 : 1) - squash) * (1 - Math.exp(-dt * 12));
     for (const o of objs) {
       if (o.kind === 'spec' && !o.taken && Math.abs(o.d - cam) < 1.9 && Math.abs(o.z - zs) < 0.13) { o.taken = true; o.mesh.visible = false; addCargo(o.type); }
-      if (o.kind === 'bump' && !o.hit && Math.abs(o.d - cam) < 1.6 && Math.abs(o.z - zs) < 0.11) {
-        o.hit = true; omega += o.sign * (speed / CRUISE) * 38; yV += 90 * (speed / CRUISE); shake = 0.6;
+      if (o.kind === 'bump' && !o.hit && Math.abs(o.d - cam) < 1.6 && Math.abs(o.z - zs) < 0.16) {
+        o.hit = true; omega += o.sign * (speed / CRUISE) * 22 * (0.3 + 0.7 * calm); yV += 130 * (speed / CRUISE); shake = 0.9; thud(0.4 + 0.6 * (speed / CRUISE));
       }
     }
     frost += (Math.min(counts.moss, 6) - frost) * (1 - Math.exp(-dt * 1.2));
@@ -506,6 +607,8 @@ function update(dt) {
     cam += speed * dt * WORLD_K;
     if (tipT > 1.2) { state = 'cut'; tipT = 0; }
   } else if (state === 'cut') tipT += dt;
+  if (state !== 'play') windV *= Math.exp(-dt * 3);
+  audioStep(Math.min(1, Math.abs(windV)));
   yV += (-140 * ySp - 11 * yV) * dt; ySp += yV * dt;
   for (let i = objs.length - 1; i >= 0; i--) if (objs[i].d < cam - 14) { scene.remove(objs[i].mesh); objs.splice(i, 1); }
 }
@@ -518,7 +621,8 @@ function pose() {
   sledge.rotation.y = -zv * 0.12;
   sledge.scale.set(1, squash, 1 + (1 - squash) * -0.5);
   bobPivot.rotation.z = -rad(clamp(bobRel, -70, 70));
-  bobPivot.rotation.z += 0;
+  posePennant(penW += ((windV * 1.15 + 0.06 * Math.sin(t * 0.9)) - penW) * Math.min(1, 0.2), t);
+  windMat.uniforms.uWind.value = windV; windMat.uniforms.uT.value = t;
   for (const c of cargo) {
     const age = clamp((t - c.born) / 0.35, 0, 1), i = c.i, row = Math.floor(i / 3);
     c.holder.position.set(c.side * (0.85 - (row % 2) * 0.18), 0.52 + row * 0.38 + (1 - easeOut(age)) * 1.1, ((i % 3) - 1) * 0.85);
