@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M3
+Status: M4 built
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -52,7 +52,7 @@ Status: building M3
 - [x] M1u wind streaks visible (human, 2026-12-16): gust streaks and spindrift curls must read at a glance at 1× on desktop and phone: bolder, longer engraved strokes sweeping across the snow and sky in the push direction, swelling with the gust, still ink linework (no particles, no fills)
 - [x] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments; plus playtest fix (human, 2026-12-16): the feel trace (shot.mjs / 5-feel-trace.json) records real needle data, and the lean, dip and release spring visibly read in the screenshot strip
 - [x] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound; plus playtest fixes (human, 2026-12-16): (1) the wind-up dip registers in the feel trace and the strip, with a visible 2-cycle plumb-bob settle; (2) odometer digits roll cleanly, never stuck mid-digit; (3) a gentler tip-over for new players: slower fall past the danger zone, with a beat of warning before Technical Difficulties
-- [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
+- [x] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
 
 ## Change Requests  (anyone appends; only the human resolves)
 - 2026-12-16 view: draw the sledge rear-on, not side-on, so ←/→ lean reads as a sideways tip. RESOLVED (human): rear-on → M1b.
@@ -66,6 +66,10 @@ Status: building M3
 - [builder] M2: the page-curl turns the leaf about the platemark's left edge and ends edge-on (the back of the leaf has no room inside the frame) → proposal: accept, or give the leaf a visible back in M3. RESOLVED (human, 2026-12-16): accepted.
 - [builder] M2: producer request in the bug is a static poppy "wanted" and the forecast glyph is a fixed cloud until M4 wires them; the return sheet shows herbarium Figs only (gear/route folio is M4) → proposal: none, flagging scope.
 - [builder] M2: studio/shot.mjs now waits for `G` and uses `window.FEEL_KEY` as the hold key (this game leans with ArrowRight, not Space); the game exposes `G` and `needlePos()` → proposal: keep that convention for other games. RESOLVED (human, 2026-12-16): keep the convention.
+
+- [builder] M4: first pass of numbers (gear 8000/6000/7000 ratings x level, 4 specimens fill a family page, request pays 2500, zones open after 2 returns, segments shrink 12% per zone, one Arctic poppy at 560 units in the polar night ends the season) is untuned guesswork → proposal: tune after a playtest. Progress saves in localStorage; ?zone=0-3 jumps zones for testing.
+- [builder] M4: the producer request is by species (a tinted specimen) since "something red" has no matching plants → proposal: accept, or add coloured varieties later.
+- [builder] M4: tip-over BRINK_T raised to 1.0s and the danger-zone slowdown strengthened, per the coordinator's "tip over gentler" → proposal: confirm feel.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-16 (M2): Fidelity 4, UI home 4, Distinct 4, Feel 2, Hook 3. Paper, hatching, type and washes all show; foxing is faint and wash edges are not pooled. Cartouche, ribbon odometer and sun are in-world, but the odometer rolls mid-digit. Wind-up and brake squash are in code but not visible; settle takes ~1.5s and the tip slams fast. Fixes: show the dip and a 2-cycle plumb-bob settle; fix the odometer digits; human decides on a gentler tip.

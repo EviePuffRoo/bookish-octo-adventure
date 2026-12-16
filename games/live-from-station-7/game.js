@@ -4,12 +4,37 @@ const PAPER = '#F1EFE8', INK = '#2A2420', PRUSSIAN = '#557287', SAP = '#717F3B',
 const FONT_TEXT = '"Old Standard TT", serif', FONT_HAND = '"Pinyon Script", serif';
 const W = 1280, H = 800, PM = 18;      // plate design size and platemark inset
 const TIP_DEG = 45, DANGER_DEG = 30;
-const BRINK_T = 0.7;                   // seconds teetering on the brink before the picture is lost (a chance to recover)
+const BRINK_T = 1.0;                   // seconds teetering on the brink before the picture is lost (a chance to recover)
 const BOB_K = 90, BOB_C = 3.4;         // plumb-bob spring: damping ratio ~0.18, so it rings about two cycles
 const CRUISE = 210;                    // internal speed units
 const WORLD_K = 12 / 210;              // internal speed -> world units per second
 const LANE = 5.2, CHUNK = 19, AHEAD = 105;
 const SEGLEN = parseFloat(new URLSearchParams(location.search).get('seg')) || 180;   // one broadcast segment, seconds
+const segLenFor = z => SEGLEN * (1 - 0.12 * z);   // daylight fades, so segments shorten
+const SLOTS = 4;                       // specimens that fill one herbarium family page
+const BANK_REQ = 2500;                 // ratings paid for filling the producer's request
+const GEAR = [
+  { id: 'out', name: 'Outriggers', desc: 'Stiffer return, lighter lopsided load', cost: 8000 },
+  { id: 'gog', name: 'Goggles', desc: 'Gusts show earlier, less frost', cost: 6000 },
+  { id: 'run', name: 'Runners', desc: 'Sharper brakes, fewer rattling pods', cost: 7000 },
+];
+const FAMILY = {
+  lichen: { fam: 'Teloschistaceae', note: 'Pulls the sledge left', weak: 'Pulls only a little' },
+  moss:   { fam: 'Grimmiaceae', note: 'Frosts the plate edge', weak: 'Frosts only a little' },
+  pod:    { fam: 'Papaveraceae', note: 'Slows the brake', weak: 'Brakes almost clean' },
+};
+// zones open outward; each offers a safe, a middling and a risky route (wind and yield are 1-3 pips)
+const ZONES = [
+  { name: 'The Moraine', ice: 0, dusk: 0, rock: 0, routes: ['Lee of the cairn', 'Along the till', 'Over the crest'] },
+  { name: 'The Sea Ice', ice: 1, dusk: 0.1, rock: 0, routes: ['Floe edge', 'Pressure ridges', 'Open lead'] },
+  { name: 'The Nunatak', ice: 0.3, dusk: 0.25, rock: 1, routes: ['Scree shoulder', 'North col', 'Summit rim'] },
+  { name: 'The Polar Night', ice: 0.6, dusk: 0.5, rock: 1, routes: ['Beneath the lamp', 'Dark flats', 'The long dark'] },
+];
+const ROUTE_T = [
+  { wind: 0.55, dens: 0.8, mult: 0.8, bump: 0.5, wp: 1, yp: 1, glyph: 'clear' },
+  { wind: 1.0, dens: 1.0, mult: 1.0, bump: 1.0, wp: 2, yp: 2, glyph: 'cloud' },
+  { wind: 1.5, dens: 1.35, mult: 1.45, bump: 1.4, wp: 3, yp: 3, glyph: 'wind' },
+];
 const SPECIES = {
   lichen: { latin: 'Xanthoria elegans', side: -1, w: 1.0 },
   moss:   { latin: 'Racomitrium lanuginosum', side: 1, w: 1.0 },
@@ -191,11 +216,12 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.Shad
   }`,
 }));
 sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
+const iceU = { value: 0 };
 // ground: mostly bare snow with sparse wavy ink strokes, in four scales so line spacing stays readable
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-  uniforms: U,
+  uniforms: { ...U, uIce: iceU },
   vertexShader: `varying vec3 vW; void main(){ vec4 wp = modelMatrix*vec4(position,1.); vW = wp.xyz; gl_Position = projectionMatrix*viewMatrix*wp; }`,
-  fragmentShader: `uniform vec3 uPaper, uInk; varying vec3 vW;` + LINEFN + `
+  fragmentShader: `uniform vec3 uPaper, uInk, uPrussian; uniform float uIce; varying vec3 vW;` + LINEFN + `
   float layer(vec2 xz, float gap, float seed) {
     float x = xz.x, z = xz.y;
     float zc = z + 0.3 * gap * sin(x / (gap * 3.0) + seed * 1.7);
@@ -203,7 +229,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI
     float fw = max(fwidth(q), 1e-5);
     float dpx = abs(q - fi) / fw;
     float seg = x / (gap * 3.0) + seed * 7.0;
-    float keep = step(0.62, hash(vec2(floor(seg), fi + seed)));
+    float keep = step(mix(0.62, 0.42, uIce), hash(vec2(floor(seg), fi + seed)));
     float swell = sin(3.14159 * fract(seg));
     float w = (0.25 + 0.6 * swell) * uScale;
     float cov = clamp(w - dpx + 0.5, 0.0, 1.0) * keep;
@@ -212,7 +238,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI
   }
   void main(){
     float ink = max(max(layer(vW.xz, 1.6, 0.0), layer(vW.xz, 6.4, 1.0)), max(layer(vW.xz, 25.6, 2.0), layer(vW.xz, 102.4, 3.0)));
-    gl_FragColor = vec4(mix(uPaper, uInk, ink * 0.9), 1.0);
+    gl_FragColor = vec4(mix(uPaper, mix(uInk, uPrussian * 0.85, uIce), ink * 0.9), 1.0);
   }`,
 }));
 scene.add(ground);
@@ -280,7 +306,7 @@ function makeSpec(type) {
   return g;
 }
 const hummockGeo = geoSph;
-function makeBump() { const g = solid(hummockGeo, null, { hull: true, bias: 0.05 }); g.scale.set(1.6, 0.5, 1.2); return g; }
+function makeBump(rocky) { const g = solid(hummockGeo, null, { hull: true, bias: rocky ? 0.42 : 0.05 }); g.scale.set(1.6, rocky ? 1.2 : 0.5, 1.2); return g; }
 
 function makeSastrugi(sign) {          // a field of engraved wind-ridges, slanted toward the side the jolt throws you
   const g = new THREE.Group();
@@ -361,6 +387,21 @@ scene.add(sledge);
 const cargoGroup = new THREE.Group(); body.add(cargoGroup);
 const crustGroup = new THREE.Group(); body.add(crustGroup);
 const podGroup = new THREE.Group(); body.add(podGroup);
+const gearGroup = new THREE.Group(); body.add(gearGroup);
+function buildGear(g) {          // bought gear is visible on the sledge
+  gearGroup.clear();
+  if (g.out) for (const sx of [-1, 1]) {
+    const e = 1.1 + 0.4 * g.out;
+    gearGroup.add(box(e, 0.07, 0.07, sx * (1.25 + e / 2), 0.7, 0.2));
+    gearGroup.add(box(0.28, 0.14, 1.2, sx * (1.25 + e), 0.66, 0.2));
+  }
+  if (g.run) for (const sx of [-1, 1]) {
+    gearGroup.add(box(0.1, 0.07, 3.4 + 0.5 * g.run, sx * 1.0, 0.03, 0.1 - 0.2 * g.run));
+  }
+  if (g.gog) for (const sx of [-1, 1]) {
+    const l = cyl(0.17, 0.08, sx * 0.24, 2.75, 1.5, PRUSSIAN); l.rotation.x = Math.PI / 2; gearGroup.add(l);
+  }
+}
 
 // station hut: the sledge starts parked beside it
 const hut = new THREE.Group();
@@ -474,29 +515,48 @@ const snapCv = document.createElement('canvas'), snapC = snapCv.getContext('2d')
 const BASE_VIEWERS = 41200, NS = 6, odo = [];
 const keys = {};
 let lastType = null;
+// ---------- meta: funds, gear, herbarium pages, zone (kept between segments, saved in the browser) ----------
+const SAVE_KEY = 'station7-meta-v1';
+let meta = { funds: 0, gear: { out: 0, gog: 0, run: 0 }, herb: { lichen: 0, moss: 0, pod: 0 }, zone: 0, wins: 0, route: 1, runs: 0, won: false };
+try { const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (sv && sv.gear && sv.herb) meta = Object.assign(meta, sv); } catch (e) {}
+{ const zq = parseInt(new URLSearchParams(location.search).get('zone')); if (zq >= 0 && zq <= 3) { meta.zone = zq; meta.route = 1; } }
+const saveMeta = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
+const weak = k => meta.herb[k] >= SLOTS;
+const gearCost = i => GEAR[i].cost * (meta.gear[GEAR[i].id] + 1);
+const routeOf = () => Object.assign({ name: ZONES[meta.zone].routes[meta.route] }, ROUTE_T[meta.route]);
+let segLen = SEGLEN, route = routeOf(), reqType = 'pod', reqT = -9, bonus = 0, winFlag = false, folioT = 0, lastEarn = 0, newZone = false, fresh = [], routeT = 0, focus = { col: 1, idx: 3 }, buyT = [-9, -9, -9];
+const pickReq = prev => { const o = ['lichen', 'moss', 'pod'].filter(k => k !== prev); return o[Math.floor(Math.random() * o.length)]; };
 const ctl = { tilt: 0, zone: 0, brake: false };
 function clearWorld() { for (const o of objs || []) if (o.mesh) scene.remove(o.mesh); for (const g of [cargoGroup, crustGroup, podGroup]) g.clear(); }
 function reset() {
   clearWorld();
   state = 'wait'; t = 0; cam = 0; speed = 0; theta = 0; omega = 0; leanEff = 0; bobRel = 0; bobV = 0;
   zs = 0.5; zv = 0; ySp = 0; yV = 0; squash = 1; dip = 0; cargo = []; counts = { lichen: 0, moss: 0, pod: 0 };
-  objs = []; nextChunk = 1; windV = 0; windF = 0; caption = { fig: 'Pl. VII.', latin: 'The Moraine, live' }; captionT = uiT; shake = 0; tipT = 0; tipDir = 1; frost = 0;
+  objs = []; nextChunk = 1; windV = 0; windF = 0; caption = { fig: 'Pl. VII.', latin: ZONES[meta.zone].name + ', live' }; captionT = uiT; shake = 0; tipT = 0; tipDir = 1; frost = 0;
   playT = 0; titleT = 0; pauseT = 0; resuming = false; retT = 0; sympathy = 0; symDone = false; pending = null; snapOK = false; grab = false;
   bw = 0; bwV = 0; prevVr = 0; prevVrV = 0; wu = 0; brink = 0; brakeS = 0; sqV = 0; flights = []; ft = 0; curls = []; mastR = 0; mastV = 0; prevOm = 0;
   viewers = BASE_VIEWERS; setOdo(viewers, true); lastType = null;
+  route = routeOf(); segLen = segLenFor(meta.zone); bonus = 0; winFlag = false; reqType = pickReq(null); reqT = -9;
+  const zn = ZONES[meta.zone]; iceU.value = zn.ice; buildGear(meta.gear);
+  if (meta.zone === 3 && !meta.won) addPoppy();
+}
+function addPoppy() {                             // the season's goal: one Arctic poppy waiting in the polar night
+  const mesh = new THREE.Group(), m = makeSpec('pod'); m.scale.setScalar(3.4); mesh.add(m); mesh.add(shadow(3.4, 2.4));
+  mesh.position.set(0, 0, -560); scene.add(mesh);
+  objs.push({ kind: 'spec', type: 'poppy', d: 560, z: 0.5, seed: 1, taken: false, mesh, inner: m });
 }
 reset();
 window.G = { pos: 0, target: 1, state: 'idle' };
 const laneX = z => lerp(-LANE, LANE, z);
 function genUntil(dMax) {
-  while (nextChunk * CHUNK < dMax) {
+  while (nextChunk * CHUNK / route.dens < dMax) {
     const c = nextChunk++, r = k => rnd(c * 11 + k);
-    const d = c === 1 ? 24 : c * CHUNK + r(1) * 10, z = c <= 3 ? 0.35 + r(2) * 0.3 : 0.1 + r(2) * 0.82;
+    const d = c === 1 ? 24 : c * CHUNK / route.dens + r(1) * 10, z = c <= 3 ? 0.35 + r(2) * 0.3 : 0.1 + r(2) * 0.82;
     const type = r(3) < 0.34 ? 'lichen' : r(3) < 0.67 ? 'moss' : 'pod';
     const mesh = new THREE.Group(); const m = makeSpec(type); m.scale.setScalar(1.6); mesh.add(m); mesh.add(shadow(1.8, 1.2));
     mesh.position.set(laneX(z), 0, -d); scene.add(mesh);
     objs.push({ kind: 'spec', type, d, z, seed: c * 9.3, taken: false, mesh, inner: m });
-    if (r(4) < 0.65 && d > 100) {
+    if (r(4) < 0.65 * route.bump && d > 100) {
       let bz = 0.1 + r(5) * 0.82; if (Math.abs(bz - z) < 0.2) bz = (bz + 0.45) % 0.9 + 0.05;
       const bd = d + 6 + r(6) * 6, bm = new THREE.Group(); const sg = r(7) < 0.5 ? -1 : 1; bm.add(makeSastrugi(sg)); bm.add(shadow(4, 4));
       bm.position.set(laneX(bz), 0, -bd); scene.add(bm);
@@ -504,7 +564,7 @@ function genUntil(dMax) {
     }
     for (let k = 0; k < 2; k++) {                     // drifts off the track for depth and motion cues
       const side = r(20 + k) < 0.5 ? -1 : 1, dx = side * (LANE + 4 + r(22 + k) * 26), dd = d + r(24 + k) * CHUNK;
-      const dm = new THREE.Group(), b = makeBump(); b.scale.multiplyScalar(0.7 + r(26 + k) * 1.4); dm.add(b);
+      const dm = new THREE.Group(), b = makeBump(ZONES[meta.zone].rock && r(30 + k) < 0.7); b.scale.multiplyScalar(0.7 + r(26 + k) * 1.4); dm.add(b);
       dm.position.set(dx, 0, -dd); scene.add(dm); objs.push({ kind: 'decor', d: dd, mesh: dm });
     }
   }
@@ -579,12 +639,13 @@ addEventListener('keydown', e => {
   if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape') { if (state === 'play') pending = 'pause'; else if (state === 'pause') resuming = true; return; }
   keys[e.code] = true; initAudio();
+  if (state === 'folio') { if (!e.repeat) folioKey(e.code); return; }
   if (state === 'pause') { resuming = true; return; }
   if (state === 'wait' && ['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     state = 'play'; omega += (e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0) * 6;   // first lean rocks the sledge free
   }
-  if (state === 'cut' && tipT > 4.2) reset();
-  if (state === 'return' && retT > 2.5) reset();
+  if (state === 'cut' && tipT > 4.2) enterFolio('tip');
+  else if (state === 'return' && retT > 2.5) enterFolio('return');
 });
 addEventListener('blur', () => { if (state === 'play') pending = 'pause'; });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -622,14 +683,15 @@ function touchStep(dt) {
 function tpos(t) { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width, y: (t.clientY - r.top) / r.height }; }
 cv.addEventListener('touchstart', e => {
   e.preventDefault(); askTilt(); initAudio();
+  if (state === 'folio') { const p = tpos(e.changedTouches[0]); folioPoint(p.x * W, p.y * H, true); return; }
   for (const tc of e.changedTouches) {
     const p = tpos(tc), edge = tiltLive ? 0 : (p.x < 0.28 ? -1 : p.x > 0.72 ? 1 : 0);
     touches.set(tc.identifier, { x0: p.x * 1000, y0: p.y * 1000, x: p.x * 1000, y: p.y * 1000, t0: performance.now(), zone: edge, moved: false });
   }
   if (state === 'wait') { state = 'play'; omega += (ctl.zone || Math.sign(ctl.tiltRaw || 0)) * 6; }
   if (state === 'pause') resuming = true;
-  if (state === 'cut' && tipT > 4.2) reset();
-  if (state === 'return' && retT > 2.5) reset();
+  if (state === 'cut' && tipT > 4.2) enterFolio('tip');
+  else if (state === 'return' && retT > 2.5) enterFolio('return');
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   e.preventDefault();
@@ -637,6 +699,8 @@ cv.addEventListener('touchmove', e => {
 }, { passive: false });
 const touchEnd = e => { for (const tc of e.changedTouches) touches.delete(tc.identifier); if (!touches.size) { ctl.brake = false; ctl.zone = 0; } };
 cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
+cv.addEventListener('pointermove', e => { if (state === 'folio' && e.pointerType !== 'touch') { const p = tpos(e); folioPoint(p.x * W, p.y * H, false); } });
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; initAudio(); if (state === 'folio') { const p = tpos(e); folioPoint(p.x * W, p.y * H, true); } else if (state === 'cut' && tipT > 4.2) enterFolio('tip'); else if (state === 'return' && retT > 2.5) enterFolio('return'); });
 if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') askTilt();
 
 // ---------- update ----------
@@ -650,6 +714,10 @@ function addCargo(type) {
   omega += side * 20;
   yV += 60; shake = 1;
   caption = { fig: 'Fig. ' + cargo.length + '.', latin: sp.latin }; captionT = uiT;
+  if (type === reqType) {                         // the producer's request is filled
+    bonus += BANK_REQ; reqT = uiT; reqType = pickReq(type);
+    caption = { fig: 'Wanted.', latin: 'Request filled, +' + BANK_REQ }; captionT = uiT; sting();
+  }
   if (type === 'lichen') {                        // sap-green crust creeping along the left rail
     const k = counts.lichen;
     for (let j = 0; j < 2; j++) crustGroup.add(ell(SAP, 0.13, 0.07, 0.2, -1.25, 1.38, 1.0 - (k * 2 + j) * 0.3));
@@ -673,16 +741,17 @@ function update(dt) {
   ft += dt;
   for (const f of flights) if (!f.done && ft - f.t0 >= FLIGHT) { f.done = true; f.landT = ft; lastType = f.type; thud(0.55); addCargo(f.type); }
   while (flights.length && flights[0].done && ft - flights[0].landT > 0.6) flights.shift();
-  if (state === 'return') { retT += dt; return; }
+  if (state === 'return') { retT += dt; audioStep(0); return; }
+  if (state === 'folio') { folioT += dt; audioStep(0); return; }
   t += dt; touchStep(dt);
   if (state === 'wait') titleT += dt;
-  if (state === 'play') { playT += dt; if (playT >= SEGLEN && !pending) pending = 'return'; }
+  if (state === 'play') { playT += dt; if (playT >= segLen && !pending) pending = 'return'; }
   shake = Math.max(0, shake - dt * 3);
   genUntil(cam + AHEAD + 12);
   if (state === 'wait') speed = 0;
   if (state === 'play') {
     const n = cargo.length, pods = counts.pod, braking = !!keys.Space || ctl.brake;
-    const target = braking ? 55 : CRUISE, rate = braking ? 3.4 / (1 + 0.45 * pods) : 1.1;
+    const target = braking ? 55 : CRUISE, rate = braking ? 3.4 * (1 + 0.2 * meta.gear.run) / (1 + 0.45 * pods * (weak('pod') ? 0.4 : 1) * (1 - 0.25 * meta.gear.run)) : 1.1;
     speed += (target - speed) * (1 - Math.exp(-dt * rate));
     const lt = clamp((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + ctl.tilt + ctl.zone, -1, 1);
     zv += (lt * 0.8 - zv) * (1 - Math.exp(-dt * 8));
@@ -695,14 +764,15 @@ function update(dt) {
     wu += (wuT - wu) * (1 - Math.exp(-dt / 0.03));
     const lean = leanEff * 90 / (1 + 0.05 * n);
     let bias = 0; for (const c of cargo) bias += c.side * SPECIES[c.type].w * 3;
-    bias -= counts.lichen * 2.5;
+    bias -= counts.lichen * (weak('lichen') ? 1.0 : 2.5);
+    bias *= 1 - 0.12 * meta.gear.out;
     // gusts: telegraphed by streaks and pennant ~1s before the force arrives; calm for the opening stretch
-    const calm = clamp((cam - 90) / 300, 0, 1), sc = 0.2 + 0.8 * calm, sp = speed / CRUISE;
+    const calm = clamp((cam - 90) / 300, 0, 1), sc = (0.2 + 0.8 * calm) * route.wind, sp = speed / CRUISE;
     let gv = 0, gf = 0;
     for (let i = Math.floor((t - 5) / 7.5) - 1; i <= Math.floor((t - 5) / 7.5) + 1; i++) {
       if (i < 0) continue;
       const r = k => rnd(i * 5.3 + k), st = 5 + i * 7.5 + r(1) * 3, du = 2.4 + r(2) * 1.2, sg = r(3) < 0.5 ? -1 : 1, str = (0.6 + 0.4 * r(4)) * sc;
-      if (t < st) { const w = clamp((t - (st - 1.2)) / 1.2, 0, 1); gv += sg * str * 0.4 * w * w; }
+      if (t < st) { const tel = 1.2 + 0.45 * meta.gear.gog, w = clamp((t - (st - tel)) / tel, 0, 1); gv += sg * str * 0.4 * w * w; }
       else if (t < st + du) { const e = Math.pow(Math.sin(Math.PI * (t - st) / du), 2); gv += sg * str * Math.max(e, 0.4 * (1 - (t - st) / 0.6 > 0 ? 1 - (t - st) / 0.6 : 0)); gf += sg * str * e; }
     }
     windF = gf; windV += (gv - windV) * (1 - Math.exp(-dt * 6));
@@ -710,19 +780,22 @@ function update(dt) {
     const damp = braking ? 4.4 : 2.6;
     // gentler fall: past the danger zone the sledge is slowed (extra damping, half the tipping pull), so a new player has time to lean back
     const ex = clamp((Math.abs(theta) - DANGER_DEG) / (TIP_DEG - DANGER_DEG), 0, 1);
-    const a = (1.6 - 0.8 * ex) * theta - (damp + 3.2 * ex) * omega + bias + wind + lean;
+    const a = (1.6 - 1.0 * ex + 0.3 * meta.gear.out) * theta - (damp + 4.6 * ex) * omega + bias + wind + lean;
     omega += a * dt; theta += omega * dt;
     const bk = braking && speed > 80 ? 1 : 0;
     if (bk && brakeS < 0.05) sqV += 0.5;            // a small rise before the squash
     brakeS += (bk - brakeS) * (1 - Math.exp(-dt * 10));
     sqV += (-(squash - (1 - 0.04 * bk)) * 260 - sqV * 17) * dt; squash += sqV * dt;
     for (const o of objs) {
-      if (o.kind === 'spec' && !o.taken && Math.abs(o.d - cam) < 1.9 && Math.abs(o.z - zs) < 0.13) { o.taken = true; o.mesh.visible = false; pluck(o); }
+      if (o.kind === 'spec' && !o.taken && Math.abs(o.d - cam) < 1.9 && Math.abs(o.z - zs) < (o.type === 'poppy' ? 0.2 : 0.13)) {
+        o.taken = true; o.mesh.visible = false;
+        if (o.type === 'poppy') { winFlag = true; bonus += 30000; sting(); pending = 'return'; } else pluck(o);
+      }
       if (o.kind === 'bump' && !o.hit && Math.abs(o.d - cam) < 1.6 && Math.abs(o.z - zs) < 0.16) {
         o.hit = true; omega += o.sign * (speed / CRUISE) * 22 * (0.3 + 0.7 * calm); yV += 130 * (speed / CRUISE); shake = 0.9; curlBurst = 14; thud(0.4 + 0.6 * (speed / CRUISE));
       }
     }
-    frost += (Math.min(counts.moss, 6) - frost) * (1 - Math.exp(-dt * 1.2));
+    frost += (Math.min(counts.moss, 6) * (weak('moss') ? 0.4 : 1) * (1 - 0.2 * meta.gear.gog) - frost) * (1 - Math.exp(-dt * 1.2));
     // a beat of warning: teetering on the brink, the picture can still be saved before Technical Difficulties
     if (Math.abs(theta) >= TIP_DEG) {
       brink += dt; shake = Math.max(shake, 0.45);
@@ -743,7 +816,7 @@ function update(dt) {
   }
   if (state !== 'play') { windV *= Math.exp(-dt * 3); wu *= Math.exp(-dt * 10); brink = state === 'tip' ? brink : 0; }
   audioStep(Math.min(1, Math.abs(windV)));
-  { const vt = BASE_VIEWERS + cargo.length * 1850 + Math.floor(cam / 30) * 150 + sympathy; if (vt !== viewers) { viewers = vt; setOdo(vt); } }
+  { const vt = BASE_VIEWERS + Math.round(cargo.length * 1850 * route.mult) + bonus + Math.floor(cam / 30) * 150 + sympathy; if (vt !== viewers) { viewers = vt; setOdo(vt); } }
   yV += (-140 * ySp - 11 * yV) * dt; ySp += yV * dt;
   for (let i = objs.length - 1; i >= 0; i--) if (objs[i].d < cam - 14) { scene.remove(objs[i].mesh); objs.splice(i, 1); }
 }
@@ -789,11 +862,11 @@ function pose() {
   ground.position.x = 0;
   for (const o of objs) o.mesh.visible = !(o.kind === 'spec' && o.taken);
   // sun timer: climbs low across the sky then sinks behind the ridge; sky tightens and the plate darkens
-  const pr = clamp(playT / SEGLEN, 0, 1), sk = clamp((pr - 0.88) / 0.12, 0, 1);
+  const pr = clamp(playT / segLen, 0, 1), sk = clamp((pr - 0.88) / 0.12, 0, 1);
   const az = rad(-24 + 48 * pr), el = rad(-1 + 10 * Math.sin(Math.PI * (0.12 + 0.76 * pr)) - 5 * sk * sk);
   sun.position.set(camera.position.x + Math.sin(az) * Math.cos(el) * 520, camera.position.y + Math.sin(el) * 520, camera.position.z - Math.cos(az) * Math.cos(el) * 520);
   sun.quaternion.copy(camera.quaternion);
-  skyDusk.value = duskMat.uniforms.uDusk.value = pr * pr;
+  skyDusk.value = duskMat.uniforms.uDusk.value = Math.max(ZONES[meta.zone].dusk, pr * pr);
   // feel trace hooks for studio/shot.mjs: lean (theta/12deg) as the "pos", the plumb needle as the drawn needle
   window.G = { pos: theta / 12, target: 1, state: state === 'play' ? 'locked' : 'idle', theta, omega, bob: bobRel, wu, zs, aim: (objs.find(o => o.kind === 'spec' && !o.taken && o.d > cam - 2) || {}).z, cargo: cargo.length, flights: flights.length, curls: curls.length };
 }
@@ -846,12 +919,6 @@ function buildArt() {
     c.fillStyle = INK; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 150, 0); c.lineTo(sx * 158, -5); c.lineTo(sx * 166, 0); c.lineTo(sx * 158, 5); c.closePath(); c.fill(); }
     txt(c, 'ON AIR', -88, -8, '16px ' + FONT_TEXT, 'left', INK, true);
     txt(c, 'Pl. VII', 118, -6, '700 28px ' + FONT_TEXT, 'right');
-    // forecast glyph: cloud and wind strokes
-    c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-116, 30); c.quadraticCurveTo(-120, 18, -108, 18); c.quadraticCurveTo(-106, 8, -96, 12); c.quadraticCurveTo(-88, 8, -86, 20); c.quadraticCurveTo(-80, 28, -88, 30); c.closePath(); c.stroke();
-    wash2d(c, PRUSSIAN, () => { blob(c, -100, 21, 15, 8, 3, 8); });
-    c.fillStyle = INK; c.beginPath(); lens(c, -118, 36, -84, 36, 0.9); lens(c, -112, 40, -90, 40, 0.8); c.fill();
-    drawSpec2d(c, 'pod', -52, 40, 0.8, 0);
-    txt(c, 'wanted', -36, 38, '24px ' + FONT_HAND);
     c.restore(); bugL.tex = true; }
   { const c = ribL.c; c.clearRect(0, 0, W, 150); c.save(); c.translate(0, -RB_T);
     // swallow-tailed tails behind the band, each with a hatched fold
@@ -909,6 +976,22 @@ function setOdo(v, init) {
     odo[i] = { from, to: tgt, t0: uiT + j * 0.04, dur: 0.55 + Math.min(0.3, Math.abs(tgt - from) * 0.03), up: uiT };
   }
 }
+function drawGlyph(c, kind, ox, oy) {            // forecast glyph, engraved and washed: clear, cloud or wind
+  c.save(); c.translate(ox, oy);
+  if (kind === 'clear') {
+    wash2d(c, GAMBOGE, () => blob(c, 0, 0, 9, 9, 5, 9));
+    c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = INK; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; lens(c, Math.cos(a) * 12, Math.sin(a) * 12, Math.cos(a) * 18, Math.sin(a) * 18, 0.7); } c.fill();
+  } else {
+    c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-16, 6); c.quadraticCurveTo(-20, -6, -8, -6); c.quadraticCurveTo(-6, -16, 4, -12); c.quadraticCurveTo(12, -16, 14, -4); c.quadraticCurveTo(20, 4, 12, 6); c.closePath(); c.stroke();
+    wash2d(c, PRUSSIAN, () => { blob(c, 0, -3, 15, 8, 3, 8); });
+    c.fillStyle = INK; c.beginPath();
+    if (kind === 'wind') { lens(c, -20, 12, 20, 12, 0.9); lens(c, -14, 17, 24, 17, 0.9); lens(c, -22, 22, 10, 22, 0.8); }
+    else { lens(c, -18, 12, 12, 12, 0.9); lens(c, -12, 16, 6, 16, 0.8); }
+    c.fill();
+  }
+  c.restore();
+}
 function drawBug(c) {
   const br = 0.99 + 0.01 * Math.sin(uiT * Math.PI * 2 / 3);
   c.save(); c.translate(BUG_X, BUG_Y); c.scale(br, br);
@@ -916,6 +999,11 @@ function drawBug(c) {
   const k = brink > 0 ? (1 + Math.sin(uiT * 38)) / 2 : (1 + Math.sin(uiT * Math.PI)) / 2, r = 11 * (0.94 + 0.06 * k);        // ON AIR lamp, 0.9 to 1.0 every 2s
   wash2d(c, GAMBOGE, () => blob(c, -104, -14, r, r, 3, 10), 0.9 + 0.1 * k);
   c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(-104, -14, r + 1.5, 0, Math.PI * 2); c.stroke();
+  drawGlyph(c, route.glyph, -100, 26);
+  { const fl = clamp((uiT - reqT) / 0.9, 0, 1);       // the producer's request: a tinted specimen and "wanted" in the producer's hand
+    c.save(); c.translate(0, 0); if (fl < 1) { c.strokeStyle = GAMBOGE; c.globalAlpha = 1 - fl; c.lineWidth = 2.5; c.beginPath(); c.ellipse(-30, 30, 50 + 40 * easeOut(fl), 22 + 16 * easeOut(fl), 0, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1; }
+    const pop = 1 + 0.25 * Math.sin(Math.PI * clamp(fl * 2, 0, 1));
+    drawSpec2d(c, reqType, -56, 40, 0.75 * pop, 0); txt(c, 'wanted', -22, 38, '24px ' + FONT_HAND); c.restore(); }
   c.fillStyle = INK; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; lens(c, -104 + Math.cos(a) * (r + 3), -14 + Math.sin(a) * (r + 3), -104 + Math.cos(a) * (r + 3 + 5 * k), -14 + Math.sin(a) * (r + 3 + 5 * k), 0.7); } c.fill();
   c.restore();
 }
@@ -944,7 +1032,7 @@ function drawRibbon(c) {
   }
   txt(c, 'Viewers', leftX - 10, RB_Y + 37, '20px ' + FONT_TEXT, 'right', INK, true);
   // at 20s left the ribbon's far end curls up to show "Back to the studio"
-  const left = SEGLEN - playT;
+  const left = segLen - playT;
   if (state === 'play' && left <= 20) {
     const a = easeOut(clamp((20 - left) / 0.9, 0, 1)), L = 270 * a, ex = W - 130, ey = RB_Y - 2;
     if (a > 0.01) {
@@ -1008,7 +1096,7 @@ function drawSheet(c, st) {
   c.fillStyle = PAPER; c.fillRect(X0, Y0, WI, HI);
   c.strokeStyle = INK; c.lineWidth = 1.4; c.strokeRect(X0 + 16.5, Y0 + 16.5, WI - 33, HI - 33); c.lineWidth = 0.6; c.strokeRect(X0 + 22.5, Y0 + 22.5, WI - 45, HI - 45);
   txt(c, 'Herbarium', W / 2, 108, '64px ' + FONT_HAND, 'center');
-  txt(c, 'Specimens gathered on the moraine', W / 2, 142, 'italic 20px ' + FONT_TEXT, 'center');
+  txt(c, 'Specimens gathered on ' + ZONES[meta.zone].name.toLowerCase(), W / 2, 142, 'italic 20px ' + FONT_TEXT, 'center');
   c.fillStyle = INK; c.beginPath(); lens(c, W / 2 - 220, 156, W / 2 + 220, 156, 1.6); c.fill();
   const n = Math.min(cargo.length, 12);
   for (let i = 0; i < n; i++) {
@@ -1115,6 +1203,151 @@ function drawFlights(c) {
     c.scale(stretch ? 0.75 : 1, stretch ? 1.5 : 1); drawSpec2d(c, f.type, 0, 0, sc, dr, dr); c.restore();
   }
 }
+function drawFrame(c) {
+  c.strokeStyle = PAPER; c.lineWidth = 1; c.strokeRect(PM + 1.5, PM + 1.5, W - PM * 2, H - PM * 2);
+  c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(PM + 0.5, PM + 0.5, W - PM * 2, H - PM * 2);
+}
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+// ---------- the return folio: herbarium and gear on the left leaf, the forecast map on the right ----------
+function enterFolio(kind) {
+  lastEarn = Math.max(0, viewers - BASE_VIEWERS); meta.funds += lastEarn;
+  fresh = []; newZone = false;
+  for (const g of (kind === 'return' ? cargo : cargo.slice(0, 1))) {       // a tip-over keeps one specimen
+    const b = meta.herb[g.type]; meta.herb[g.type] = Math.min(SLOTS, b + 1); if (b < SLOTS && b + 1 >= SLOTS) fresh.push(g.type);
+  }
+  if (kind === 'return') {
+    if (winFlag) meta.won = true;
+    meta.wins++; if (meta.wins >= 2 && meta.zone < 3) { meta.zone++; meta.wins = 0; meta.route = 1; newZone = true; }
+  }
+  meta.runs++; saveMeta();
+  state = 'folio'; folioT = 0; focus = { col: 1, idx: 3 }; routeT = uiT - 0.5; sting();
+}
+function folioRects() {
+  const r = [];
+  for (let i = 0; i < 3; i++) r.push({ col: 0, idx: i, x: 52, y: 528 + i * 60, w: 556, h: 54 });
+  for (let i = 0; i < 3; i++) r.push({ col: 1, idx: i, x: 690, y: 500 + i * 46, w: 530, h: 42 });
+  r.push({ col: 1, idx: 3, x: 940, y: 676, w: 290, h: 64 });
+  return r;
+}
+function folioAct(col, idx) {
+  if (col === 0) {
+    const id = GEAR[idx].id, cost = gearCost(idx);
+    if (meta.gear[id] >= 3 || meta.funds < cost) { beep(180, 0.15, 0.08); return; }
+    meta.funds -= cost; meta.gear[id]++; buyT[idx] = uiT; saveMeta(); sting();
+  } else if (idx < 3) { meta.route = idx; routeT = uiT; saveMeta(); beep(520, 0.08, 0.06); }
+  else { saveMeta(); reset(); }
+}
+function folioKey(code) {
+  if (folioT < 0.5) return;
+  const n = focus.col === 0 ? 3 : 4;
+  if (code === 'ArrowDown') focus.idx = (focus.idx + 1) % n;
+  else if (code === 'ArrowUp') focus.idx = (focus.idx + n - 1) % n;
+  else if (code === 'ArrowLeft') { focus.col = 0; focus.idx = Math.min(focus.idx, 2); }
+  else if (code === 'ArrowRight') { focus.col = 1; focus.idx = Math.min(focus.idx, 3); }
+  else if (code === 'Enter' || code === 'Space') folioAct(focus.col, focus.idx);
+}
+function folioPoint(x, y, click) {
+  if (folioT < 0.5) return;
+  for (const r of folioRects()) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) { focus = { col: r.col, idx: r.idx }; if (click) folioAct(r.col, r.idx); return; }
+}
+function pips(c, x, y, n, of, col) {
+  for (let k = 0; k < of; k++) { c.beginPath(); c.ellipse(x + k * 18, y, 6, 4.5, 0, 0, Math.PI * 2);
+    if (k < n) { wash2d(c, col, () => c.ellipse(x + k * 18, y, 6, 4.5, 0, 0, Math.PI * 2)); } c.strokeStyle = INK; c.lineWidth = 1; c.beginPath(); c.ellipse(x + k * 18, y, 6, 4.5, 0, 0, Math.PI * 2); c.stroke(); }
+}
+function drawFolio(c, st) {
+  const u = easeOut(clamp(st / 0.7, 0, 1));
+  c.fillStyle = PAPER; c.fillRect(X0, Y0, WI, HI);
+  c.strokeStyle = INK; c.lineWidth = 1.4; c.strokeRect(X0 + 16.5, Y0 + 16.5, WI - 33, HI - 33); c.lineWidth = 0.6; c.strokeRect(X0 + 22.5, Y0 + 22.5, WI - 45, HI - 45);
+  c.save(); c.globalAlpha = u; c.translate(0, (1 - u) * 24);
+  // spine: a pressed gutter of fading hatching
+  c.fillStyle = INK; c.beginPath(); lens(c, W / 2, 44, W / 2, 756, 1.2);
+  for (let j = 0; j < 10; j++) for (const sx of [-1, 1]) lens(c, W / 2 + sx * (5 + j * 3.4), 60 + j * 4, W / 2 + sx * (5 + j * 3.4), 740 - j * 4, 0.9 - j * 0.08);
+  c.fill();
+  // left leaf: herbarium family pages
+  txt(c, 'Herbarium', 330, 100, '56px ' + FONT_HAND, 'center');
+  txt(c, 'Ratings banked', 60, 134, '20px ' + FONT_TEXT, 'left', INK, true);
+  txt(c, fmt(meta.funds), 610, 134, '700 24px ' + FONT_TEXT, 'right');
+  if (lastEarn) txt(c, '+' + fmt(lastEarn) + ' this segment', 610, 156, 'italic 16px ' + FONT_TEXT, 'right', SAP);
+  ['lichen', 'moss', 'pod'].forEach((k, i) => {
+    const y = 168 + i * 112, n = meta.herb[k], wk = n >= SLOTS, fr = fresh.includes(k);
+    c.fillStyle = INK; c.beginPath(); lens(c, 56, y, 604, y, 0.9); c.fill();
+    txt(c, FAMILY[k].fam, 60, y + 28, '22px ' + FONT_TEXT, 'left', INK, true);
+    txt(c, SPECIES[k].latin.split(' ')[0] + ' pages', 60, y + 48, 'italic 16px ' + FONT_TEXT);
+    for (let q = 0; q < SLOTS; q++) {
+      const cx = 94 + q * 66, cy = y + 94;
+      if (q < n) { const p = clamp((st - 0.6 - q * 0.12) / 0.4, 0, 1); drawSpec2d(c, k, cx, cy - (1 - easeOut(p)) * 20, 1.0, 1); }
+      else { c.save(); c.strokeStyle = INK; c.globalAlpha = 0.5; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(cx, cy - 12, 26, 18, 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+    }
+    txt(c, wk ? FAMILY[k].weak : FAMILY[k].note, 390, y + 34, 'italic 18px ' + FONT_TEXT);
+    txt(c, n + ' of ' + SLOTS + ' pressed', 390, y + 58, '16px ' + FONT_TEXT, 'left', wk ? SAP : INK);
+    if (wk) {
+      const sp = fr ? easeOut(clamp((st - 1.3) / 0.5, 0, 1)) : 1, sc = 1 + (1 - sp) * 0.8;
+      c.save(); c.globalAlpha = sp; c.translate(440, y + 96); c.rotate(-0.08); c.scale(sc, sc);
+      wash2d(c, GAMBOGE, () => blob(c, 0, -8, 70, 22, 4 + i, 10));
+      txt(c, 'Complete', 0, 0, '34px ' + FONT_HAND, 'center'); c.restore();
+    }
+  });
+  // gear ledger
+  txt(c, 'Gear', 60, 520, '40px ' + FONT_HAND);
+  GEAR.forEach((gr, i) => {
+    const y = 528 + i * 60, L = meta.gear[gr.id], cost = gearCost(i), can = L < 3 && meta.funds >= cost, fl = clamp((uiT - buyT[i]) / 0.8, 0, 1);
+    if (fl < 1) { c.save(); c.globalAlpha = 0.5 * (1 - fl); c.fillStyle = GAMBOGE; c.fillRect(52, y, 556, 54); c.restore(); }
+    c.save(); c.globalAlpha = L >= 3 || can ? 1 : 0.55;
+    txt(c, gr.name, 70, y + 24, '22px ' + FONT_TEXT, 'left', INK, true); txt(c, gr.desc, 70, y + 46, 'italic 16px ' + FONT_TEXT);
+    pips(c, 420, y + 24, L, 3, GAMBOGE);
+    txt(c, L >= 3 ? 'Full' : fmt(cost), 600, y + 32, '700 22px ' + FONT_TEXT, 'right');
+    c.restore();
+  });
+  c.restore();
+  // right leaf: the forecast map with inked routes
+  c.save(); c.globalAlpha = u; c.translate(0, (1 - u) * 24);
+  const zn = ZONES[meta.zone];
+  txt(c, 'Forecast', 950, 100, '56px ' + FONT_HAND, 'center');
+  txt(c, zn.name + ', ' + Math.round(segLenFor(meta.zone)) + ' seconds of daylight', 950, 134, 'italic 20px ' + FONT_TEXT, 'center');
+  const mx = 686, my = 152, mw = 528, mh = 328;
+  c.save(); c.beginPath(); c.rect(mx, my, mw, mh); c.clip();
+  hatchIn(c, () => c.rect(mx, my, mw, mh), mx, my, mw, mh, rad(8), zn.ice > 0.5 ? 5 : 8, 17, 0.9, PRUSSIAN, 0.55);
+  const land = () => { blob(c, 950, 520, 250, 110, 11, 12); };
+  c.fillStyle = PAPER; c.beginPath(); land(); c.fill(); hatchIn(c, land, 700, 410, 500, 220, rad(60), 5, 23, 0.9, INK, 0.6);
+  c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); land(); c.stroke();
+  const stn = [950, 450], ends = [[770, 230], [950, 192], [1130, 232]];
+  c.restore();
+  c.strokeStyle = INK; c.lineWidth = 1.5; c.strokeRect(mx + 0.5, my + 0.5, mw, mh); c.lineWidth = 0.6; c.strokeRect(mx + 5.5, my + 5.5, mw - 10, mh - 10);
+  c.fillStyle = INK; c.fillRect(stn[0] - 9, stn[1] - 9, 18, 12); c.beginPath(); c.moveTo(stn[0] - 12, stn[1] - 9); c.lineTo(stn[0], stn[1] - 20); c.lineTo(stn[0] + 12, stn[1] - 9); c.fill();
+  txt(c, 'Pl. VII', stn[0], stn[1] + 22, '16px ' + FONT_TEXT, 'center', INK, true);
+  ends.forEach((e, i) => {
+    const sel = i === meta.route, cx = (stn[0] + e[0]) / 2 + (i - 1) * 60, cy = (stn[1] + e[1]) / 2 + (i === 1 ? 0 : 36);
+    const prog = sel ? easeOut(clamp((uiT - routeT) / 0.7, 0, 1)) : 1;
+    c.save(); c.strokeStyle = INK; c.lineCap = 'round';
+    if (sel) { c.lineWidth = 3; c.setLineDash([700 * prog, 800]); } else { c.lineWidth = 1.3; c.setLineDash([7, 8]); c.globalAlpha = 0.6; }
+    c.beginPath(); c.moveTo(stn[0], stn[1] - 22); c.quadraticCurveTo(cx, cy, e[0], e[1] + 18); c.stroke(); c.restore();
+    if (sel) wash2d(c, GAMBOGE, () => blob(c, e[0], e[1] + 20, 11 * prog, 11 * prog, 5 + i, 8), prog);
+    c.fillStyle = INK; c.beginPath(); c.moveTo(e[0] - 11, e[1] + 30); c.lineTo(e[0], e[1] + 8); c.lineTo(e[0] + 11, e[1] + 30); c.closePath(); c.globalAlpha = sel ? 0.9 : 0.4; c.fill(); c.globalAlpha = 1;
+    drawGlyph(c, ROUTE_T[i].glyph, e[0], e[1] - 12);
+  });
+  if (newZone) {
+    const nz = easeOut(clamp((st - 0.9) / 0.6, 0, 1)); c.save(); c.globalAlpha = nz;
+    c.fillStyle = PAPER; c.fillRect(mx + 40, my + 262, mw - 80, 46); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(mx + 40.5, my + 262.5, mw - 80, 46);
+    txt(c, 'A new zone opens: ' + zn.name, mx + mw / 2, my + 296, '30px ' + FONT_HAND, 'center'); c.restore();
+  }
+  zn.routes.forEach((nm, i) => {
+    const y = 500 + i * 46, sel = i === meta.route, rt = ROUTE_T[i];
+    if (sel) { wash2d(c, GAMBOGE, () => c.rect(690, y, 530, 42), 0.35); }
+    txt(c, nm, 706, y + 28, 'italic 20px ' + FONT_TEXT);
+    txt(c, 'wind', 960, y + 27, '16px ' + FONT_TEXT, 'left', INK, true); pips(c, 1018, y + 22, rt.wp, 3, PRUSSIAN);
+    txt(c, 'yield', 1086, y + 27, '16px ' + FONT_TEXT, 'left', INK, true); pips(c, 1144, y + 22, rt.yp, 3, SAP);
+  });
+  txt(c, 'Sledge out', 1085, 724, '46px ' + FONT_HAND, 'center');
+  c.fillStyle = INK; c.beginPath(); lens(c, 960, 738, 1210, 738, 1.2); c.fill();
+  // focus: an engraved pointer and underline at the chosen line
+  const fr = folioRects().find(r => r.col === focus.col && r.idx === focus.idx);
+  if (fr) {
+    const px = fr.x - 14 + 3 * Math.sin(uiT * 5), py = fr.y + fr.h / 2;
+    c.fillStyle = INK; c.beginPath(); c.moveTo(px - 10, py - 8); c.lineTo(px + 4, py); c.lineTo(px - 10, py + 8); c.closePath(); c.fill();
+    c.beginPath(); lens(c, fr.x, fr.y + fr.h - 1, fr.x + fr.w, fr.y + fr.h - 1, 1.1); c.fill();
+  }
+  c.restore();
+}
 function drawOverlay() {
   if (artKey !== fontsReady) buildArt();
   const c = overL.c;
@@ -1133,15 +1366,15 @@ function drawOverlay() {
     under = ['card', 'Please Stand By', 'pod']; leaf = easeIO(clamp(pauseT / 0.6, 0, 1)); if (leaf >= 1) leaf = -1;
     if (pauseT < 0.6) leaf = easeIO(clamp(pauseT / 0.6, 0, 1)); else leaf = -1;
   } else if (state === 'return' && snapOK) {
-    under = ['sheet']; leaf = retT < 0.7 ? easeIO(retT / 0.7) : -1;
+    under = winFlag ? ['card', 'The Poppy, Live', 'pod'] : ['sheet']; leaf = retT < 0.7 ? easeIO(retT / 0.7) : -1;
   }
   stepCurls(frameDt); drawCurls(c);
   if (under) { c.save(); if (under[0] === 'card') drawCard(c, under[1], under[2]); else drawSheet(c, Math.max(0, retT - 0.7)); c.restore(); }
+  if (state === 'folio') { drawFolio(c, folioT); drawFrame(c); overL.tex.needsUpdate = true; return; }
   drawBug(c); drawRibbon(c); drawFlights(c);
   if (slip !== null) drawSlip(c, slip);
   if (leaf >= 0) drawLeaf(c, leaf);
-  c.strokeStyle = PAPER; c.lineWidth = 1; c.strokeRect(PM + 1.5, PM + 1.5, W - PM * 2, H - PM * 2);
-  c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(PM + 0.5, PM + 0.5, W - PM * 2, H - PM * 2);
+  drawFrame(c);
   if (state === 'wait' || (state === 'play' && playT < 0.7)) drawTitle(c);
   overL.tex.needsUpdate = true;
 }
