@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M1t
+Status: building M1u
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -49,7 +49,7 @@ Status: building M1t
 - [x] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
 - [x] M1s lean steers lanes (human, 2026-12-16): leaning (keys or phone tilt) drifts the sledge across lanes, so the balance input is also the steering; remove ↑/↓ and swipe steering; keep the platemark fixed
 - [x] M1t balance tuning + cues (human, 2026-12-16): (1) tune so a new player reaches the first specimens: the sledge tips more slowly and lean can recover anywhere short of the cross-hatched danger zone; calm wind and bumps for the opening stretch; first specimen sooner; lane drift adds no torque of its own; phone tilt needs a bigger, smoother movement for full lean; keep tilt as the phone control, edge zones as fallback. (2) every force that tips the sledge is readable before or as it hits: gusts show as engraved wind streaks and spindrift curls sweeping across from the side they push, plus a pennant on the mast streaming with them; bumps (sastrugi) are clearly engraved ridges seen coming, with a jolt; a basic sound cue for each (wind hiss swelling with gusts, a thud on bumps)
-- [ ] M1u wind streaks visible (human, 2026-12-16): gust streaks and spindrift curls must read at a glance at 1× on desktop and phone: bolder, longer engraved strokes sweeping across the snow and sky in the push direction, swelling with the gust, still ink linework (no particles, no fills)
+- [x] M1u wind streaks visible (human, 2026-12-16): gust streaks and spindrift curls must read at a glance at 1× on desktop and phone: bolder, longer engraved strokes sweeping across the snow and sky in the push direction, swelling with the gust, still ink linework (no particles, no fills)
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression

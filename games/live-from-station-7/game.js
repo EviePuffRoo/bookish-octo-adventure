@@ -379,25 +379,25 @@ const windMat = new THREE.ShaderMaterial({
     vec2 p = vec2(vUv.x * 1280.0, (1.0 - vUv.y) * 800.0);
     if (p.x < 22.0 || p.x > 1258.0 || p.y < 22.0 || p.y > 778.0) discard;
     float x = dir > 0.0 ? p.x : 1280.0 - p.x;
-    float ROW = 34.0, i0 = floor(p.y / ROW), cov = 0.0;
+    float ROW = 30.0, i0 = floor(p.y / ROW), cov = 0.0;
     for (int k = -1; k <= 1; k++) {
       float i = i0 + float(k);
       float h = h1(i + 1.3), h2 = h1(i * 3.7 + 5.0), h3 = h1(i * 1.9 + 9.0);
-      if (h > I * 0.95 + 0.06) continue;
-      float yc = (i + 0.5) * ROW + (h2 - 0.5) * 16.0 + sin(x * 0.012 + i) * 2.5;
-      float len = 110.0 + h3 * 150.0, sp = 650.0 + h2 * 550.0, span = 1280.0 + len + 100.0;
+      if (h > I * 1.2 + 0.2) continue;
+      float yc = (i + 0.5) * ROW + (h2 - 0.5) * 14.0 + sin(x * 0.012 + i) * 2.5;
+      float sw = 0.7 + 0.6 * I; float len = (220.0 + h3 * 260.0) * sw, sp = 650.0 + h2 * 550.0, span = 1280.0 + len + 100.0;
       float xh = mod(uT * sp + h * span, span) - 60.0;
       float along = (xh - x) / len;
       if (along >= 0.0 && along <= 1.0) {
-        float w = 0.3 + 1.5 * sin(3.14159 * pow(along, 0.6)) * (1.0 - along * 0.4);
+        float w = 0.9 + (2.6 + 2.2 * I) * sin(3.14159 * pow(along, 0.6)) * (1.0 - along * 0.4);
         cov = max(cov, clamp((w - abs(p.y - yc)) * uScale + 0.5, 0.0, 1.0));
       }
-      vec2 q = vec2(x - (xh + 3.0), p.y - (yc - 8.0)); float r = length(q), a = atan(q.y, q.x);
+      vec2 q = vec2(x - (xh + 3.0), p.y - (yc - 14.0)); float r = length(q), a = atan(q.y, q.x);
       float arc = step(abs(a), 2.5);
-      cov = max(cov, clamp((0.8 - abs(r - 7.0)) * uScale + 0.5, 0.0, 1.0) * arc * step(0.55, h3));
-      cov = max(cov, clamp((0.7 - abs(r - 3.5)) * uScale + 0.5, 0.0, 1.0) * step(abs(a - 0.8), 2.2) * step(0.55, h3));
+      cov = max(cov, clamp((1.6 - abs(r - 13.0)) * uScale + 0.5, 0.0, 1.0) * arc * step(0.4, h3));
+      cov = max(cov, clamp((1.3 - abs(r - 6.5)) * uScale + 0.5, 0.0, 1.0) * step(abs(a - 0.8), 2.2) * step(0.4, h3));
     }
-    gl_FragColor = vec4(uInk, cov * clamp(I * 1.1, 0.0, 0.8));
+    gl_FragColor = vec4(uInk, cov * clamp(0.45 + I * 1.2, 0.0, 0.95));
   }`,
 });
 const windMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), windMat); windMesh.renderOrder = 0.5; windMesh.frustumCulled = false;
