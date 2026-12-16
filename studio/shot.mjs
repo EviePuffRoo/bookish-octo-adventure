@@ -46,6 +46,8 @@ async function strip(withShots) {
   fp.on('pageerror', e => errors.push(e.message));
   await fp.clock.install();
   await fp.goto('file://' + path.join(dir, 'index.html'));
+  // Games that load modules from a CDN are not ready yet when the fake clock starts: wait (real time) for G.
+  await fp.waitForFunction(() => typeof G !== 'undefined', null, { timeout: 8000 }).catch(() => {});
   await fp.clock.runFor(800);
   await fp.mouse.click(480, 300); await fp.clock.runFor(2500);
   const frames = [];
@@ -57,7 +59,8 @@ async function strip(withShots) {
   const step = async ms => { for (let d = 0; d < ms; d += 16) { await fp.clock.runFor(16); clockMs += 16;
     const s = await probe(); if (s) trace.push({ t: clockMs, phase, ...s }); } };
   // Hold: dense frames through the dip.
-  await fp.keyboard.down('Space');
+  const holdKey = await fp.evaluate(() => window.FEEL_KEY || 'Space');   // games whose action key is not Space can set window.FEEL_KEY
+  await fp.keyboard.down(holdKey);
   let at = 0;
   for (const ms of [16, 48, 80, 112, 144]) { await step(ms - at); at = ms; await snap('hold +' + ms + 'ms'); }
   // Sweep: release on target (if G.pos/G.target exist) so a sprout shows; else hold 700ms.
@@ -70,7 +73,7 @@ async function strip(withShots) {
     if (s.pos >= s.target) break;
   }
   if (!midDone) await snap('mid-sweep');
-  await fp.keyboard.up('Space'); phase = 'release';
+  await fp.keyboard.up(holdKey); phase = 'release';
   // Release: a frame every 100ms through lock, spring and settle, then the sprout.
   at = 0;
   for (const ms of [100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1600,2200,3200]) {

@@ -7,6 +7,7 @@ const TIP_DEG = 45, DANGER_DEG = 30;
 const CRUISE = 210;                    // internal speed units
 const WORLD_K = 12 / 210;              // internal speed -> world units per second
 const LANE = 5.2, CHUNK = 19, AHEAD = 105;
+const SEGLEN = parseFloat(new URLSearchParams(location.search).get('seg')) || 180;   // one broadcast segment, seconds
 const SPECIES = {
   lichen: { latin: 'Xanthoria elegans', side: -1, w: 1.0 },
   moss:   { latin: 'Racomitrium lanuginosum', side: 1, w: 1.0 },
@@ -38,14 +39,14 @@ function blob(c, cx, cy, rx, ry, seed, n = 9) {
   for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + q[0]) / 2, (p[i][1] + q[1]) / 2); }
   c.closePath();
 }
-function wash2d(c, col, build) {
+function wash2d(c, col, build, k = 1) {
   c.save(); c.translate(2, 1.5); c.beginPath(); build();
-  c.globalAlpha = 0.55; c.fillStyle = col; c.fill();
-  c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.8; c.lineWidth = 2; c.strokeStyle = col; c.stroke();
+  c.globalAlpha = 0.55 * k; c.fillStyle = col; c.fill();
+  c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.8 * k; c.lineWidth = 2; c.strokeStyle = col; c.stroke();
   c.restore();
 }
-function hatchIn(c, build, bx, by, bw, bh, ang, gap, seed, w = 1.1, col = INK, alpha = 1) {
-  c.save(); c.beginPath(); build(); c.clip();
+function hatchIn(c, build, bx, by, bw, bh, ang, gap, seed, w = 1.1, col = INK, alpha = 1, rule = 'nonzero') {
+  c.save(); c.beginPath(); build(); c.clip(rule);
   c.fillStyle = col; c.globalAlpha = alpha; c.beginPath();
   const cx = bx + bw / 2, cy = by + bh / 2, R = Math.hypot(bw, bh) / 2, ca = Math.cos(ang), sa = Math.sin(ang);
   let i = 0;
@@ -168,20 +169,21 @@ const cyl = (r, h, x, y, z, wash) => put(solid(geoCyl, wash, { edges: true }), r
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, W / H, 0.5, 700);
 // sky: closely ruled Prussian lines by elevation, bare paper cloud gaps and haze at the horizon
+const skyDusk = { value: 0 };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.ShaderMaterial({
-  uniforms: U, side: THREE.BackSide, depthWrite: false,
+  uniforms: { ...U, uDusk: skyDusk }, side: THREE.BackSide, depthWrite: false,
   vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform float uScale; uniform vec3 uPaper, uPrussian; varying vec3 vDir;
+  fragmentShader: `uniform float uScale, uDusk; uniform vec3 uPaper, uPrussian; varying vec3 vDir;
   void main(){
     vec3 dd = normalize(vDir); float el = dd.y; float az = atan(dd.x, -dd.z);
-    float q = 170.0 * el + 300.0 * el * el;
+    float q = (170.0 * el + 300.0 * el * el) * (1.0 + 0.8 * uDusk);
     float fw = max(fwidth(q), 1e-5);
     float dpx = abs(fract(q) - 0.5) / fw;
     float t = clamp(el / 0.5, 0.0, 1.0);
-    float cov = clamp((mix(0.55, 0.95, t)) * uScale - dpx + 0.5, 0.0, 1.0);
+    float cov = clamp((mix(0.55, 0.95, t) + 0.35 * uDusk) * uScale - dpx + 0.5, 0.0, 1.0);
     cov *= smoothstep(1.8 * uScale, 3.2 * uScale, 1.0 / fw);
     float n = sin(az * 7.0 + el * 40.0) * sin(az * 3.1 - el * 23.0 + 1.0);
-    cov *= 1.0 - smoothstep(0.35, 0.65, n * (1.0 - t));
+    cov *= 1.0 - smoothstep(0.35, 0.65, n * (1.0 - t)) * (1.0 - 0.7 * uDusk);
     cov *= smoothstep(0.004, 0.035, el);
     gl_FragColor = vec4(mix(uPaper, uPrussian, cov * 0.85), 1.0);
   }`,
@@ -357,6 +359,29 @@ const cargoGroup = new THREE.Group(); body.add(cargoGroup);
 const crustGroup = new THREE.Group(); body.add(crustGroup);
 const podGroup = new THREE.Group(); body.add(podGroup);
 
+// station hut: the sledge starts parked beside it
+const hut = new THREE.Group();
+hut.add(box(5, 2.6, 4, 0, 1.3, 0, null, 0.0));
+for (const sx of [-1, 1]) { const r = box(3.1, 0.25, 4.6, sx * 1.25, 3.25, 0, null, 0.0); r.rotation.z = -sx * 0.42; hut.add(r); }
+hut.add(box(0.9, 1.7, 0.1, 0.4, 0.85, 2.03, null, 0.55)); hut.add(box(0.9, 0.7, 0.1, -1.4, 1.6, 2.03, null, 0.5));
+hut.add(box(0.5, 1.2, 0.5, 1.5, 4.0, -0.8, null, 0.1)); hut.add(shadow(7, 6));
+hut.position.set(-9.5, 0, -10); hut.rotation.y = 0.3; hut.scale.setScalar(0.8); scene.add(hut);
+
+// the sun: gamboge-washed engraved disc with ruled rays, a sprite on the sky dome
+const sunCv = document.createElement('canvas'); sunCv.width = sunCv.height = 512;
+(function () {
+  const c = sunCv.getContext('2d'); c.translate(256, 256);
+  c.fillStyle = INK; c.beginPath();
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, r0 = 124, r1 = r0 + (i % 2 ? 26 : 58); lens(c, Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(a) * r1, Math.sin(a) * r1, 1.6); }
+  c.fill();
+  const disc = () => blob(c, 0, 0, 104, 104, 9, 14);
+  wash2d(c, GAMBOGE, disc);
+  hatchIn(c, disc, -104, -104, 208, 208, 0, 6, 5, 1.0, INK, 0.55);
+  c.strokeStyle = INK; c.lineWidth = 1.8; c.beginPath(); c.arc(-2, -1.5, 104, 0, Math.PI * 2); c.stroke();
+})();
+const sun = new THREE.Mesh(new THREE.PlaneGeometry(92, 92), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sunCv), transparent: true, depthWrite: false }));
+sun.renderOrder = -1; sun.frustumCulled = false; scene.add(sun);
+
 // ---------- paper, platemark, caption layer (2D canvases as in-scene quads) ----------
 const OK = 1.5;
 function makeLayer(order) {
@@ -402,7 +427,26 @@ const windMat = new THREE.ShaderMaterial({
 });
 const windMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), windMat); windMesh.renderOrder = 0.5; windMesh.frustumCulled = false;
 const paperScene = new THREE.Scene(); paperScene.add(paperL.mesh);
-const overScene = new THREE.Scene(); overScene.add(windMesh); overScene.add(overL.mesh);
+// dusk: the plate darkens as ruled hatching gathers toward the top, never a fill or vignette
+const duskMat = new THREE.ShaderMaterial({
+  uniforms: { uScale: U.uScale, uInk: U.uInk, uDusk: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `uniform float uScale, uDusk; uniform vec3 uInk; varying vec2 vUv;
+  void main(){
+    if (uDusk < 0.02) discard;
+    vec2 p = vec2(vUv.x * 1280.0, (1.0 - vUv.y) * 800.0);
+    if (p.x < 22.0 || p.x > 1258.0 || p.y < 22.0 || p.y > 778.0) discard;
+    float up = 1.0 - p.y / 800.0;
+    float n = 0.5 + 0.25 * sin(p.x * 0.011 + p.y * 0.007) + 0.25 * sin(p.x * 0.023 - p.y * 0.017 + 2.0);
+    float gate = smoothstep(1.0 - uDusk * (0.35 + 0.65 * up), 1.0 - uDusk * (0.35 + 0.65 * up) + 0.1, n + 0.25 * up);
+    float u = (p.x * 0.7071 + p.y * 0.7071) / (4.0 + 2.0 * (1.0 - uDusk));
+    float d = abs(fract(u) - 0.5) * (4.0 + 2.0 * (1.0 - uDusk));
+    float line = clamp((0.35 + 0.55 * uDusk) * uScale - d * uScale + 0.5, 0.0, 1.0);
+    gl_FragColor = vec4(uInk, line * gate * 0.5 * uDusk);
+  }`,
+});
+const duskMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), duskMat); duskMesh.renderOrder = 0.4; duskMesh.frustumCulled = false;
+const overScene = new THREE.Scene(); overScene.add(duskMesh); overScene.add(windMesh); overScene.add(overL.mesh);
 (function () {
   const c = paperL.c; c.scale(OK, OK);
   c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
@@ -420,6 +464,9 @@ const overScene = new THREE.Scene(); overScene.add(windMesh); overScene.add(over
 
 // ---------- game state ----------
 let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, windV, windF, tiltS = 0, fontsReady = 0;
+let playT, uiT = 0, titleT, pauseT, resuming, retT, viewers, sympathy, symDone, pending, snapOK, grab;
+const snapCv = document.createElement('canvas'), snapC = snapCv.getContext('2d');
+const BASE_VIEWERS = 41200, NS = 6, odo = [];
 const keys = {};
 const ctl = { tilt: 0, zone: 0, brake: false };
 function clearWorld() { for (const o of objs || []) if (o.mesh) scene.remove(o.mesh); for (const g of [cargoGroup, crustGroup, podGroup]) g.clear(); }
@@ -427,9 +474,12 @@ function reset() {
   clearWorld();
   state = 'wait'; t = 0; cam = 0; speed = 0; theta = 0; omega = 0; leanEff = 0; bobRel = 0; bobV = 0;
   zs = 0.5; zv = 0; ySp = 0; yV = 0; squash = 1; dip = 0; cargo = []; counts = { lichen: 0, moss: 0, pod: 0 };
-  objs = []; nextChunk = 1; windV = 0; windF = 0; caption = ''; captionT = 0; shake = 0; tipT = 0; tipDir = 1; frost = 0;
+  objs = []; nextChunk = 1; windV = 0; windF = 0; caption = { fig: 'Pl. VII.', latin: 'The Moraine, live' }; captionT = uiT; shake = 0; tipT = 0; tipDir = 1; frost = 0;
+  playT = 0; titleT = 0; pauseT = 0; resuming = false; retT = 0; sympathy = 0; symDone = false; pending = null; snapOK = false; grab = false;
+  viewers = BASE_VIEWERS; setOdo(viewers, true);
 }
 reset();
+window.G = { pos: 0, target: 1, state: 'idle' };
 const laneX = z => lerp(-LANE, LANE, z);
 function genUntil(dMax) {
   while (nextChunk * CHUNK < dMax) {
@@ -481,12 +531,16 @@ function audioStep(I) {
 // ---------- input ----------
 addEventListener('keydown', e => {
   if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Escape') { if (state === 'play') pending = 'pause'; else if (state === 'pause') resuming = true; return; }
   keys[e.code] = true; initAudio();
+  if (state === 'pause') { resuming = true; return; }
   if (state === 'wait' && ['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     state = 'play'; omega += (e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0) * 6;   // first lean rocks the sledge free
   }
-  if (state === 'cut' && tipT > 2) reset();
+  if (state === 'cut' && tipT > 4.2) reset();
+  if (state === 'return' && retT > 2.5) reset();
 });
+addEventListener('blur', () => { if (state === 'play') pending = 'pause'; });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -527,7 +581,9 @@ cv.addEventListener('touchstart', e => {
     touches.set(tc.identifier, { x0: p.x * 1000, y0: p.y * 1000, x: p.x * 1000, y: p.y * 1000, t0: performance.now(), zone: edge, moved: false });
   }
   if (state === 'wait') { state = 'play'; omega += (ctl.zone || Math.sign(ctl.tiltRaw || 0)) * 6; }
-  if (state === 'cut' && tipT > 2) reset();
+  if (state === 'pause') resuming = true;
+  if (state === 'cut' && tipT > 4.2) reset();
+  if (state === 'return' && retT > 2.5) reset();
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   e.preventDefault();
@@ -547,7 +603,7 @@ function addCargo(type) {
   counts[type]++;
   omega += side * 20;
   yV += 60; shake = 1;
-  caption = 'Fig. ' + cargo.length + '. ' + sp.latin; captionT = t;
+  caption = { fig: 'Fig. ' + cargo.length + '.', latin: sp.latin }; captionT = uiT;
   if (type === 'lichen') {                        // sap-green crust creeping along the left rail
     const k = counts.lichen;
     for (let j = 0; j < 2; j++) crustGroup.add(ell(SAP, 0.13, 0.07, 0.2, -1.25, 1.38, 1.0 - (k * 2 + j) * 0.3));
@@ -559,7 +615,12 @@ function addCargo(type) {
 }
 
 function update(dt) {
+  uiT += dt;
+  if (state === 'pause') { pauseT += resuming ? -dt : dt; if (resuming && pauseT <= 0) { state = 'play'; resuming = false; pauseT = 0; } return; }
+  if (state === 'return') { retT += dt; return; }
   t += dt; touchStep(dt);
+  if (state === 'wait') titleT += dt;
+  if (state === 'play') { playT += dt; if (playT >= SEGLEN && !pending) pending = 'return'; }
   shake = Math.max(0, shake - dt * 3);
   genUntil(cam + AHEAD + 12);
   if (state === 'wait') speed = 0;
@@ -605,10 +666,14 @@ function update(dt) {
     omega += tipDir * 500 * dt; theta += omega * dt; theta = clamp(theta, -100, 100);
     bobV += (-90 * (bobRel + theta) - 7 * bobV) * dt; bobRel += bobV * dt;
     cam += speed * dt * WORLD_K;
-    if (tipT > 1.2) { state = 'cut'; tipT = 0; }
-  } else if (state === 'cut') tipT += dt;
+    if (tipT > 1.2) { state = 'cut'; tipT = 0; grab = true; }
+  } else if (state === 'cut') {
+    tipT += dt;
+    if (tipT > 3.0 && !symDone) { symDone = true; sympathy = 3200 + 400 * cargo.length; }
+  }
   if (state !== 'play') windV *= Math.exp(-dt * 3);
   audioStep(Math.min(1, Math.abs(windV)));
+  { const vt = BASE_VIEWERS + cargo.length * 1850 + Math.floor(cam / 30) * 150 + sympathy; if (vt !== viewers) { viewers = vt; setOdo(vt); } }
   yV += (-140 * ySp - 11 * yV) * dt; ySp += yV * dt;
   for (let i = objs.length - 1; i >= 0; i--) if (objs[i].d < cam - 14) { scene.remove(objs[i].mesh); objs.splice(i, 1); }
 }
@@ -641,61 +706,309 @@ function pose() {
   ridge.position.set(0, 0, -cam - 430);
   ground.position.x = 0;
   for (const o of objs) o.mesh.visible = !(o.kind === 'spec' && o.taken);
+  // sun timer: climbs low across the sky then sinks behind the ridge; sky tightens and the plate darkens
+  const pr = clamp(playT / SEGLEN, 0, 1), sk = clamp((pr - 0.88) / 0.12, 0, 1);
+  const az = rad(-24 + 48 * pr), el = rad(-1 + 10 * Math.sin(Math.PI * (0.12 + 0.76 * pr)) - 5 * sk * sk);
+  sun.position.set(camera.position.x + Math.sin(az) * Math.cos(el) * 520, camera.position.y + Math.sin(el) * 520, camera.position.z - Math.cos(az) * Math.cos(el) * 520);
+  sun.quaternion.copy(camera.quaternion);
+  skyDusk.value = duskMat.uniforms.uDusk.value = pr * pr;
+  // feel trace hooks for studio/shot.mjs: lean (theta/12deg) as the "pos", the plumb needle as the drawn needle
+  window.G = { pos: theta / 12, target: 1, state: state === 'play' ? 'locked' : 'idle', theta, omega, bob: bobRel };
 }
+window.FEEL_KEY = 'ArrowRight';
+window.needlePos = () => clamp(0.5 + bobRel / (2 * TIP_DEG), 0, 1);
 
-// ---------- overlay: frost, platemark, caption, test card ----------
-let ovKey = '';
+// ---------- overlay: plate UI, test card, herbarium, leaf turn ----------
+const X0 = PM, Y0 = PM, WI = W - PM * 2, HI = H - PM * 2;
+const easeIO = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const BUG_X = W - PM - 160, BUG_Y = PM + 74, RB_Y = 694, RB_T = 640;
+function txt(c, s, x, y, font, align, col, caps) {
+  c.font = font; c.textAlign = align || 'left'; c.fillStyle = col || INK; c.textBaseline = 'alphabetic';
+  if ('fontVariantCaps' in c) c.fontVariantCaps = caps ? 'small-caps' : 'normal';
+  c.fillText(s, x, y); if ('fontVariantCaps' in c) c.fontVariantCaps = 'normal';
+}
+// 2D engraved specimens (flat pressed versions of the 3D ones)
+function drawSpec2d(c, type, x, y, s, press) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  const k = 1 - 0.6 * (press || 0);
+  if (type === 'pod') {
+    c.fillStyle = INK; c.beginPath(); lens(c, 0, 0, 1, -28, 1.4); lens(c, 1, -20, -9, -22, 1.1); lens(c, 1, -20, 9, -24, 1.1); c.fill();
+    for (const [bx, by, rx, ry] of [[0, -34, 6.5, 8.5], [-10, -23, 5, 7], [10, -25, 5, 7]]) {
+      const b = () => blob(c, bx, by, rx, ry, 4 + bx, 8);
+      wash2d(c, GAMBOGE, b, k); hatchIn(c, b, bx - rx, by - ry, rx * 2, ry * 2, rad(70), 2.2, 4 + by, 1.0);
+    }
+  } else {
+    const b = type === 'lichen'
+      ? () => { blob(c, 0, -6, 12, 6, 3, 9); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; blob(c, Math.cos(a) * 14, -6 + Math.sin(a) * 5.5, 8, 4.5, 5 + i, 7); } }
+      : () => { blob(c, 0, -10, 22, 12, 6, 10); blob(c, 14, -5, 7, 5, 8, 7); blob(c, -15, -4, 6, 4.5, 9, 7); };
+    wash2d(c, SAP, b, k); hatchIn(c, b, -26, -22, 52, 24, rad(type === 'lichen' ? 20 : 75), 2.4, 11, 1.0);
+    c.fillStyle = INK; c.beginPath(); lens(c, -22, 1, 22, 1, 1.0); c.fill();
+  }
+  c.restore();
+}
+function newCv(w, h) { const cv2 = document.createElement('canvas'); cv2.width = w * OK; cv2.height = h * OK; const c = cv2.getContext('2d'); c.scale(OK, OK); return { cv: cv2, c }; }
+// cached station bug: engraved oval cartouche reading Pl. VII
+const bugL = newCv(340, 160);
+// cached caption ribbon
+const ribL = newCv(W, 150);
+let artKey = -1;
+function buildArt() {
+  { const c = bugL.c; c.clearRect(0, 0, 340, 160); c.save(); c.translate(170, 80);
+    const oval = (rx, ry) => () => { c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); };
+    c.fillStyle = PAPER; c.beginPath(); oval(150, 62)(); c.fill();
+    hatchIn(c, () => { oval(150, 62)(); c.moveTo(138, 0); c.ellipse(0, 0, 138, 52, 0, 0, Math.PI * 2, true); }, -150, -62, 300, 124, rad(45), 2.4, 7, 0.9, INK, 0.8, 'evenodd');
+    c.strokeStyle = PAPER; c.lineWidth = 1; c.beginPath(); c.ellipse(1, 1, 150, 62, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); oval(150, 62)(); c.stroke();
+    c.lineWidth = 0.8; c.beginPath(); oval(138, 52)(); c.stroke();
+    c.fillStyle = INK; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(sx * 150, 0); c.lineTo(sx * 158, -5); c.lineTo(sx * 166, 0); c.lineTo(sx * 158, 5); c.closePath(); c.fill(); }
+    txt(c, 'ON AIR', -88, -8, '16px ' + FONT_TEXT, 'left', INK, true);
+    txt(c, 'Pl. VII', 118, -6, '700 28px ' + FONT_TEXT, 'right');
+    // forecast glyph: cloud and wind strokes
+    c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-116, 30); c.quadraticCurveTo(-120, 18, -108, 18); c.quadraticCurveTo(-106, 8, -96, 12); c.quadraticCurveTo(-88, 8, -86, 20); c.quadraticCurveTo(-80, 28, -88, 30); c.closePath(); c.stroke();
+    wash2d(c, PRUSSIAN, () => { blob(c, -100, 21, 15, 8, 3, 8); });
+    c.fillStyle = INK; c.beginPath(); lens(c, -118, 36, -84, 36, 0.9); lens(c, -112, 40, -90, 40, 0.8); c.fill();
+    drawSpec2d(c, 'pod', -52, 40, 0.8, 0);
+    txt(c, 'wanted', -36, 38, '24px ' + FONT_HAND);
+    c.restore(); bugL.tex = true; }
+  { const c = ribL.c; c.clearRect(0, 0, W, 150); c.save(); c.translate(0, -RB_T);
+    // swallow-tailed tails behind the band, each with a hatched fold
+    for (const sx of [0, 1]) {
+      const tail = () => { if (!sx) { c.moveTo(66, 708); c.lineTo(160, 708); c.lineTo(160, 766); c.lineTo(66, 766); c.lineTo(86, 737); } else { c.moveTo(W - 66, 708); c.lineTo(W - 160, 708); c.lineTo(W - 160, 766); c.lineTo(W - 66, 766); c.lineTo(W - 86, 737); } c.closePath(); };
+      c.fillStyle = PAPER; c.beginPath(); tail(); c.fill();
+      hatchIn(c, tail, sx ? W - 160 : 66, 708, 94, 58, rad(45), 3.4, 21 + sx, 1.0, INK, 0.9);
+      c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); tail(); c.stroke();
+    }
+    const band = () => { c.moveTo(130, RB_Y); c.quadraticCurveTo(W / 2, RB_Y - 8, W - 130, RB_Y); c.lineTo(W - 130, RB_Y + 58); c.quadraticCurveTo(W / 2, RB_Y + 50, 130, RB_Y + 58); c.closePath(); };
+    c.fillStyle = PAPER; c.beginPath(); band(); c.fill();
+    for (const sx of [0, 1]) {            // the folds where the band turns back
+      const f = () => { if (!sx) { c.moveTo(130, RB_Y + 58); c.lineTo(160, RB_Y + 58); c.lineTo(160, 766); } else { c.moveTo(W - 130, RB_Y + 58); c.lineTo(W - 160, RB_Y + 58); c.lineTo(W - 160, 766); } c.closePath(); };
+      c.fillStyle = INK; c.beginPath(); f(); c.fill();
+    }
+    c.strokeStyle = PAPER; c.lineWidth = 1; c.beginPath(); c.moveTo(130, RB_Y + 1); c.quadraticCurveTo(W / 2, RB_Y - 7, W - 130, RB_Y + 1); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 1.7; c.beginPath(); band(); c.stroke();
+    c.lineWidth = 0.7; c.beginPath(); c.moveTo(138, RB_Y + 6); c.quadraticCurveTo(W / 2, RB_Y - 2, W - 138, RB_Y + 6); c.moveTo(138, RB_Y + 52); c.quadraticCurveTo(W / 2, RB_Y + 44, W - 138, RB_Y + 52); c.stroke();
+    c.restore(); }
+  artKey = fontsReady;
+}
+// cached frost-ferns growing inward from the platemark (moss affliction)
+const frostL = newCv(W, H); let frostKey = -1;
+function buildFrost() {
+  const c = frostL.c; c.clearRect(0, 0, W, H);
+  c.save(); c.beginPath(); c.rect(PM, PM, W - PM * 2, H - PM * 2); c.clip();
+  c.fillStyle = PRUSSIAN; c.globalAlpha = 0.85; c.beginPath();
+  const n = Math.round(frost * 7 + 4), len = 28 + frost * 24;
+  for (let i = 0; i < n * 4; i++) {
+    const e = i % 4, p = rnd(i * 2.9 + e), base = PM + 2;
+    let x, y, dx, dy;
+    if (e === 0) { x = lerp(40, W - 40, p); y = base; dx = 0; dy = 1; }
+    else if (e === 1) { x = lerp(40, W - 40, p); y = H - base; dx = 0; dy = -1; }
+    else if (e === 2) { x = base; y = lerp(40, H - 40, p); dx = 1; dy = 0; }
+    else { x = W - base; y = lerp(40, H - 40, p); dx = -1; dy = 0; }
+    const L = len * (0.5 + rnd(i * 1.7) * 0.8) * Math.min(1, frost / 3 + 0.25);
+    lens(c, x, y, x + dx * L, y + dy * L, 1.5);
+    for (let b = 0.2; b < 0.95; b += 0.16) {
+      const bx = x + dx * L * b, by = y + dy * L * b, bl = L * 0.3 * (1 - b) + 3;
+      lens(c, bx, by, bx + (dx * 0.5 + dy * 0.85) * bl, by + (dy * 0.5 + dx * 0.85) * bl, 1.0);
+      lens(c, bx, by, bx + (dx * 0.5 - dy * 0.85) * bl, by + (dy * 0.5 - dx * 0.85) * bl, 1.0);
+    }
+  }
+  c.fill(); c.restore();
+}
+// ratings: odometer drums, right digit first, 40ms stagger, ease-out roll
+function odoPos(s) { return s.from + (s.to - s.from) * easeOut(clamp((uiT - s.t0) / 0.55, 0, 1)); }
+function setOdo(v, init) {
+  const str = String(v).padStart(NS, '0').slice(-NS);
+  for (let i = 0; i < NS; i++) {
+    const dg = +str[i];
+    if (init || !odo[i]) { odo[i] = { from: dg, to: dg, t0: 0, up: -9 }; continue; }
+    const s = odo[i], cur = Math.round(s.to);
+    if (((cur % 10) + 10) % 10 !== dg) { s.from = odoPos(s); s.to = cur + ((dg - cur) % 10 + 10) % 10; s.t0 = uiT + (NS - 1 - i) * 0.04; s.up = uiT; }
+  }
+}
+function drawBug(c) {
+  const br = 0.99 + 0.01 * Math.sin(uiT * Math.PI * 2 / 3);
+  c.save(); c.translate(BUG_X, BUG_Y); c.scale(br, br);
+  c.drawImage(bugL.cv, -170, -80, 340, 160);
+  const k = (1 + Math.sin(uiT * Math.PI)) / 2, r = 11 * (0.94 + 0.06 * k);        // ON AIR lamp, 0.9 to 1.0 every 2s
+  wash2d(c, GAMBOGE, () => blob(c, -104, -14, r, r, 3, 10), 0.9 + 0.1 * k);
+  c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(-104, -14, r + 1.5, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = INK; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; lens(c, -104 + Math.cos(a) * (r + 3), -14 + Math.sin(a) * (r + 3), -104 + Math.cos(a) * (r + 3 + 5 * k), -14 + Math.sin(a) * (r + 3 + 5 * k), 0.7); } c.fill();
+  c.restore();
+}
+function drawRibbon(c) {
+  c.drawImage(ribL.cv, 0, RB_T, W, 150);
+  // name super: Fig. n. and the Latin name write themselves in
+  const rv = easeOut(clamp((uiT - captionT) / 0.8, 0, 1));
+  c.save(); c.beginPath(); c.rect(150, RB_Y + 2, rv * 760, 54); c.clip();
+  txt(c, caption.fig, 160, RB_Y + 38, '24px ' + FONT_TEXT);
+  c.font = '24px ' + FONT_TEXT; const fw = c.measureText(caption.fig + ' ').width;
+  txt(c, caption.latin, 160 + fw, RB_Y + 38, 'italic 24px ' + FONT_TEXT);
+  c.restore();
+  if (rv < 1) { const px = 150 + rv * 760; c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, RB_Y + 14); c.lineTo(px + 4, RB_Y + 40); c.stroke(); }
+  // ratings with odometer drums
+  const RX = 1128, DW = 16, LH = 28, len = String(viewers).length;
+  const xr = j => RX - j * DW - (j >= 3 ? 8 : 0);
+  let leftX = RX;
+  for (let i = NS - len; i < NS; i++) {
+    const j = NS - 1 - i, x = xr(j) - DW / 2, s = odo[i], p = odoPos(s), fl = Math.floor(p), fr = p - fl;
+    leftX = Math.min(leftX, xr(j) - DW);
+    c.save(); c.beginPath(); c.rect(x - DW / 2, RB_Y + 10, DW, 36); c.clip();
+    const col = uiT - s.up < 0.9 ? SAP : INK;
+    txt(c, String(((fl % 10) + 10) % 10), x, RB_Y + 38 - fr * LH, '700 24px ' + FONT_TEXT, 'center', col);
+    txt(c, String((((fl + 1) % 10) + 10) % 10), x, RB_Y + 38 - fr * LH + LH, '700 24px ' + FONT_TEXT, 'center', col);
+    c.restore();
+  }
+  txt(c, 'Viewers', leftX - 10, RB_Y + 37, '20px ' + FONT_TEXT, 'right', INK, true);
+  // at 20s left the ribbon's far end curls up to show "Back to the studio"
+  const left = SEGLEN - playT;
+  if (state === 'play' && left <= 20) {
+    const a = easeOut(clamp((20 - left) / 0.9, 0, 1)), L = 270 * a, ex = W - 130, ey = RB_Y - 2;
+    if (a > 0.01) {
+      c.save();
+      const strip = () => { c.moveTo(ex, ey); c.lineTo(ex - L, ey - 4); c.lineTo(ex - L, ey - 42); c.lineTo(ex, ey - 46); c.closePath(); };
+      c.fillStyle = PAPER; c.beginPath(); strip(); c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); strip(); c.stroke();
+      c.beginPath(); c.arc(ex - L, ey - 23, 19 * Math.min(1, a * 1.2), 0.5 * Math.PI, 1.5 * Math.PI); c.stroke();   // the curl
+      c.beginPath(); c.arc(ex - L, ey - 23, 9 * Math.min(1, a * 1.2), 0.5 * Math.PI, 1.5 * Math.PI); c.stroke();
+      c.beginPath(); c.rect(ex - L, ey - 46, L, 46); c.clip();
+      txt(c, 'Back to the studio', ex - L / 2 + 6, ey - 12, '28px ' + FONT_HAND, 'center');
+      c.restore();
+    }
+  }
+}
+// the page turn: the picture is a folio leaf hinged at the platemark's left edge
+function drawLeaf(c, k) {          // k: 0 flat on the plate, 1 edge-on
+  if (!snapOK) return;
+  const phi = k * Math.PI * 0.5 * 0.985, cs = Math.cos(phi), sn = Math.sin(phi), sc = snapCv.width / W, N = 60;
+  c.save(); c.beginPath(); c.rect(X0, Y0, WI, HI); c.clip();
+  for (let i = 0; i < N; i++) {
+    const u0 = i / N, u1 = (i + 1) / N, x0 = X0 + u0 * WI * cs, x1 = X0 + u1 * WI * cs, s = 1 / (1 + u0 * sn * 0.55), hh = HI * s;
+    c.drawImage(snapCv, (X0 + u0 * WI) * sc, Y0 * sc, WI / N * sc, HI * sc, x0, Y0 + (HI - hh) / 2, x1 - x0 + 0.6, hh);
+  }
+  const ex = X0 + WI * cs, es = 1 / (1 + sn * 0.55);
+  if (k > 0.01) {                                // the leaf's own shade and its cast hatching on the card
+    c.fillStyle = INK; c.beginPath();
+    for (let j = 0; j < 14; j++) { const x = ex + 3 + j * 3.2 * (1 + k), a = (1 - j / 14) * k; if (a > 0.05) lens(c, x, Y0 + (HI - HI * es) / 2 + 6 + j, x, Y0 + (HI + HI * es) / 2 - 6 - j, 0.35 + a * 0.9); }
+    c.fill();
+    c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.moveTo(ex, Y0 + (HI - HI * es) / 2); c.lineTo(ex, Y0 + (HI + HI * es) / 2); c.stroke();
+  }
+  c.restore();
+}
+function drawSlip(c, off) {
+  if (!snapOK) return;
+  const sc = snapCv.width / W;
+  c.save(); c.beginPath(); c.rect(X0, Y0, WI, HI); c.clip();
+  for (const o of [off, off - HI]) c.drawImage(snapCv, X0 * sc, Y0 * sc, WI * sc, HI * sc, X0, Y0 + o, WI, HI);
+  c.fillStyle = INK; c.fillRect(X0, Y0 + off - 3, WI, 6);
+  c.fillStyle = PAPER; c.fillRect(X0, Y0 + off - 0.5, WI, 1);
+  c.restore();
+}
+function drawCard(c, title, type) {
+  c.fillStyle = PAPER; c.fillRect(X0, Y0, WI, HI);
+  c.strokeStyle = INK; c.lineWidth = 1; c.beginPath();
+  for (let r = 40; r < 290; r += 14) { c.moveTo(W / 2 + r, H / 2); c.arc(W / 2, H / 2, r, 0, Math.PI * 2); }
+  c.moveTo(X0 + 24, H / 2); c.lineTo(W / 2 - 290, H / 2); c.moveTo(W / 2 + 290, H / 2); c.lineTo(X0 + WI - 24, H / 2);
+  c.moveTo(W / 2, Y0 + 24); c.lineTo(W / 2, H / 2 - 290); c.moveTo(W / 2, H / 2 + 290); c.lineTo(W / 2, Y0 + HI - 24);
+  c.stroke();
+  for (const [cx, cy] of [[X0 + 80, Y0 + 80], [X0 + WI - 80, Y0 + 80], [X0 + 80, Y0 + HI - 80], [X0 + WI - 80, Y0 + HI - 80]]) {
+    c.beginPath(); c.arc(cx, cy, 34, 0, Math.PI * 2); c.moveTo(cx + 18, cy); c.arc(cx, cy, 18, 0, Math.PI * 2); c.stroke();
+  }
+  c.fillStyle = PAPER; c.beginPath(); c.arc(W / 2, H / 2, 120, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(W / 2, H / 2, 120, 0, Math.PI * 2); c.stroke();
+  drawSpec2d(c, type, W / 2, H / 2 + 52, 2.8, 1);
+  c.fillStyle = PAPER; c.fillRect(W / 2 - 250, H / 2 + 168, 500, 70);
+  c.strokeStyle = INK; c.strokeRect(W / 2 - 250.5, H / 2 + 168.5, 500, 70); c.strokeRect(W / 2 - 245.5, H / 2 + 173.5, 490, 60);
+  txt(c, title, W / 2, H / 2 + 218, '54px ' + FONT_HAND, 'center');
+}
+function drawSheet(c, st) {
+  c.fillStyle = PAPER; c.fillRect(X0, Y0, WI, HI);
+  c.strokeStyle = INK; c.lineWidth = 1.4; c.strokeRect(X0 + 16.5, Y0 + 16.5, WI - 33, HI - 33); c.lineWidth = 0.6; c.strokeRect(X0 + 22.5, Y0 + 22.5, WI - 45, HI - 45);
+  txt(c, 'Herbarium', W / 2, 108, '64px ' + FONT_HAND, 'center');
+  txt(c, 'Specimens gathered on the moraine', W / 2, 142, 'italic 20px ' + FONT_TEXT, 'center');
+  c.fillStyle = INK; c.beginPath(); lens(c, W / 2 - 220, 156, W / 2 + 220, 156, 1.6); c.fill();
+  const n = Math.min(cargo.length, 12);
+  for (let i = 0; i < n; i++) {
+    const cg = cargo[i], col = i % 4, row = (i / 4) | 0, cx = 190 + col * 300 + 110, cy = 270 + row * 170;
+    const p = clamp((st - (0.3 + i * 0.4)) / 0.45, 0, 1); if (p <= 0) continue;
+    const drop = -(1 - easeOut(p)) * 80, sq = 1 - 0.12 * Math.sin(Math.PI * clamp((p - 0.7) / 0.3, 0, 1));
+    c.save(); c.translate(cx, cy + 40 + drop); c.scale(1 / sq, sq); drawSpec2d(c, cg.type, 0, 0, 1.9, 1); c.restore();
+    const rv = easeOut(clamp((st - (0.75 + i * 0.4)) / 0.8, 0, 1));
+    c.save(); c.beginPath(); c.rect(cx - 140, cy + 52, 280 * rv, 36); c.clip();
+    txt(c, 'Fig. ' + (i + 1) + '.', cx - 105, cy + 76, '18px ' + FONT_TEXT);
+    txt(c, SPECIES[cg.type].latin, cx - 52, cy + 76, 'italic 18px ' + FONT_TEXT);
+    c.restore();
+  }
+  if (cargo.length > 12) txt(c, '& ' + (cargo.length - 12) + ' more', W - 150, 640, 'italic 18px ' + FONT_TEXT, 'right');
+  if (!cargo.length) txt(c, 'No specimens this segment.', W / 2, H / 2, 'italic 26px ' + FONT_TEXT, 'center');
+  const ba = easeOut(clamp((st - 1.0 - n * 0.4) / 0.8, 0, 1));
+  c.globalAlpha = ba; txt(c, 'Back to the studio', W / 2, 650, '36px ' + FONT_HAND, 'center'); c.globalAlpha = 1;
+}
+// title: small caps, Pinyon sub-title, and the floor manager's hand counting 3-2-1
+function drawHand(c, T, out) {
+  const enter = easeOut(clamp(T / 0.6, 0, 1)) * (1 - easeIO(out));
+  if (enter < 0.01) return;
+  const ticks = [0.8, 1.6, 2.4, 3.2]; let bob = 0;
+  for (const tk of ticks) { const u = (T - tk) / 0.3; if (u > 0 && u < 1) bob = -9 * Math.sin(Math.PI * u) * (1 - u * 0.4); }
+  const ext = [1, 1 - easeOut(clamp((T - 2.4) / 0.2, 0, 1)) * 1, 1 - easeOut(clamp((T - 1.6) / 0.2, 0, 1))];
+  const pt = easeOut(clamp((T - 3.3) / 0.3, 0, 1));
+  c.save(); c.beginPath(); c.rect(X0, Y0, WI, HI); c.clip();
+  c.translate(X0 + (enter - 1) * 260, Y0 + (enter - 1) * 260 + bob * 0.5); c.translate(70, 54); c.rotate(0.62 + 0.1 * pt); c.scale(1.7, 1.7);
+  const tube = (x0, y0, x1, y1, w) => { c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = w + 2.6; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.strokeStyle = PAPER; c.lineWidth = w; c.stroke(); };
+  const cuff = () => { c.rect(-130, -34, 92, 68); };
+  c.fillStyle = PAPER; c.beginPath(); cuff(); c.fill(); hatchIn(c, cuff, -130, -34, 92, 68, rad(60), 3.2, 31, 1.0, INK, 0.9);
+  c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); cuff(); c.stroke();
+  c.fillStyle = PAPER; c.fillRect(-40, -26, 16, 52); c.strokeStyle = INK; c.beginPath(); c.moveTo(-40, -26); c.lineTo(-24, -24); c.moveTo(-40, 26); c.lineTo(-24, 24); c.stroke();
+  const fy = [-20, -6.5, 7, 20];
+  for (let i = 0; i < 4; i++) {
+    let e = i === 3 ? 0 : i === 0 ? lerp(ext[0], 1.35, pt) : i === 1 ? ext[1] * (1 - pt) : ext[2] * (1 - pt);
+    if (i === 0) e = lerp(ext[0], 1.35, pt);
+    const L = 14 + e * 38; tube(26, fy[i], 26 + L, fy[i] + (i - 1.5) * 1.8 * e, 12);
+  }
+  tube(8, -30, 30, -40 + pt * 14 - (1 - pt) * 4, 12);
+  const palm = () => blob(c, 10, 0, 36, 34, 5, 9);
+  c.fillStyle = PAPER; c.beginPath(); palm(); c.fill(); hatchIn(c, palm, -26, -34, 72, 68, rad(60), 3.4, 33, 0.9, INK, 0.8);
+  c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); palm(); c.stroke();
+  c.restore();
+}
+function drawTitle(c) {
+  const T = state === 'wait' ? titleT : 99, a = state === 'wait' ? 1 : clamp(1 - playT / 0.7, 0, 1);
+  if (a <= 0.01) return;
+  const out = state === 'wait' ? 0 : clamp(playT / 0.5, 0, 1);
+  c.save(); c.globalAlpha = a * easeOut(clamp(titleT / 0.5, 0, 1));
+  c.fillStyle = PAPER; c.globalAlpha *= 0.92; c.fillRect(W / 2 - 330, 44, 660, 112); c.globalAlpha = a * easeOut(clamp(titleT / 0.5, 0, 1));
+  c.strokeStyle = INK; c.lineWidth = 1.4; c.strokeRect(W / 2 - 330.5, 44.5, 660, 112); c.lineWidth = 0.6; c.strokeRect(W / 2 - 324.5, 50.5, 648, 100);
+  c.letterSpacing = '6px'; txt(c, 'Live from Station 7', W / 2 + 3, 86, '34px ' + FONT_TEXT, 'center', INK, true); c.letterSpacing = '0px';
+  txt(c, 'A Botanical Broadcast', W / 2, 136, '44px ' + FONT_HAND, 'center');
+  c.restore();
+  c.save(); drawHand(c, titleT, out); c.restore();
+}
 function drawOverlay() {
-  const capA = caption ? clamp(1 - (t - captionT - 3) / 1, 0, 1) * clamp((t - captionT) / 0.2, 0, 1) : 0;
-  const cutA = state === 'cut' ? easeOut(clamp(tipT / 0.5, 0, 1)) : 0;
-  const key = [Math.round(frost * 20), Math.round(capA * 40), caption, Math.round(cutA * 40), fontsReady].join('|');
-  if (key === ovKey) return; ovKey = key;
+  if (artKey !== fontsReady) buildArt();
   const c = overL.c;
   c.setTransform(OK, 0, 0, OK, 0, 0); c.clearRect(0, 0, W, H);
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-  if (frost > 0.02) {
-    c.save(); c.beginPath(); c.rect(PM, PM, W - PM * 2, H - PM * 2); c.clip();
-    c.strokeStyle = PRUSSIAN; c.fillStyle = PRUSSIAN; c.globalAlpha = 0.85; c.beginPath();
-    const n = Math.round(frost * 7 + 4), len = 28 + frost * 24;
-    for (let i = 0; i < n * 4; i++) {
-      const e = i % 4, p = rnd(i * 2.9 + e), base = PM + 2;
-      let x, y, dx, dy;
-      if (e === 0) { x = lerp(40, W - 40, p); y = base; dx = 0; dy = 1; }
-      else if (e === 1) { x = lerp(40, W - 40, p); y = H - base; dx = 0; dy = -1; }
-      else if (e === 2) { x = base; y = lerp(40, H - 40, p); dx = 1; dy = 0; }
-      else { x = W - base; y = lerp(40, H - 40, p); dx = -1; dy = 0; }
-      const L = len * (0.5 + rnd(i * 1.7) * 0.8) * Math.min(1, frost / 3 + 0.25);
-      lens(c, x, y, x + dx * L, y + dy * L, 1.5);
-      for (let b = 0.2; b < 0.95; b += 0.16) {
-        const bx = x + dx * L * b, by = y + dy * L * b, bl = L * 0.3 * (1 - b) + 3;
-        lens(c, bx, by, bx + (dx * 0.5 + dy * 0.85) * bl, by + (dy * 0.5 + dx * 0.85) * bl, 1.0);
-        lens(c, bx, by, bx + (dx * 0.5 - dy * 0.85) * bl, by + (dy * 0.5 - dx * 0.85) * bl, 1.0);
-      }
-    }
-    c.fill(); c.restore(); c.globalAlpha = 1;
+  const fk = Math.round(frost * 20);
+  if (frost > 0.02) { if (fk !== frostKey) { frostKey = fk; buildFrost(); } c.drawImage(frostL.cv, 0, 0, W, H); }
+  let under = null, leaf = -1, slip = null;
+  const kept = cargo.length ? cargo[0].type : 'pod';
+  if (state === 'cut' && snapOK) {
+    const T = tipT, S = [[0, 0.45, 0.5], [0.55, 0.6, 0.28], [1.3, 0.8, 0.12]];
+    for (const [t0, d, amp] of S) { const u = (T - t0) / d; if (u > 0 && u < 1) slip = amp * HI * Math.sin(Math.PI * easeOut(u)); if (u > -0.12 && u <= 0 && t0 === 0) slip = 0; }
+    if (slip === null && T < 2.1) slip = 0;
+    if (T >= 2.1) { under = ['card', 'Technical Difficulties', kept]; leaf = T < 2.7 ? easeIO((T - 2.1) / 0.6) : -1; slip = null; }
+  } else if (state === 'pause') {
+    under = ['card', 'Please Stand By', 'pod']; leaf = easeIO(clamp(pauseT / 0.6, 0, 1)); if (leaf >= 1) leaf = -1;
+    if (pauseT < 0.6) leaf = easeIO(clamp(pauseT / 0.6, 0, 1)); else leaf = -1;
+  } else if (state === 'return' && snapOK) {
+    under = ['sheet']; leaf = retT < 0.7 ? easeIO(retT / 0.7) : -1;
   }
-  if (cutA > 0) {
-    c.globalAlpha = cutA; c.fillStyle = PAPER; c.fillRect(PM, PM, W - PM * 2, H - PM * 2);
-    c.strokeStyle = INK; c.lineWidth = 1; c.beginPath();
-    for (let r = 40; r < 300; r += 14) { c.moveTo(W / 2 + r, H / 2); c.arc(W / 2, H / 2, r, 0, Math.PI * 2); }
-    c.stroke();
-    c.save(); c.translate(W / 2, H / 2 - 10); c.scale(2.2, 2.2);
-    const seed = 4;
-    c.fillStyle = INK; c.beginPath(); lens(c, 0, 0, 1, -28, 1.4); lens(c, 1, -20, -9, -22, 1.1); lens(c, 1, -20, 9, -24, 1.1); c.fill();
-    for (const [x, y, rx, ry] of [[0, -34, 6.5, 8.5], [-10, -23, 5, 7], [10, -25, 5, 7]]) {
-      const build = () => blob(c, x, y, rx, ry, seed + x, 8);
-      wash2d(c, GAMBOGE, build); hatchIn(c, build, x - rx, y - ry, rx * 2, ry * 2, rad(70), 2.2, seed + y, 1.0);
-    }
-    c.restore();
-    c.fillStyle = INK; c.textAlign = 'center'; c.font = '54px ' + FONT_HAND; c.fillText('Technical Difficulties', W / 2, H / 2 + 200);
-    c.globalAlpha = 1;
-  }
+  if (under) { c.save(); if (under[0] === 'card') drawCard(c, under[1], under[2]); else drawSheet(c, Math.max(0, retT - 0.7)); c.restore(); }
+  drawBug(c); drawRibbon(c);
+  if (slip !== null) drawSlip(c, slip);
+  if (leaf >= 0) drawLeaf(c, leaf);
   c.strokeStyle = PAPER; c.lineWidth = 1; c.strokeRect(PM + 1.5, PM + 1.5, W - PM * 2, H - PM * 2);
   c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(PM + 0.5, PM + 0.5, W - PM * 2, H - PM * 2);
-  if (capA > 0 && cutA < 0.5) {
-    c.globalAlpha = capA; c.fillStyle = INK; c.textAlign = 'center'; c.font = 'italic 22px ' + FONT_TEXT;
-    c.fillText(caption, W / 2, H - 46); c.globalAlpha = 1;
-  }
+  if (state === 'wait' || (state === 'play' && playT < 0.7)) drawTitle(c);
   overL.tex.needsUpdate = true;
 }
 if (document.fonts) {
@@ -721,6 +1034,13 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   update(dt); pose(); render();
+  if (grab || pending) {                         // freeze the live picture: it becomes the leaf that turns or slips
+    if (snapCv.width !== cv.width || snapCv.height !== cv.height) { snapCv.width = cv.width; snapCv.height = cv.height; }
+    snapC.drawImage(cv, 0, 0); snapOK = true; grab = false;
+    if (pending === 'pause' && state === 'play') { state = 'pause'; pauseT = 0; resuming = false; }
+    else if (pending === 'return' && state === 'play') { state = 'return'; retT = 0; }
+    pending = null;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

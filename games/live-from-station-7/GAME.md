@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: playtested
+Status: building M2
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -50,7 +50,7 @@ Status: playtested
 - [x] M1s lean steers lanes (human, 2026-12-16): leaning (keys or phone tilt) drifts the sledge across lanes, so the balance input is also the steering; remove ↑/↓ and swipe steering; keep the platemark fixed
 - [x] M1t balance tuning + cues (human, 2026-12-16): (1) tune so a new player reaches the first specimens: the sledge tips more slowly and lean can recover anywhere short of the cross-hatched danger zone; calm wind and bumps for the opening stretch; first specimen sooner; lane drift adds no torque of its own; phone tilt needs a bigger, smoother movement for full lean; keep tilt as the phone control, edge zones as fallback. (2) every force that tips the sledge is readable before or as it hits: gusts show as engraved wind streaks and spindrift curls sweeping across from the side they push, plus a pennant on the mast streaming with them; bumps (sastrugi) are clearly engraved ridges seen coming, with a jolt; a basic sound cue for each (wind hiss swelling with gusts, a thud on bumps)
 - [x] M1u wind streaks visible (human, 2026-12-16): gust streaks and spindrift curls must read at a glance at 1× on desktop and phone: bolder, longer engraved strokes sweeping across the snow and sky in the push direction, swelling with the gust, still ink linework (no particles, no fills)
-- [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments; plus playtest fix (human, 2026-12-16): the feel trace (shot.mjs / 5-feel-trace.json) records real needle data, and the lean, dip and release spring visibly read in the screenshot strip
+- [x] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments; plus playtest fix (human, 2026-12-16): the feel trace (shot.mjs / 5-feel-trace.json) records real needle data, and the lean, dip and release spring visibly read in the screenshot strip
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
 
@@ -63,6 +63,9 @@ Status: playtested
 - [builder] M1r: ↑/↓ now slide the sledge between lanes (↑ left, ↓ right, swipe up/down likewise), which duplicates what leaning suggests → proposal: human confirms the mapping or swaps it.
 - [builder] M1r: the platemark stays fixed while only the picture counter-tilts 30% (scissored 3D view inside a static frame) → proposal: accept, or rotate the frame in M3 with a render-to-texture pass. RESOLVED (human, 2026-12-16): static frame accepted.
 - [builder] M1t: GAME.md says wind streaks sweep "from the side they push"; I made them sweep in the direction of the push (a gust pushing right blows left to right, pennant streams right), which is the physical reading → proposal: confirm, or flip if you meant they enter from the pushed edge. RESOLVED (human, 2026-12-16): direction is right; make the streaks more visible → M1u.
+- [builder] M2: the page-curl turns the leaf about the platemark's left edge and ends edge-on (the back of the leaf has no room inside the frame) → proposal: accept, or give the leaf a visible back in M3.
+- [builder] M2: producer request in the bug is a static poppy "wanted" and the forecast glyph is a fixed cloud until M4 wires them; the return sheet shows herbarium Figs only (gear/route folio is M4) → proposal: none, flagging scope.
+- [builder] M2: studio/shot.mjs now waits for `G` and uses `window.FEEL_KEY` as the hold key (this game leans with ArrowRight, not Space); the game exposes `G` and `needlePos()` → proposal: keep that convention for other games.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-16 (M1u): Fidelity 3, UI home 2, Distinct 4, Feel 2, Hook 3. Hatching, rag paper and platemark are right; wash, foxing, chain lines and sun disc are missing. Only UI is the Latin caption; the plumb-bob is in-world. Feel trace JSON was empty; strip shows no visible lean or settle. Wind streaks read well. Fixes: fix the trace and show the lean; build M2 (ribbon, Pl. VII bug, sun timer, title hand); human rules on the static frame.
