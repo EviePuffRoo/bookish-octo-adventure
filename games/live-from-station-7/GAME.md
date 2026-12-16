@@ -14,7 +14,7 @@ Status: building M1b
 - Controls: ←/→ lean to counter tilt; ↑/↓ steer; Space brake. Collect by sledging over a specimen. Forecast route picked with mouse or arrow keys plus Enter.
 
 ## Look & UI  (owner: /style)
-- **Medium: a hand-coloured copperplate botanical plate that is also the live TV picture (Canvas 2D, 16:10, scales to fit).**
+- **Medium: a hand-coloured copperplate botanical plate that is also the live TV picture (Three.js WebGL, 16:10, scales to fit; changed from Canvas 2D by the human, 2026-12-16). The engraving, hatching and washes below are still the look: make them in Three.js (e.g. hatching shaders or line geometry), never smooth-shaded 3D.**
   - Paper: cold rag white, faint vertical chain lines every 26px (ink 5% alpha), 14 pale foxing spots, all cached offscreen. A platemark (a pressed rectangle inset 18px, 1px ink line plus a 1px paper-white highlight offset by 1px) frames the picture: the plate edge is the TV edge.
   - Engraving: every tone is parallel hatching, never a fill. Snow is mostly bare paper with sparse lines that follow the slope. Ice and sky get closer lines (darker = tighter, 2–6px). Every line swells and tapers (width 0.5→1.6→0.5px along its length) and has ±0.4px jitter. Shadows are cross-hatched at 45° over the base hatch.
   - Hand-colouring: only specimens, the sledge, the sun and the broadcast lamp get a watercolour wash. The wash is a blotchy noise-edged fill at 55% alpha, misregistered 2px from the linework, with a 2px darker pooled edge (same hue, 80% alpha).
@@ -41,11 +41,12 @@ Status: building M1b
 - **Feel:** The sledge rides a spring-damper, and the mast and plumb-bob lag it with follow-through (2-cycle settle). Leaning has a 60ms wind-up dip. Brake squashes the sledge 4% and kicks up hatched snow spray (engraved curls, never dots). Easing everywhere; nothing moves linearly.
 - **Signature moment: "pressed live."** On a collect, the plant is plucked with a 1-frame stretch and arcs up toward the ribbon. In flight it turns from a tinted living plant to a flat engraving: its wash drains away as hatching draws along its outline. It lands in the ribbon with a squash (1.15→0.95→1), and its Latin caption writes itself in. At that moment, its weight thumps onto one sledge rail, and the whole plate lurches with the sledge.
 - **Sound mood:** wind hiss, runner scrape pitched to speed, a muffled studio brass sting on collect, a 1kHz line-up tone for technical difficulties, and distant applause on return.
-- **Approved exceptions:** none. Banned-default check: no particles (spray is engraved curls), no vignette (darkening is hatching), no modals (test card and folio), no hearts or Score text.
+- **Approved exceptions:** (human, 2026-12-16) Three.js instead of vanilla Canvas, loaded from a CDN via an import map, with still no build step. Banned-default check: no particles (spray is engraved curls), no vignette (darkening is hatching), no modals (test card and folio), no hearts or Score text.
 
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
 - [x] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
+- [ ] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression
@@ -54,7 +55,7 @@ Status: building M1b
 - 2026-12-16 view: draw the sledge rear-on, not side-on, so ←/→ lean reads as a sideways tip. RESOLVED (human): rear-on → M1b.
 - 2026-12-16 mobile: phones need controls. Tilt the phone to lean (device orientation; one tap to grant motion permission on iOS, touch zones as fallback), swipe up/down to steer, hold a thumb anywhere to brake. No floating on-screen buttons. RESOLVED (human): tilt → M1b.
 
-- [builder] M1b: sledge is now rear-on but the world still scrolls sideways past it, so travel direction reads oddly → proposal: have the track run toward the camera (specimens grow from the horizon, ←/→ also slides across lanes) in a later milestone.
+- [builder] M1b: sledge is now rear-on but the world still scrolls sideways past it, so travel direction reads oddly → proposal: have the track run toward the camera (specimens grow from the horizon, ←/→ also slides across lanes) in a later milestone. RESOLVED (human): approved, track runs into the distance → M1r.
 - [builder] M1b: tilt axis in landscape phones is untested on real hardware (beta used, auto-zeroed at first reading) → proposal: human tests on a phone and report sign or feel.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
