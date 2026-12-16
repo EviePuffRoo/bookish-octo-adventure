@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: pitch
+Status: styled
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
