@@ -2,7 +2,7 @@
 Status: scrapped (2026-12-16, human: something still isn't hitting right)
 
 ## Post-mortem  (owner: human, recorded by Producer)
-- 2026-12-16: Scrapped after the M4 playtest. Human: "Something still isn't hitting right." Details and keeps to follow.
+- 2026-12-16: Scrapped after the M4 playtest. The balance mechanic was never fun, and tuning, juice and meta loops couldn't fix it. Keep: the engraved botanical plate look (hatching on rag paper, platemark, watercolour washes).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
