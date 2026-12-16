@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M1r
+Status: building M1s
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -47,7 +47,7 @@ Status: building M1r
 - [x] M1 core verb playable: sledge on a spring-damper with lean/steer/brake, plumb-bob balance and tip-over; specimens add lopsided weight plus their affliction; placeholder art already engraved hatching on rag paper
 - [x] M1b fixes (human, 2026-12-16): (1) redraw the sledge rear-on (camera behind it, looking down the track) so lean tips it left/right and specimens pile on visible left/right rails, per the view Change Request; (2) mobile controls per the mobile Change Request
 - [x] M1r rebuild in Three.js (human, 2026-12-16): replace the Canvas 2D code with Three.js and rebuild M1 + M1b scope: camera rides behind the rear-on sledge, the track runs into the distance with specimens coming from the horizon, ↑/↓ steer between lanes; spring-damper lean/brake, plumb-bob, tip-over, lopsided weight and afflictions; mobile tilt controls; engraved hatching on rag paper kept
-- [ ] M1s lean steers lanes (human, 2026-12-16): leaning (keys or phone tilt) drifts the sledge across lanes, so the balance input is also the steering; remove ↑/↓ and swipe steering; keep the platemark fixed
+- [x] M1s lean steers lanes (human, 2026-12-16): leaning (keys or phone tilt) drifts the sledge across lanes, so the balance input is also the steering; remove ↑/↓ and swipe steering; keep the platemark fixed
 - [ ] M2 UI home: Pl. VII station bug, caption ribbon with odometer ratings, sun timer; title, pause, tip-over and return as in-world plate moments
 - [ ] M3 juice, sound, polish: the "pressed live" signature moment, feel (spring follow-through, wind-up, brake squash, snow curls), sound
 - [ ] M4 meta loops: ratings → gear, herbarium family pages weaken afflictions, producer requests, forecast route choice, zone/season progression

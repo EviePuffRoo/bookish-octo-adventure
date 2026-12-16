@@ -354,7 +354,7 @@ const overScene = new THREE.Scene(); overScene.add(overL.mesh);
 // ---------- game state ----------
 let state, t, cam, speed, theta, omega, leanEff, bobRel, bobV, zs, zv, ySp, yV, squash, dip, cargo, counts, objs, nextChunk, caption, captionT, shake, tipT, tipDir, frost, fontsReady = 0;
 const keys = {};
-const ctl = { tilt: 0, zone: 0, steer: 0, brake: false };
+const ctl = { tilt: 0, zone: 0, brake: false };
 function clearWorld() { for (const o of objs || []) if (o.mesh) scene.remove(o.mesh); for (const g of [cargoGroup, crustGroup, podGroup]) g.clear(); }
 function reset() {
   clearWorld();
@@ -388,9 +388,9 @@ function genUntil(dMax) {
 
 // ---------- input ----------
 addEventListener('keydown', e => {
-  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
-  if (state === 'wait' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+  if (state === 'wait' && ['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     state = 'play'; omega += (e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0) * 6;   // first lean rocks the sledge free
   }
   if (state === 'cut' && tipT > 2) reset();
@@ -417,15 +417,13 @@ function askTilt() {
 }
 const touches = new Map();
 function touchStep() {
-  const now = performance.now(); let steer = 0, brake = false, zone = 0;
+  const now = performance.now(); let brake = false, zone = 0;
   const useTilt = tiltLive && now - lastTiltT < 500;
   for (const o of touches.values()) {
-    const dx = o.x - o.x0, dy = o.y - o.y0;
-    if (!useTilt && o.zone) { zone += o.zone; continue; }
-    if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx)) { o.moved = true; steer += clamp(dy / 70, -1, 1); }
-    else if (!o.moved && now - o.t0 > 120) brake = true;
+        if (!useTilt && o.zone) { zone += o.zone; continue; }
+    if (now - o.t0 > 120) brake = true;
   }
-  ctl.steer = clamp(steer, -1, 1); ctl.brake = brake; ctl.zone = clamp(zone, -1, 1);
+  ctl.brake = brake; ctl.zone = clamp(zone, -1, 1);
   ctl.tilt = useTilt ? clamp((ctl.tiltRaw || 0) / 18, -1, 1) : 0;
   if (Math.abs(ctl.tilt) < 0.06) ctl.tilt = 0;
 }
@@ -443,7 +441,7 @@ cv.addEventListener('touchmove', e => {
   e.preventDefault();
   for (const tc of e.changedTouches) { const o = touches.get(tc.identifier), p = tpos(tc); if (o) { o.x = p.x * 1000; o.y = p.y * 1000; } }
 }, { passive: false });
-const touchEnd = e => { for (const tc of e.changedTouches) touches.delete(tc.identifier); if (!touches.size) { ctl.steer = 0; ctl.brake = false; ctl.zone = 0; } };
+const touchEnd = e => { for (const tc of e.changedTouches) touches.delete(tc.identifier); if (!touches.size) { ctl.brake = false; ctl.zone = 0; } };
 cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
 if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') askTilt();
 
@@ -477,11 +475,10 @@ function update(dt) {
     const n = cargo.length, pods = counts.pod, braking = !!keys.Space || ctl.brake;
     const target = braking ? 55 : CRUISE, rate = braking ? 3.4 / (1 + 0.45 * pods) : 1.1;
     speed += (target - speed) * (1 - Math.exp(-dt * rate));
-    const dz = clamp((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0) + ctl.steer, -1, 1);   // up = left lane, down = right lane
-    zv += (dz * 0.8 - zv) * (1 - Math.exp(-dt * 8));
+    const lt = clamp((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + ctl.tilt + ctl.zone, -1, 1);
+    zv += (lt * 0.8 - zv) * (1 - Math.exp(-dt * 8));
     zs += zv * dt; if (zs < 0.06 || zs > 0.94) { zs = clamp(zs, 0.06, 0.94); zv = 0; }
     cam += speed * dt * WORLD_K;
-    const lt = clamp((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) + ctl.tilt + ctl.zone, -1, 1);
     const prev = leanEff; leanEff += (lt - leanEff) * (1 - Math.exp(-dt / 0.06));   // 60ms wind-up
     dip = Math.max(dip * Math.exp(-dt * 14), 0) + Math.abs(leanEff - prev) * 4;
     const lean = leanEff * 78 / (1 + 0.08 * n);
