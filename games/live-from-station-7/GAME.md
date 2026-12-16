@@ -1,5 +1,5 @@
 # Live From Station 7
-Status: building M4
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook (one sentence a friend would repeat): You're a botanist sledging across the Arctic on live TV, and every plant you grab makes you worse at staying upright.
@@ -72,6 +72,7 @@ Status: building M4
 - [builder] M4: tip-over BRINK_T raised to 1.0s and the danger-zone slowdown strengthened, per the coordinator's "tip over gentler" → proposal: confirm feel.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-16 (M4): Fidelity 4, UI home 5, Distinct 4, Feel 3, Hook 4. All UI is in-plate, including the test card. Wash edges are still unpooled and the sledge reads as a grey slab. The wind-up dip is 48ms and shallow; settle takes ~3.3s with no 2-cycle bob. The odometer still clips mid-digit, and there's a stray "\" in the ribbon. A single held key tips over in ~2.2s. Fixes: dip ≥60ms, settle <1.5s, odometer; human rules on tip.
 - 2026-12-16 (M2): Fidelity 4, UI home 4, Distinct 4, Feel 2, Hook 3. Paper, hatching, type and washes all show; foxing is faint and wash edges are not pooled. Cartouche, ribbon odometer and sun are in-world, but the odometer rolls mid-digit. Wind-up and brake squash are in code but not visible; settle takes ~1.5s and the tip slams fast. Fixes: show the dip and a 2-cycle plumb-bob settle; fix the odometer digits; human decides on a gentler tip.
 - 2026-12-16 (M1u): Fidelity 3, UI home 2, Distinct 4, Feel 2, Hook 3. Hatching, rag paper and platemark are right; wash, foxing, chain lines and sun disc are missing. Only UI is the Latin caption; the plumb-bob is in-world. Feel trace JSON was empty; strip shows no visible lean or settle. Wind streaks read well. Fixes: fix the trace and show the lean; build M2 (ribbon, Pl. VII bug, sun timer, title hand); human rules on the static frame.
 - [builder] M3: the feel trace reads `needlePos()` as plumb-bob angle relative to the sledge, 0 at rest and negative during the wind-up dip (it is no longer a 0..1 dial), so shot.mjs counts the dip as "below 0" → proposal: none, flagging the convention. Also: a plucked plant only lands (adds its weight, caption, ratings) when its 0.9s flight ends, and the tip-over now has a 0.7s recoverable teeter ("brink") with a flickering lamp and warning beeps before the fall. RESOLVED (human, 2026-12-16): keep both conventions.
