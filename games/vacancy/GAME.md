@@ -1,5 +1,5 @@
 # Vacancy
-Status: styled
+Status: building M1
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You're a moth swinging around a motel's stained-glass sign, lighting every pane before your chess clock runs out, one motel at a time down an endless highway.
@@ -28,12 +28,12 @@ Status: styled
 - Approved exceptions to banned defaults: three.js, despite the studio's no-frameworks rule (human, 2026-12-17).
 
 ## Milestones  (owner: Producer, human approves)
-- [ ] M1 core verb playable with placeholder art that is already in-medium
+- [x] M1 core verb playable with placeholder art that is already in-medium
 - [ ] M2 UI home + title/end as in-world moments
 - [ ] M3 juice, sound, polish
 
 ## Change Requests  (anyone appends; only the human resolves)
-- 
+- [builder] Module scripts are blocked on file://, so game.js is a classic script that does import("three") through the import map. CDN is required (offline will not run) → proposal: vendor three.module.js into assets/ in M3 if offline play matters.
 
 ## Playtest Log  (owner: critic, newest first)
 - 
