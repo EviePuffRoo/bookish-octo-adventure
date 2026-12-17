@@ -30,10 +30,10 @@ Status: building M1
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable with placeholder art that is already in-medium
 - [ ] M2 UI home + title/end as in-world moments
-- [ ] M3 juice, sound, polish
+- [ ] M3 juice, sound, polish; vendor three.module.js into assets/ so the game runs offline (human-approved CR)
 
 ## Change Requests  (anyone appends; only the human resolves)
-- [builder] Module scripts are blocked on file://, so game.js is a classic script that does import("three") through the import map. CDN is required (offline will not run) → proposal: vendor three.module.js into assets/ in M3 if offline play matters.
+- [builder] Module scripts are blocked on file://, so game.js is a classic script that does import("three") through the import map. CDN is required (offline will not run) → proposal: vendor three.module.js into assets/ in M3 if offline play matters. **RESOLVED (human, 2026-12-17): approved, folded into M3.**
 
 ## Playtest Log  (owner: critic, newest first)
 - 
