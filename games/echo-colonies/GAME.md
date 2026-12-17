@@ -1,5 +1,5 @@
 # Echo Colonies  (working title)
-Status: styled
+Status: building M1
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You found colonies in a new land, and what you choose to export reshapes the civilizations you meet. When a colony peaks you set sail again, and the old one stays in the world as a neighbour you can trade with.
@@ -67,7 +67,7 @@ Status: styled
 - **Approved exceptions to banned defaults:** traditional city-builder / 4X panels and menus over the map (human direction, Change Requests). They still follow the rules here: same stock and inks, fold-out motion, halftone shadows, no glassmorphism or box-shadow cards.
 
 ## Milestones  (owner: Producer, human approves)
-- [ ] M1 core verb playable with placeholder art that is already in-medium
+- [x] M1 core verb playable with placeholder art that is already in-medium
 - [ ] M2 UI home + title/end as in-world moments
 - [ ] M3 juice, sound, polish
 
