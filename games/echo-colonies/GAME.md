@@ -1,5 +1,5 @@
 # Echo Colonies  (working title)
-Status: pitch
+Status: styled
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You found colonies in a new land, and what you choose to export reshapes the civilizations you meet. When a colony peaks you set sail again, and the old one stays in the world as a neighbour you can trade with.
