@@ -23,14 +23,36 @@ Status: pitch
 - Controls: tap or click to select and build, drag to pan, pinch or scroll to zoom. Panels open from menus. Everything must be reachable with one thumb on a phone.
 
 ## Look & UI  (owner: /style)
-- Medium & rendering technique (how it's actually drawn in Canvas/SVG/CSS):
-- Palette (max 5 hex, with roles):
-- Type: display font + body font (Google Fonts or hand-drawn), and why:
-- UI home: where score/health/menus physically live in the world:
-- Title screen, pause, and end screen as in-world moments:
-- Motion: easing, anticipation, one signature "juice" moment:
-- Sound mood (even if silent v1):
-- Approved exceptions to banned defaults:
+- **Medium: a screen-printed board-game map (Canvas 2D, portrait-first, scales to any phone; landscape on desktop).**
+  - Map: pointy-top hex tiles on oat stock. Each tile is printed in 2–3 flat spot-colour layers, never gradients. Each layer is drawn with `globalCompositeOperation = 'multiply'` and offset 1.5px from the one below (misregistration), so overprints make new colours (mustard over spruce = olive).
+  - Shading is halftone, never alpha: a 5px dot grid clipped to the shape, dot radius set by tone (0.4–2.2px). Hills, shadows and graph fills all use it.
+  - Grain: one cached offscreen noise layer (1px specks, spruce at 6% alpha, plus 30 larger 3–6px ink voids where the layer "missed" the stock) laid over everything.
+  - Buildings, units and ships are chunky 2-layer silhouettes (a mustard or brick body, then a spruce key-line layer), like printed counters. No emoji, no plain circles/squares.
+  - Sea: spruce halftone getting denser away from the coast. Routes are dashed spruce lines (6px dash, 4px gap) that crawl slowly when goods are moving.
+- **Palette (mood: 1950s Danish school wall maps, reprinted on a riso):**
+  - `#EDE4CC` oat stock: paper, map ground, panel ground
+  - `#2E5E5A` spruce ink: sea, key lines, all text (6.4:1 on oat)
+  - `#D99A2B` mustard: your colony, your land, selection, "yours" in graphs
+  - `#B5452F` brick: neighbour civilizations, goods in transit, setbacks
+  - `#7D8F4E` moss: forest, farmland, growth lines in graphs
+- **Fonts (Google Fonts, fallback `serif` only):**
+  - *Alfa Slab One*: title, colony names on the map, panel headers. Chunky poster slab like the lettering on mid-century wall maps, and it survives misregistration.
+  - *Atkinson Hyperlegible*: all panel text and numbers, min 16px. Panels are dense and read on a phone, so it was built for legibility at small sizes.
+- **UI home (the map sheet and its printed margins; panels are fold-out inserts of the same stock):**
+  - Resources: a top "legend band" printed in the map margin: each resource is a printed swatch plus a number. Read-only, so it can sit at the top of a phone. Changes count up over 400ms (ease-out) and the swatch re-inks (flashes to full layer, then settles).
+  - Actions: a bottom tab strip of printed tabs (Build, Export, Research, Codex, Ledger), all within thumb reach, 48px min tap target. New tabs are earned: a new tab is stamped in (drops 4px, squashes 10%, settles with overshoot). The strip grows as the game does.
+  - Panels: fold-out inserts that slide up from the tab strip and unfold along 2 printed crease lines (each fold 180ms, easeOutCubic, staggered). Their shadow is a halftone dot band offset 6px down-right, never a box-shadow or blur. Graphs are printed in halftone bars and overprinted moss/mustard/brick lines.
+  - Score: no score. Prosperity is the colony's name on the map, set larger in Alfa Slab as it grows, plus the legend band totals.
+  - Season clock: a printed compass rose in the top-right map margin whose needle turns once per season. Tapping it pauses.
+  - Setbacks (raid, famine, lost route): the hit tiles get a brick 45° halftone hatch that fades as they recover. No hearts, no health bar.
+- **Title, pause, end:**
+  - Title: the whole map sheet seen zoomed out, with "Echo Colonies" in a printed cartouche in the bottom-left margin. Tap anywhere: the camera dives (700ms, easeInOutCubic) to the landing hex and a ship counter slides ashore. No "Start Game" button.
+  - Pause: tap the compass. The map folds shut along its centre crease (300ms) to show its printed back: Resume / Settings / Codex as lines of type, plus a small inset of the world.
+  - No game-over (no fail state). The end of a run is the Echo reset, which uses the signature moment below.
+- **Motion:** all easing (easeOutCubic for UI, easeOutBack for things landing). Anticipation: buildings dip 8% before they rise to 110% and settle (follow-through). Ships ease out of port, bob ±1.5px on a 2s sine, and ease into the dock. Pan and zoom have inertia.
+  - **Signature moment, "the reprint":** when a neighbour changes because of what you export, a printed squeegee line sweeps across its territory (900ms). Behind it the tiles re-ink in their new layer colours, misregistration settles from 6px down to 1.5px, and the new silhouettes (scholars' towers, armed walls) pop up with overshoot. The Echo reset uses the same sweep in mustard over your old colony, which then reads as a neighbour.
+- **Sound mood (silent v1):** wooden counters on a table, paper being unfolded, a harbour bell, soft marimba that adds a voice per echo colony.
+- **Approved exceptions to banned defaults:** traditional city-builder / 4X panels and menus over the map (human direction, Change Requests). They still follow the rules here: same stock and inks, fold-out motion, halftone shadows, no glassmorphism or box-shadow cards.
 
 ## Milestones  (owner: Producer, human approves)
 - [ ] M1 core verb playable with placeholder art that is already in-medium
