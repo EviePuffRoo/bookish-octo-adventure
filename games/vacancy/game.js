@@ -52,20 +52,71 @@ addEventListener('resize', resize); resize();
   r.position.z = -5.5; scene.add(r);
 })();
 
-// ---- Counter (3D object, UI home; dials arrive in M2) ----
-const hudCanvas = document.createElement('canvas'); hudCanvas.width = 720; hudCanvas.height = 240;
-const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,200,120,1)'); g.addColorStop(0.5, 'rgba(232,137,43,0.5)'); g.addColorStop(1, 'rgba(232,137,43,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+// ---- Counter: the front desk (UI home). 3D objects; dials, key tag and register card are canvas textures ----
+['20px Rye', '20px "Special Elite"'].forEach(f => document.fonts && document.fonts.load(f).catch(() => {}));
+const mkTex = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, x: c.getContext('2d') }; };
+const basic = (color, extra) => new THREE.MeshBasicMaterial(Object.assign({ color }, extra));
+const faceTex = mkTex(640, 256), tagTex = mkTex(128, 184), cardTex = mkTex(540, 350);
+const desk = { pm: { x: 1, v: 0 }, ps: { x: 0.2, v: 0 }, cs: { x: 1, v: 0 }, ss: { x: 0, v: 0 }, flag: { x: 0, v: 0 }, tag: { x: 0, v: 0 },
+               clack: 0, jarShown: 0, tagKey: '' };
 (function buildCounter() {
   const g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 3), new THREE.MeshBasicMaterial({ color: WALNUT }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 3), basic(WALNUT));
   box.position.set(0, COUNTER_TOP - 1.2, 0.3); g.add(box);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.16, 3.1), new THREE.MeshBasicMaterial({ color: mix(WALNUT, CREAM, 0.3) }));
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.16, 3.1), basic(mix(WALNUT, CREAM, 0.3)));
   lip.position.set(0, COUNTER_TOP, 0.3); g.add(lip);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
-  face.position.set(0, COUNTER_TOP - 1.2, 1.81); g.add(face);
+  // chess clock: walnut case, brass trim, two plungers
+  const clock = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.5, 0.8), basic(mix(WALNUT, LEAD, 0.25)));
+  clock.position.set(0, -4.5, 2.0); g.add(clock);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.07, 0.9), basic(BRASS)); trim.position.set(0, -3.74, 2.0); g.add(trim);
+  const dface = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.28), new THREE.MeshBasicMaterial({ map: faceTex.t })); dface.position.set(0, -4.5, 2.41); g.add(dface);
+  desk.plungers = [-1, 1].map(sx => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.3, 0.55), basic(sx < 0 ? BRICK : BRASS)); p.position.set(sx * 1.0, -3.6, 2.0); g.add(p); return p; });
+  // key tag, swings from the clock's corner
+  desk.tagPivot = new THREE.Group(); desk.tagPivot.position.set(1.52, -3.9, 2.5);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.89), new THREE.MeshBasicMaterial({ map: tagTex.t, transparent: true }));
+  tag.position.y = -0.46; desk.tagPivot.add(tag); g.add(desk.tagPivot);
+  // mason jar of glow
+  const jar = new THREE.Group(); jar.position.set(-2.5, -3.0, 1.2);
+  jar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 16), basic(CREAM, { transparent: true, opacity: 0.22 })));
+  const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.78, 16), basic(AMBER)); fill.geometry.translate(0, 0.39, 0);
+  fill.position.y = -0.39; fill.scale.y = 0.1; jar.add(fill); desk.fill = fill;
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.12, 16), basic(BRASS)); lid.position.y = 0.5; jar.add(lid);
+  const jarGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
+  jarGlow.position.z = 0.5; jar.add(jarGlow); desk.jarGlow = jarGlow;
+  g.add(jar);
+  desk.stream = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), basic(AMBER)); desk.stream.position.set(-2.5, -2.0, 1.4); desk.stream.visible = false; g.add(desk.stream);
+  // postcard rack: one card per motel
+  const rack = new THREE.Group(); rack.position.set(2.55, -3.1, 1.2);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.06), basic(mix(WALNUT, CREAM, 0.15))); back.position.set(0, 0.1, -0.2); rack.add(back);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.5), basic(WALNUT)); base.position.y = -0.3; rack.add(base);
+  const skies = [[AMBER, BRICK], [BRICK, LEAD], [SAGE, AMBER], [CREAM, SAGE]];
+  desk.cards = skies.map((s, i) => {
+    const t = mkTex(96, 64), x = t.x;
+    x.fillStyle = s[0]; x.fillRect(0, 0, 96, 40); x.fillStyle = s[1]; x.beginPath(); x.moveTo(0, 64); x.lineTo(0, 40); x.lineTo(30, 30); x.lineTo(60, 42); x.lineTo(96, 34); x.lineTo(96, 64); x.fill();
+    x.fillStyle = CREAM; x.beginPath(); x.arc(70, 16, 8, 0, 7); x.fill(); x.strokeStyle = LEAD; x.lineWidth = 5; x.strokeRect(0, 0, 96, 64);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ map: t.t }));
+    m.position.set(-0.12 + i * 0.1, -0.06 + i * 0.11, -0.12 + i * 0.07); m.rotation.z = (i - 1.5) * 0.06; rack.add(m); return m; });
+  g.add(rack);
+  // specimen board on the wall behind the desk
+  const bt = mkTex(150, 190), bx = bt.x;
+  bx.fillStyle = WALNUT; bx.fillRect(0, 0, 150, 190); bx.fillStyle = mix(CREAM, WALNUT, 0.15); bx.fillRect(10, 10, 130, 170);
+  [[75, 55, true], [75, 105, false], [75, 150, false]].forEach(([cx, cy, on]) => {
+    bx.strokeStyle = LEAD; bx.lineWidth = 3; bx.fillStyle = on ? AMBER : 'rgba(43,29,42,0.12)';
+    for (const d of [-1, 1]) { bx.beginPath(); bx.moveTo(cx, cy); bx.lineTo(cx + d * 40, cy - 16); bx.lineTo(cx + d * 46, cy + 6); bx.lineTo(cx + d * 24, cy + 20); bx.closePath(); bx.fill(); if (on) bx.stroke(); }
+    bx.fillStyle = LEAD; bx.fillRect(cx - 3, cy - 10, 6, 28);
+  });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.95), new THREE.MeshBasicMaterial({ map: bt.t })); board.position.set(-2.85, -1.75, -0.8); scene.add(board);
+  // register card (slides out of the drawer at the end)
+  desk.card = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), new THREE.MeshBasicMaterial({ map: cardTex.t })); desk.card.visible = false; g.add(desk.card);
   scene.add(g);
-  // pole stub
-  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2, 0.45), new THREE.MeshBasicMaterial({ color: mix(LEAD, SAGE, 0.2) }));
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2, 0.45), basic(mix(LEAD, SAGE, 0.2)));
   pole.position.set(0, SIGN.bottom - 0.9, -0.3); scene.add(pole);
 })();
 
@@ -86,12 +137,6 @@ for (let i = 0; i < 8; i++) {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; paneTextures.push(t);
 }
-const glowTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,200,120,1)'); g.addColorStop(0.5, 'rgba(232,137,43,0.5)'); g.addColorStop(1, 'rgba(232,137,43,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
-})();
 
 // ---- Sign ----
 let sign = null;
@@ -162,7 +207,7 @@ function buildSign() {
     const hl = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), hiMat); hl.position.set(j.x - 0.04, j.y + 0.04, 0.14); group.add(hl);
   }
   scene.add(group);
-  sign = { group, joints, panes, litCount: 0, shudder: 0 };
+  sign = { group, joints, panes, litCount: 0, shudder: 0, noAt: 0, dim: 1 };
 }
 
 // ---- Moth: small leaded pieces ----
@@ -209,25 +254,31 @@ function updateWire(show, a, b, slackTarget, dt) {
 }
 
 // ---- Game state ----
-const S = { mode: 'free', clock: START_CLOCK, chain: 0, lastLit: -99, joint: null, L: 2, foldT: 0, releaseT: 9, overT: 0,
-            p: new THREE.Vector2(0, 0.5), v: new THREE.Vector2(1.5, 0), holding: false, time: 0, runs: 0, glow: 0, paused: false };
+const store = { get: (k, d) => { try { return +localStorage.getItem('vacancy.' + k) || d; } catch (e) { return d; } },
+                set: (k, v) => { try { localStorage.setItem('vacancy.' + k, v); } catch (e) {} } };
+const S = { mode: 'title', titleT: 0, tapped: false, clock: START_CLOCK, chain: 0, best: 0, lastLit: -99, joint: null, L: 2, foldT: 0, releaseT: 9, overT: 0,
+            p: new THREE.Vector2(-4.6, 1.6), v: new THREE.Vector2(0, 0), holding: false, time: 0, runs: 0, paused: false,
+            glow: store.get('glow', 0), motel: store.get('motel', 1), cardT: -1, fileT: 0, filing: false, feats: [], earned: 0, endLit: 0, endTotal: 24 };
+const TITLE_HOVER = { x: 0.4, y: 0.7 };
+desk.jarShown = S.glow;
 
 function newRun() {
   buildSign();
-  S.mode = 'free'; S.clock = START_CLOCK; S.chain = 0; S.joint = null; S.overT = 0;
-  S.p.set(0, 0.2); S.v.set(1.2, 1);
-  S.runs++;
+  S.mode = 'title'; S.titleT = 0; S.clock = START_CLOCK; S.chain = 0; S.best = 0; S.joint = null; S.overT = 0; S.cardT = -1; S.fileT = 0; S.filing = false;
+  S.lastLit = -99; S.p.set(-4.6, 1.6); S.v.set(0, 0);
+  S.runs++; desk.cs.x = 1; desk.ss.x = 0;
 }
 newRun();
 
 // ---- Input: one button (pointer, touch, Space) ----
+function tap() { S.tapped = true; }
 function hold(v) { S.holding = v; if (!v) release(); }
-addEventListener('pointerdown', e => { e.preventDefault(); hold(true); });
+addEventListener('pointerdown', e => { e.preventDefault(); tap(); hold(true); });
 addEventListener('pointerup', () => hold(false));
 addEventListener('pointercancel', () => hold(false));
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) hold(true); } });
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { tap(); hold(true); } } });
 addEventListener('keyup', e => { if (e.code === 'Space') hold(false); });
-addEventListener('blur', () => { S.paused = true; S.holding = false; release(); });
+addEventListener('blur', () => { S.paused = true; S.tapped = false; S.holding = false; release(); });
 addEventListener('focus', () => { S.paused = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) S.paused = true; else S.paused = false; });
 
@@ -247,18 +298,36 @@ function lightPane(p) {
   p.lit = true; p.litAt = S.time; sign.litCount++;
   S.chain = (S.time - S.lastLit < 2.6) ? S.chain + 1 : 1;
   S.lastLit = S.time;
+  S.best = Math.max(S.best, S.chain); desk.clack = 1; desk.tag.v += (Math.random() < 0.5 ? -1 : 1) * 5;
   S.clock += 0.8 + 0.3 * Math.min(S.chain, 8);
-  if (sign.litCount === sign.panes.length) { S.clock += 8; sign.shudder = 1; setTimeout(() => S.mode !== 'over' && newRun(), 900); }
+  if (sign.litCount === sign.panes.length) { S.clock += 8; sign.shudder = 1; sign.noAt = S.time; S.glow += 10; S.motel++; store.set('glow', S.glow); store.set('motel', S.motel); setTimeout(() => S.mode !== 'over' && newRun(), 2200); }
 }
 
 // ---- Update ----
+function endRun() {
+  S.mode = 'over'; S.overT = 0; S.cardT = -1.8; S.fileT = 0; S.filing = false; S.joint = null; S.holding = false; S.overFrom = S.p.clone();
+  S.endLit = sign.litCount; S.endTotal = sign.panes.length; S.earned = sign.litCount + S.best;
+  S.feats = []; if (S.endLit >= 1) S.feats.push('FIRST LIGHT'); if (S.best >= 5) S.feats.push('CHAIN OF 5'); if (S.endLit >= S.endTotal / 2) S.feats.push('HALF A SIGN');
+  S.glow += S.earned; store.set('glow', S.glow);
+}
 function update(dt) {
   S.time += dt;
+  const tapped = S.tapped; S.tapped = false;
+  if (S.mode === 'title') {
+    S.titleT += dt;
+    const k = ease3((S.titleT - 1.2) / 2.2), t = S.titleT;
+    const nx = -4.6 + (TITLE_HOVER.x + 4.6) * k, ny = 1.6 + (TITLE_HOVER.y - 1.6) * k + 0.35 * Math.sin(t * 9) * (1 - k) + 0.08 * Math.sin(t * 3) * k;
+    S.v.set((nx - S.p.x) / dt, (ny - S.p.y) / dt); S.p.set(nx, ny);
+    if (!tapped) return;
+    S.p.set(TITLE_HOVER.x, TITLE_HOVER.y); S.v.set(0, 0); S.mode = 'free'; S.releaseT = 9;   // the first tap is the first tether
+  }
   if (S.mode === 'over') {
-    S.overT += dt;
-    S.v.y -= GRAVITY * 0.4 * dt; S.v.x *= 0.96; S.p.addScaledVector(S.v, dt);
-    if (S.p.y < FLOOR_Y) { S.p.y = FLOOR_Y; S.v.set(0, 0); }
-    if (S.overT > 3.2) newRun();
+    S.overT += dt; S.cardT += dt;
+    const k = ease3(S.overT / 1.6);
+    S.p.set(S.overFrom.x + (0 - S.overFrom.x) * k * 0.6 + Math.sin(S.overT * 3) * 0.25 * (1 - k), S.overFrom.y + (FLOOR_Y - S.overFrom.y) * k);
+    S.v.set(Math.cos(S.overT * 3) * 0.3 * (1 - k), -2 * (1 - k));
+    if (S.filing) { S.fileT += dt; if (S.fileT > 0.5) newRun(); }
+    else if (tapped && S.cardT > 1.0) { S.filing = true; S.fileT = 0; }
     return;
   }
   if (S.holding && S.mode === 'free') {
@@ -296,11 +365,13 @@ function update(dt) {
   S.clock -= dt * (S.mode === 'tether' ? 0.25 : 1);
   // pane under the moth lights
   for (const p of sign.panes) if (!p.lit && pointInPoly(S.p, p.poly)) lightPane(p);
-  if (S.clock <= 0) { S.clock = 0; S.mode = 'over'; S.overT = 0; S.glow += sign.litCount; S.joint = null; S.v.set(0, 0); S.holding = false; }
+  if (S.clock <= 0) { S.clock = 0; endRun(); }
 }
 
 // ---- Visuals ----
-function visuals(dt) {
+function visuals(dt, rdt) {
+  sign.dim += ((S.paused ? 0.4 : 1) - sign.dim) * Math.min(1, rdt * 5);
+  const dim = sign.dim;
   // panes: neon strike, two flickers then solid (180ms)
   for (const p of sign.panes) {
     let k = 0;
@@ -308,10 +379,11 @@ function visuals(dt) {
       const t = (S.time - p.litAt) * 1000;
       k = t < 180 ? ([1, 0.1, 1, 0.1, 1, 1][Math.min(5, Math.floor(t / 30))]) : 1;
     }
-    p.mesh.material.color.copy(UNLIT).lerp(LIT, k);
-    p.glow.material.opacity = k * 0.55;
+    p.mesh.material.color.copy(UNLIT).lerp(LIT, k).multiplyScalar(dim);
+    p.glow.material.opacity = k * 0.55 * dim;
   }
   sign.shudder = Math.max(0, sign.shudder - dt * 2.2);
+  drawBanner(dim);
   sign.group.rotation.z = Math.sin(S.time * 55) * 0.012 * sign.shudder;
 
   // moth
@@ -322,14 +394,14 @@ function visuals(dt) {
   let open;
   if (S.mode === 'folding') open = 1 - (S.foldT / FOLD_MS) * 0.85;       // anticipation: wings fold before latching
   else if (S.mode === 'tether') open = 0.15 + 0.1 * Math.abs(Math.sin(S.time * 6));
-  else if (S.mode === 'over') open = 0.3;
+  else if (S.mode === 'over') open = 0.15 + 0.25 * Math.max(0, 1 - S.overT / 1.6);
   else {
     const flap = 0.55 + 0.45 * Math.cos(S.time * 26);
     const snap = S.releaseT < 0.25 ? easeOutBack(S.releaseT / 0.25) : 1;
     open = S.releaseT < 0.25 ? 0.15 + 0.85 * snap : flap;
   }
   wingL.scale.x = -open; wingR.scale.x = open;
-  glowSprite.material.opacity = 0.35 + 0.25 * Math.sin(S.time * 4);
+  glowSprite.material.opacity = (0.35 + 0.25 * Math.sin(S.time * 4)) * dim;
 
   // wire
   if (S.mode === 'tether' || S.mode === 'folding') {
@@ -345,39 +417,135 @@ function visuals(dt) {
   camera.lookAt(camera.position.x * 0.3, -0.1, 0);
 }
 
-// ---- Counter readout (placeholder, in-world; full UI in M2) ----
-let hudTimer = 0;
-function drawHud() {
-  const x = hudCanvas.getContext('2d'), W = hudCanvas.width, H = hudCanvas.height;
-  x.clearRect(0, 0, W, H);
-  x.fillStyle = mix(WALNUT, LEAD, 0.3); x.fillRect(40, 30, 640, 170);
-  x.strokeStyle = BRASS; x.lineWidth = 5; x.strokeRect(40, 30, 640, 170);
-  // MOTH dial
-  const dial = (cx, label, frac, txt) => {
-    x.fillStyle = CREAM; x.beginPath(); x.arc(cx, 115, 62, 0, 7); x.fill();
-    x.strokeStyle = LEAD; x.lineWidth = 4; x.stroke();
-    x.strokeStyle = BRICK; x.lineWidth = 9; x.beginPath(); x.arc(cx, 115, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, frac)); x.stroke();
-    x.fillStyle = LEAD; x.textAlign = 'center'; x.font = `26px ${FONT_BODY}`; x.fillText(txt, cx, 124);
-    x.font = `15px ${FONT_BODY}`; x.fillText(label, cx, 154);
-  };
-  dial(170, 'MOTH', Math.min(1, S.clock / START_CLOCK), S.clock.toFixed(0));
-  dial(360, 'SIGN', sign.litCount / sign.panes.length, `${sign.litCount}/${sign.panes.length}`);
-  // key tag with chain count
-  x.fillStyle = BRASS; x.beginPath(); x.roundRect(480, 60, 170, 110, 10); x.fill();
-  x.fillStyle = LEAD; x.textAlign = 'center'; x.font = `18px ${FONT_BODY}`; x.fillText('CHAIN', 565, 92);
-  x.font = `54px ${FONT_DISPLAY}`; x.fillText(String(S.chain), 565, 150);
-  if (S.mode === 'over') { x.fillStyle = CREAM; x.font = `28px ${FONT_DISPLAY}`; x.fillText('FLAG FALLS', 360, 24); }
-  hudTex.needsUpdate = true;
+// ---- Desk drawing + animation (all UI lives here) ----
+const spring = (s, target, dt, k = 150, d = 9) => { s.v += ((target - s.x) * k - s.v * d) * dt; s.x += s.v * dt; };
+const ease3 = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+
+function drawDial(x, cx, cy, label, frac, sector, txt) {
+  const r = 84;
+  x.fillStyle = BRASS; x.beginPath(); x.arc(cx, cy, r + 7, 0, 7); x.fill();
+  x.fillStyle = CREAM; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+  const a = -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, frac));
+  if (sector) { x.fillStyle = mix(AMBER, CREAM, 0.35); x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r - 6, -Math.PI / 2, a); x.closePath(); x.fill(); }
+  else { x.strokeStyle = BRICK; x.lineWidth = 9; x.beginPath(); x.arc(cx, cy, r - 10, -Math.PI / 2 + Math.PI * 2 * 0.8, Math.PI * 1.5); x.stroke(); }
+  x.strokeStyle = LEAD; x.lineWidth = 3;
+  for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; x.beginPath(); x.moveTo(cx + Math.cos(t) * (r - 4), cy + Math.sin(t) * (r - 4)); x.lineTo(cx + Math.cos(t) * (r - 15), cy + Math.sin(t) * (r - 15)); x.stroke(); }
+  x.fillStyle = LEAD; x.textAlign = 'center'; x.font = `17px ${FONT_BODY}`; x.fillText(label, cx, cy + 34); x.font = `15px ${FONT_BODY}`; x.fillText(txt, cx, cy + 56);
+  x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 22), cy + Math.sin(a) * (r - 22)); x.stroke();
+  x.beginPath(); x.arc(cx, cy, 8, 0, 7); x.fill();
+}
+function drawFace() {
+  const x = faceTex.x; x.clearRect(0, 0, 640, 256);
+  x.fillStyle = mix(WALNUT, LEAD, 0.3); x.fillRect(0, 0, 640, 256);
+  x.strokeStyle = BRASS; x.lineWidth = 6; x.strokeRect(5, 5, 630, 246);
+  drawDial(x, 165, 135, 'MOTH', desk.cs.x, false, Math.ceil(S.clock) + 's');
+  drawDial(x, 475, 135, 'SIGN', desk.ss.x, true, `${sign.litCount}/${sign.panes.length}`);
+  // the flag on the MOTH dial: falls when the time is out
+  x.save(); x.translate(165 - 14, 135 - 98); x.rotate(Math.max(0, desk.flag.x) * 1.5);
+  x.fillStyle = BRICK; x.strokeStyle = LEAD; x.lineWidth = 3; x.fillRect(0, -16, 30, 16); x.strokeRect(0, -16, 30, 16); x.restore();
+  faceTex.t.needsUpdate = true;
+}
+function drawTag(n) {
+  const x = tagTex.x; x.clearRect(0, 0, 128, 184);
+  x.fillStyle = BRASS; x.strokeStyle = LEAD; x.lineWidth = 5; x.beginPath(); x.roundRect(8, 24, 112, 152, 22); x.fill(); x.stroke();
+  x.fillStyle = LEAD; x.beginPath(); x.arc(64, 44, 8, 0, 7); x.fill();
+  x.strokeStyle = COPPER; x.lineWidth = 4; x.beginPath(); x.arc(64, 14, 12, 0, 7); x.stroke();
+  x.textAlign = 'center'; x.font = `16px ${FONT_BODY}`; x.fillText('CHAIN', 64, 82);
+  x.font = `62px ${FONT_DISPLAY}`; x.fillText(String(n), 64, 150);
+  tagTex.t.needsUpdate = true;
+}
+function drawCard(t) {
+  const x = cardTex.x, W = 540, H = 350;
+  x.fillStyle = CREAM; x.fillRect(0, 0, W, H);
+  x.strokeStyle = LEAD; x.lineWidth = 4; x.strokeRect(8, 8, W - 16, H - 16);
+  x.textAlign = 'center'; x.fillStyle = BRICK; x.font = `34px ${FONT_DISPLAY}`; x.fillText('GUEST REGISTER', W / 2, 62);
+  x.fillStyle = LEAD; x.font = `16px ${FONT_BODY}`; x.fillText(`MOTEL No. ${S.motel}   -   ONE DUSK`, W / 2, 90);
+  x.lineWidth = 2; x.beginPath(); x.moveTo(30, 104); x.lineTo(W - 30, 104); x.stroke();
+  const lines = [`PANES LIT ...... ${S.endLit}/${S.endTotal}`, `BEST CHAIN ..... ${S.best}`, `GLOW EARNED .... +${S.earned}`];
+  let n = Math.floor(Math.max(0, t) * 55); x.textAlign = 'left'; x.font = `25px ${FONT_BODY}`;
+  lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, n)); n -= l.length + 4; x.fillText(s, 40, 146 + i * 40); });
+  x.textAlign = 'center';
+  if (!S.feats.length && t > 1.4) { x.font = `18px ${FONT_BODY}`; x.fillText('NO FEATS THIS DUSK. THE LIGHT WAS ON, THOUGH.', W / 2, 290); }
+  S.feats.forEach((f, i) => {
+    const st = 1.4 + i * 0.35; if (t < st) return;
+    const k = Math.min(1, (t - st) / 0.18), sc = 1.7 - 0.7 * k;
+    x.save(); x.translate(100 + i * 170, 285); x.rotate(-0.12 + i * 0.1); x.scale(sc, sc); x.globalAlpha = k;
+    x.strokeStyle = BRICK; x.fillStyle = BRICK; x.lineWidth = 4; x.strokeRect(-72, -26, 144, 52);
+    x.font = `17px ${FONT_DISPLAY}`; x.fillText(f, 0, 6); x.restore();
+  });
+  if (t > 1.0 && !S.filing && Math.sin(t * 5) > -0.3) { x.fillStyle = LEAD; x.font = `15px ${FONT_BODY}`; x.fillText('TAP TO FILE IT IN THE DRAWER', W / 2, 336); }
+  cardTex.t.needsUpdate = true;
+}
+function animateDesk(dt) {
+  const over = S.mode === 'over', pausedNow = S.paused;
+  const run = S.mode === 'free' || S.mode === 'tether' || S.mode === 'folding';
+  desk.clack = Math.max(0, desk.clack - dt * 3.5);
+  const c = Math.sin(Math.min(1, desk.clack) * Math.PI * 0.5);
+  let tm = 0.85, ts = 0.85;
+  if (pausedNow) tm = ts = 0.5; else if (over) { tm = 0.0; ts = 1; } else if (run) { tm = 1 - 0.65 * c; ts = 0.2 + 0.65 * c; }
+  spring(desk.pm, tm, dt, 260, 16); spring(desk.ps, ts, dt, 260, 16);
+  desk.plungers[0].position.y = -3.76 + 0.2 * desk.pm.x; desk.plungers[1].position.y = -3.76 + 0.2 * desk.ps.x;
+  spring(desk.cs, Math.min(1, S.clock / START_CLOCK), dt, 140, 9);   // the hand ticks back with overshoot
+  spring(desk.ss, sign.litCount / sign.panes.length, dt, 140, 9);
+  spring(desk.flag, over ? 1 : 0, dt, 90, 8);
+  spring(desk.tag, 0, dt, 70, 2.4); desk.tagPivot.rotation.z = desk.tag.x;
+  const ch = (S.time - S.lastLit < 2.6) ? S.chain : 0;
+  if (String(ch) !== desk.tagKey) { desk.tagKey = String(ch); drawTag(ch); }
+  drawFace();
+  // jar
+  const pouring = over && S.cardT > 1.0 && desk.jarShown < S.glow - 0.05;
+  if (pouring) desk.jarShown = Math.min(S.glow, desk.jarShown + dt * 22);
+  else if (!over) desk.jarShown = S.glow;
+  desk.fill.scale.y = Math.max(0.06, 0.1 + 0.9 * Math.min(1, desk.jarShown / 200));
+  desk.jarGlow.material.opacity = 0.2 + 0.5 * Math.min(1, desk.jarShown / 200) + (pouring ? 0.25 : 0);
+  desk.stream.visible = pouring; if (pouring) { desk.stream.scale.y = 1.2; desk.stream.position.y = -2.0 + Math.sin(S.time * 40) * 0.02; }
+  desk.cards.forEach((m, i) => m.visible = i < Math.min(4, S.motel));
+  // register card
+  if (over && S.cardT > -0.01 || S.filing) {
+    desk.card.visible = true;
+    const p = ease3(S.cardT / 0.7) * (1 - Math.pow(Math.min(1, S.fileT / 0.45), 3));
+    desk.card.position.set(0, -4.6 + 3.65 * p, 1.0 + 1.6 * p); desk.card.rotation.z = -0.03 * p;
+    drawCard(S.cardT);
+  } else desk.card.visible = false;
 }
 
+// ---- The motel sign's banner: VACANCY buzzes on letter by letter; NO ignites on completion ----
+const banner = mkTex(880, 300);
+const bannerMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.5), new THREE.MeshBasicMaterial({ map: banner.t }));
+bannerMesh.position.set(0, 4.55, -0.25); scene.add(bannerMesh);
+let bannerKey = '';
+const FLICK = [1, 0.1, 1, 0.1, 1, 1];
+function letterB(i) {
+  if (S.mode !== 'title') return 1;
+  const t = (S.titleT - (0.5 + i * 0.33)) * 1000; if (t < 0) return 0;
+  return t < 180 ? FLICK[Math.min(5, Math.floor(t / 30))] : 1;
+}
+function drawBanner(dim) {
+  const word = 'VACANCY', bs = [...word].map((_, i) => letterB(i));
+  const noB = sign.noAt > 0 ? (S.time - sign.noAt < 0.2 ? 0.1 : 1) : 0;
+  const key = bs.join() + noB + dim.toFixed(2); if (key === bannerKey) return; bannerKey = key;
+  const x = banner.x; x.clearRect(0, 0, 880, 300);
+  x.fillStyle = mix(LEAD, BRICK, 0.2); x.fillRect(0, 0, 880, 300); x.strokeStyle = LEAD; x.lineWidth = 16; x.strokeRect(8, 8, 864, 284);
+  x.strokeStyle = CREAM; x.lineWidth = 2; x.strokeRect(18, 18, 844, 264);
+  const letter = (ch, cx, cy, size, b) => {
+    b *= dim; x.font = `${size}px ${FONT_DISPLAY}`; x.textAlign = 'center';
+    x.save(); x.shadowColor = AMBER; x.shadowBlur = 36 * b;
+    x.fillStyle = mix(mix(BRICK, LEAD, 0.72), mix(BRICK, AMBER, 0.15), b); x.fillText(ch, cx, cy);
+    if (b > 0.3) { x.shadowBlur = 0; x.strokeStyle = mix(BRICK, CREAM, b * 0.8); x.lineWidth = 2.5; x.strokeText(ch, cx, cy); } x.restore();
+  };
+  letter('NO', 130, 100, 70, noB);
+  x.font = `128px ${FONT_DISPLAY}`; const adv = 112, x0 = 440 - adv * 3;
+  [...word].forEach((ch, i) => letter(ch, x0 + i * adv, 245, 128, bs[i]));
+  banner.t.needsUpdate = true;
+}
 // ---- Loop ----
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!S.paused) update(dt);
-  visuals(S.paused ? 0 : dt);
-  hudTimer -= dt; if (hudTimer <= 0) { hudTimer = 0.1; drawHud(); }
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!S.paused) update(rdt);
+  visuals(S.paused ? 0 : rdt, rdt);
+  animateDesk(rdt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

@@ -1,5 +1,5 @@
 # Vacancy
-Status: building M1
+Status: M2 done
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You're a moth swinging around a motel's stained-glass sign, lighting every pane before your chess clock runs out, one motel at a time down an endless highway.
@@ -29,7 +29,7 @@ Status: building M1
 
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable with placeholder art that is already in-medium
-- [ ] M2 UI home + title/end as in-world moments
+- [x] M2 UI home + title/end as in-world moments
 - [ ] M3 juice, sound, polish; vendor three.module.js into assets/ so the game runs offline (human-approved CR)
 
 ## Change Requests  (anyone appends; only the human resolves)
