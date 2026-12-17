@@ -29,6 +29,18 @@ Status: pitch
   - Grain: one cached offscreen noise layer (1px specks, spruce at 6% alpha, plus 30 larger 3–6px ink voids where the layer "missed" the stock) laid over everything.
   - Buildings, units and ships are chunky 2-layer silhouettes (a mustard or brick body, then a spruce key-line layer), like printed counters. No emoji, no plain circles/squares.
   - Sea: spruce halftone getting denser away from the coast. Routes are dashed spruce lines (6px dash, 4px gap) that crawl slowly when goods are moving.
+- **Zoom levels (3 bands; cross-fade 250ms between bands, never pop):**
+  - *Far (whole map):* board-game read. Flat regions per terrain, coastlines, rivers, mountain ridgelines as a spruce zigzag, routes, colony names in Alfa Slab. Buildings collapse into one colony counter per settlement.
+  - *Mid (a region):* halftone contour lines on hills; forest as clusters of 3–7 tree silhouettes; farmland as striped plots in moss; resource markers (ore seam, fish shoal, quarry, clay pit) as small 2-layer counters on their hex. Every building shows as its own counter.
+  - *Near (your colony):* each hex is a small illustrated scene. Buildings show roofs, chimneys, windows, docks and scaffolding, and each upgrade tier adds visible parts (tier 2 adds a storey or wing, tier 3 a flag, crane or tower). Worker and cart counters walk the paths between buildings.
+  - Detail per tile is cached to an offscreen canvas per zoom band and redrawn only when the tile changes, so phones stay smooth.
+- **Geography rules:**
+  - Hexes are the logic grid only. Coasts, rivers and cliffs are drawn as smooth curves (noise-offset paths through hex edges), not straight hex edges.
+  - Elevation (0–4 per hex) drives contour count (one line per level) and halftone density on slopes. Mountains are level 4 with a ridgeline and a darker key line.
+  - Rivers run downhill from high hexes to the sea, widening 1px per hex joined. Fords and bridges are drawn where routes cross.
+  - Terrain shows under buildings: a mine sits on a hillside with contours running behind it, a dock sits on a curve of coast, a farm takes the stripe pattern of its field.
+  - Resources sit where geography says: ore in hills, fish off coasts and river mouths, timber in forest, clay at riverbanks.
+- **Asset scope:** buildings are drawn as code paths (or hand-made SVG in `assets/` if the human supplies them). Aim for 20–30 building types across the early milestones. M1 needs only the landing camp, 3–4 buildings and one or two neighbours, at all three zoom bands.
 - **Palette (mood: 1950s Danish school wall maps, reprinted on a riso):**
   - `#EDE4CC` oat stock: paper, map ground, panel ground
   - `#2E5E5A` spruce ink: sea, key lines, all text (6.4:1 on oat)
