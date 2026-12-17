@@ -1,2 +1,4 @@
+@font-face { font-family: 'Rye'; src: url(assets/r05XGLJT86YDFg.ttf) format('truetype'); }
+@font-face { font-family: 'Special Elite'; src: url(assets/XLYgIZbkc4JPUL5CVArUVL0nhnc.ttf) format('truetype'); }
 html, body { margin: 0; height: 100%; background: #2B1D2A; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 #c { display: block; width: 100vw; height: 100vh; }

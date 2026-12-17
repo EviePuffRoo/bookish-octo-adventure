@@ -1,5 +1,6 @@
-// Classic script (module scripts are blocked on file://); three.js comes in through the import map.
-import('three').then(THREE => {
+// Classic script (module scripts are blocked on file://); three.js is vendored in assets/ (three.min.js is the same r160 build as three.module.js).
+(function () {
+const THREE = window.THREE;
 
 // ---- Palette & type (GAME.md Look & UI) ----
 const LEAD = '#2B1D2A', AMBER = '#E8892B', BRICK = '#C8473A', SAGE = '#7A8C6A', CREAM = '#F3D9A4';
@@ -270,8 +271,50 @@ function newRun() {
 }
 newRun();
 
+
+// ---- Sound (WebAudio): transformer hum, neon buzz per pane, chess-clock clack, clunk ----
+const AU = { ctx: null, master: null, hum: null };
+function audioInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = AU.ctx = new C(); AU.master = ctx.createGain(); AU.master.gain.value = 0.6; AU.master.connect(ctx.destination);
+    const hg = AU.hum = ctx.createGain(); hg.gain.value = 0.0; hg.connect(AU.master);
+    [60, 120, 180].forEach((f, i) => { const o = ctx.createOscillator(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = [0.05, 0.03, 0.012][i]; o.connect(g); g.connect(hg); o.start(); });
+  } catch (e) { AU.ctx = null; }
+}
+function noiseBuf() {
+  if (AU.nb) return AU.nb; const n = AU.ctx.sampleRate * 0.5, b = AU.ctx.createBuffer(1, n, AU.ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return AU.nb = b;
+}
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime + delay, o = AU.ctx.createOscillator(), g = AU.ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(freq, dur, vol, delay = 0) {
+  if (!AU.ctx) return; const t = AU.ctx.currentTime + delay, s = AU.ctx.createBufferSource(), f = AU.ctx.createBiquadFilter(), g = AU.ctx.createGain();
+  s.buffer = noiseBuf(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 3; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(AU.master); s.start(t); s.stop(t + dur + 0.02);
+}
+const sfx = {
+  clack() { noise(2400, 0.05, 0.5); tone('square', 900, 300, 0.04, 0.12); noise(1200, 0.07, 0.35, 0.09); },
+  buzz(i) { const f = 220 * Math.pow(2, [0, 2, 4, 7, 9, 12][i % 6] / 12) * (i > 11 ? 2 : 1); tone('sawtooth', f, f * 0.98, 0.18, 0.07); tone('square', f * 2, f * 2, 0.06, 0.04, 0.03); noise(5000, 0.08, 0.08); },
+  latch() { tone('triangle', 520, 380, 0.07, 0.12); },
+  fling() { noise(1800, 0.18, 0.12); tone('sine', 300, 700, 0.14, 0.05); },
+  clunk() { tone('sine', 90, 35, 0.5, 0.7); noise(300, 0.25, 0.5); tone('sawtooth', 110, 110, 0.9, 0.08, 0.1); },
+  fall() { tone('triangle', 260, 70, 0.7, 0.18); noise(600, 0.2, 0.2, 0.55); },
+  file() { noise(900, 0.15, 0.25); },
+};
+function audioFrame(dt) {
+  if (!AU.ctx) return;
+  const target = S.paused ? 0 : (S.mode === 'title' ? 0.4 : 0.9) * sign.dim;
+  AU.hum.gain.value += (target - AU.hum.gain.value) * Math.min(1, dt * 4);
+  if (S.paused && AU.ctx.state === 'running') AU.ctx.suspend(); else if (!S.paused && AU.ctx.state === 'suspended') AU.ctx.resume();
+}
+
 // ---- Input: one button (pointer, touch, Space) ----
-function tap() { S.tapped = true; }
+function tap() { S.tapped = true; audioInit(); }
 function hold(v) { S.holding = v; if (!v) release(); }
 addEventListener('pointerdown', e => { e.preventDefault(); tap(); hold(true); });
 addEventListener('pointerup', () => hold(false));
@@ -289,7 +332,7 @@ function nearestJoint() {
 }
 function release() {
   if (S.mode === 'tether' || S.mode === 'folding') {
-    if (S.mode === 'tether') { S.v.multiplyScalar(1.18); S.releaseT = 0; }
+    if (S.mode === 'tether') { S.v.multiplyScalar(1.18); S.releaseT = 0; sfx.fling(); kick(0.03); }
     S.mode = 'free'; S.joint = null;
   }
 }
@@ -298,14 +341,14 @@ function lightPane(p) {
   p.lit = true; p.litAt = S.time; sign.litCount++;
   S.chain = (S.time - S.lastLit < 2.6) ? S.chain + 1 : 1;
   S.lastLit = S.time;
-  S.best = Math.max(S.best, S.chain); desk.clack = 1; desk.tag.v += (Math.random() < 0.5 ? -1 : 1) * 5;
+  S.best = Math.max(S.best, S.chain); desk.clack = 1; sfx.clack(); sfx.buzz(sign.litCount); kick(0.05); desk.tag.v += (Math.random() < 0.5 ? -1 : 1) * 5;
   S.clock += 0.8 + 0.3 * Math.min(S.chain, 8);
-  if (sign.litCount === sign.panes.length) { S.clock += 8; sign.shudder = 1; sign.noAt = S.time; S.glow += 10; S.motel++; store.set('glow', S.glow); store.set('motel', S.motel); setTimeout(() => S.mode !== 'over' && newRun(), 2200); }
+  if (sign.litCount === sign.panes.length) { S.clock += 8; sign.shudder = 1; sign.noAt = S.time; sign.ripple = { t0: S.time, x: S.p.x, y: S.p.y }; kick(0.35); setTimeout(sfx.clunk, 120); S.glow += 10; S.motel++; store.set('glow', S.glow); store.set('motel', S.motel); setTimeout(() => S.mode !== 'over' && newRun(), 2200); }
 }
 
 // ---- Update ----
 function endRun() {
-  S.mode = 'over'; S.overT = 0; S.cardT = -1.8; S.fileT = 0; S.filing = false; S.joint = null; S.holding = false; S.overFrom = S.p.clone();
+  sfx.fall(); S.mode = 'over'; S.overT = 0; S.cardT = -1.8; S.fileT = 0; S.filing = false; S.joint = null; S.holding = false; S.overFrom = S.p.clone();
   S.endLit = sign.litCount; S.endTotal = sign.panes.length; S.earned = sign.litCount + S.best;
   S.feats = []; if (S.endLit >= 1) S.feats.push('FIRST LIGHT'); if (S.best >= 5) S.feats.push('CHAIN OF 5'); if (S.endLit >= S.endTotal / 2) S.feats.push('HALF A SIGN');
   S.glow += S.earned; store.set('glow', S.glow);
@@ -327,7 +370,7 @@ function update(dt) {
     S.p.set(S.overFrom.x + (0 - S.overFrom.x) * k * 0.6 + Math.sin(S.overT * 3) * 0.25 * (1 - k), S.overFrom.y + (FLOOR_Y - S.overFrom.y) * k);
     S.v.set(Math.cos(S.overT * 3) * 0.3 * (1 - k), -2 * (1 - k));
     if (S.filing) { S.fileT += dt; if (S.fileT > 0.5) newRun(); }
-    else if (tapped && S.cardT > 1.0) { S.filing = true; S.fileT = 0; }
+    else if (tapped && S.cardT > 1.0) { S.filing = true; S.fileT = 0; sfx.file(); }
     return;
   }
   if (S.holding && S.mode === 'free') {
@@ -337,7 +380,7 @@ function update(dt) {
   if (S.mode === 'folding') {
     S.foldT += dt * 1000;
     if (S.foldT >= FOLD_MS) {
-      S.mode = 'tether';
+      S.mode = 'tether'; sfx.latch(); kick(0.02);
       S.L = Math.max(0.7, Math.hypot(S.joint.x - S.p.x, S.joint.y - S.p.y));
       sagSpring.x = 0.5; sagSpring.v = 0;
     }
@@ -368,6 +411,20 @@ function update(dt) {
   if (S.clock <= 0) { S.clock = 0; endRun(); }
 }
 
+// ---- Juice: camera shake, moth trail, completion ripple ----
+let shake = 0; const kick = a => { shake = Math.min(0.4, shake + a); };
+const trail = [];
+for (let i = 0; i < 12; i++) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.position.z = 0.25; scene.add(m); trail.push({ m, age: 9 });
+}
+let trailI = 0, trailAcc = 0;
+function updateTrail(dt) {
+  trailAcc += dt;
+  if (trailAcc > 0.03 && (S.mode === 'free' || S.mode === 'tether') && S.v.length() > 2) { trailAcc = 0; const t = trail[trailI++ % trail.length]; t.age = 0; t.m.position.x = S.p.x; t.m.position.y = S.p.y; }
+  for (const t of trail) { t.age += dt; const k = Math.max(0, 1 - t.age / 0.4); t.m.material.opacity = k * 0.35 * sign.dim; t.m.scale.setScalar(0.4 + k * 0.8); }
+}
+
 // ---- Visuals ----
 function visuals(dt, rdt) {
   sign.dim += ((S.paused ? 0.4 : 1) - sign.dim) * Math.min(1, rdt * 5);
@@ -380,10 +437,15 @@ function visuals(dt, rdt) {
       k = t < 180 ? ([1, 0.1, 1, 0.1, 1, 1][Math.min(5, Math.floor(t / 30))]) : 1;
     }
     p.mesh.material.color.copy(UNLIT).lerp(LIT, k).multiplyScalar(dim);
-    p.glow.material.opacity = k * 0.55 * dim;
+    let rip = 0;
+    if (sign.ripple) { const c = p.mesh.position, px = (p.poly[0].x + p.poly[2].x) / 2, py = (p.poly[0].y + p.poly[2].y) / 2;
+      const d = Math.hypot(px - sign.ripple.x, py - sign.ripple.y), w = (S.time - sign.ripple.t0) * 9 - d; rip = Math.max(0, 1 - Math.abs(w) / 1.4) * 0.6; }
+    p.mesh.material.color.addScalar(rip * 0.25);
+    p.glow.material.opacity = (k * 0.55 + rip) * dim;
   }
   sign.shudder = Math.max(0, sign.shudder - dt * 2.2);
   drawBanner(dim);
+  updateTrail(dt);
   sign.group.rotation.z = Math.sin(S.time * 55) * 0.012 * sign.shudder;
 
   // moth
@@ -414,6 +476,8 @@ function visuals(dt, rdt) {
   camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 3);
   camera.position.y += (cy - camera.position.y) * Math.min(1, dt * 3);
   camera.position.z = camDist;
+  shake = Math.max(0, shake - dt * 1.6);
+  camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
   camera.lookAt(camera.position.x * 0.3, -0.1, 0);
 }
 
@@ -546,8 +610,9 @@ function frame(now) {
   if (!S.paused) update(rdt);
   visuals(S.paused ? 0 : rdt, rdt);
   animateDesk(rdt);
+  audioFrame(rdt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
 window.__vacancy = S;
-});
+})();
