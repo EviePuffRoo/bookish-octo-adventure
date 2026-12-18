@@ -97,7 +97,8 @@ the one they need.
   - [x] M4 mute: a small hand bell on the plinth NE corner (pairs with sundial SE, ledger SW); tap muffles all sound with an eased swing, tap again rings it; tap target ≥44px; muted state saved. Regrowth is now 75s (done). Plus M3 playtest fixes: idle life and feedback that shows in still frames (villagers walking, wind in grass, carried items, a response to every tap); ledger buttons and REST label ≥44px; move the Hall label so it doesn't cover the Hall.
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
   - [x] M1 charter pegs + carving at Hall L2 (30s, +25%); refinery workshop + pallet; save/load for the new state.
-  - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history. Plus P2 M1 playtest fixes: charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; move the Hall label off the Hall; ledger buttons ≥44px; shrink BELL/REST labels; tighten framing so the map fills more of portrait.
+  - [ ] M1b P2 M1 playtest fixes: (1) charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; (2) move the Hall label off the Hall, ledger buttons ≥44px, shrink BELL/REST labels; (3) tighten framing so the map fills more of portrait.
+  - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
