@@ -44,7 +44,32 @@ the one they need.
 - **first-tile** (P1): Hands. Villagers placed on hexes gather grain, timber and stone; adjacency bonuses; surplus stacks. → `systems/first-tile.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
-- 
+- **Medium: a lit museum relief model.** The hex map is a real-textured diorama
+  on a limestone plinth. Hexes are instanced bevelled prisms (2% gaps, no grid
+  lines; bevels catch the light). Top faces use CC0 PBR textures at ≤1024px. The plinth's cut edge shows soil strata
+  (foreshadows P6). One low warm sun (35°) casts the only shadows;
+  hemisphere fill; ACES tone mapping; distant edges fade into
+  limestone-coloured fog, never a vignette.
+- **Palette** (mood: late-afternoon limestone farms):
+  `#D9CBB0` limestone (plinth, carved UI) · `#5B4632` loam (all text ink) ·
+  `#C8963E` straw ochre (selection, accents) · `#7E8B5E` lichen (positive,
+  growth) · `#4F5F6B` slate (sky fill, shadows, disabled).
+- **Fonts:** *IM Fell English SC* for carved labels and the title: reads as chiselled
+  survey-map engraving. *Alegreya* (old-style figures) for numbers
+  and small text: legible at 14px on a phone. Both OFL, vendored woff2 in `assets/fonts/`,
+  drawn to canvas textures on in-world surfaces.
+- **UI home:** the plinth rim. Stock = three carved drum counters on the south
+  rim (screen bottom) that roll like an odometer plus real piles at the
+  storehouse. No health or timer: the sun's arc is the clock. Title is carved
+  into the plinth's front face. Pause = a sundial on the SE corner: tap and the
+  sun sinks to dusk in 1.2s, lanterns light, villagers sit; tap again for dawn.
+  Save/export = a ledger book on the SW corner that lifts and opens toward the
+  camera. No game-over (Pillar 4).
+- **Feel:** everything eases; villagers crouch before walking and settle after.
+  Gathering yields carried items (sheaf, log, stone), never particle bursts.
+- **Signature moment, every session:** the camera starts level with the carved
+  title, then cranes up over the plinth edge as the sun rises, and a wind ripple
+  runs through the grass from the Hall outward (2.4s).
 
 ## Tech  (owner: Producer)
 - Real 3D in **three.js r187** (vendored in `lib/three/`, with GLTFLoader).

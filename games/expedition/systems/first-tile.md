@@ -46,3 +46,19 @@ through `step()`.
 Choosing an export, cultures, trade, Reforms UI (P2). The Fold and maturity
 (P3). Research, units, conflict (P4). Underground, sea, air (P6). Onboarding and
 sound come in M3 of this phase.
+
+## UI  (owner: /style)
+- **Select a hex:** it lifts 0.12 units (ease-out-back, 220ms); only its bevel
+  glows ochre. Idle villagers turn their heads to it; tap one and they crouch,
+  then walk with a tool on the shoulder.
+- **Build/act menu = pegs.** Options stand on the neighbouring hexes as 40%-scale
+  miniatures (farm, house, axe for "clear", "raze") with a wooden stake tag
+  carved with cost and adjacency %. Unaffordable pegs are pale limestone. Tap a
+  peg: scaffold rises, then the building settles with a small bounce. Same-kind
+  neighbours nod when the bonus applies.
+- **Hall:** its foundation stone shows the next level's cost. Upgrading rolls the
+  dry-stone boundary wall outward one ring to the new build radius.
+- **Surplus stacks:** overflow piles on the hex beside the storehouse, tied with
+  ochre cord, growing in visible steps.
+- **Hunger:** no icon. Granary pile empties; villagers slump and walk at half
+  speed.
