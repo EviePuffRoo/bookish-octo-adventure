@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested
+Status: building M3
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -92,7 +92,7 @@ the one they need.
 - **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
   - [x] M1 map + settlement drawn in-medium, tap to gather and to build one building
   - [x] M2 three resources, upgrade chain, UI home in place, save/load; vendor IM Fell English SC + Alegreya woff2 (Fontsource via npm/jsdelivr) in assets/fonts/ with @font-face; replace canvas terrain textures with CC0 1K PBR sets from Poly Haven / ambientCG (both reachable), listed in assets/CREDITS.md. Keep code-built models. Plus M1 playtest fixes: stock counters and labels ≥44px, legible, unclipped; frame the map to fill portrait (no empty sky band, whole plinth visible); plinth strata + bevels; a visible response to every gather and build tap.
-  - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md). Plus M2 playtest fixes: frame the map to fill more of portrait; small labels (REST, /50 caps, Hall) and sundial/book tap targets ≥44px; visible gather and build feedback; idle life (villagers moving, wind).
+  - [x] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md). Plus M2 playtest fixes: frame the map to fill more of portrait; small labels (REST, /50 caps, Hall) and sundial/book tap targets ≥44px; visible gather and build feedback; idle life (villagers moving, wind).
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
@@ -119,6 +119,7 @@ the one they need.
 - [builder] Portrait width caps the plinth at ~412px, so the 37-hex map fills only ~55% of screen height; the rest is gallery floor (PBR gravel, no sky) → consider a taller map or a tighter plinth in a later phase. **Resolved (human): accepted.**
 - [builder] first-tile.md forest regrowth is not built (cleared forest stays plain) and demolish takes a flat 3s → confirm or schedule for M3. **Resolved (human): flat 3s raze accepted; forest regrowth goes into M3.**
 - [critic] M2 floor is flat ochre sand and the top band is empty → acceptable? **Resolved (human): sand is fine.**
+- [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-18 (M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 3. Carved plinth,

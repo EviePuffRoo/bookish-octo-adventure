@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
   inReach, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+import { initAudio, sfx } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, PLINTH, CENTER_Z } from './world.js';
 
 const SAVE_KEY = 'expedition.save';
@@ -12,13 +13,14 @@ state = state || newState();
 const act = a => { state = step(state, a); };
 const world = createWorld(canvas, state);
 const { camera, renderer } = world;
+world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
-const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 56, dist: 40, minD: 14, maxD: 70 };
+const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 60, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
   const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
-  cam.dist = Math.max(PLINTH.w / 2 * 1.06 / (t * Math.min(a, 1)), 12.6 / t);
+  cam.dist = Math.max(PLINTH.w / 2 * .97 / (t * Math.min(a, 1)), 11.4 / t);
   cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
 function onResize() { world.resize(); fitDist(); }
@@ -41,6 +43,7 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setNdc(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function groundHit() { const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), v = new THREE.Vector3(); return ray.ray.intersectPlane(pl, v); }
 canvas.addEventListener('pointerdown', e => {
+  initAudio();
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist }; if (drag) drag.moved = true; }
@@ -63,7 +66,7 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), cam.minD, cam.maxD); }, { passive: false });
 
 const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY); };
-const TAP_R = 44; // px, generous so corner props are easy to hit
+const TAP_R = 50; // px, generous so corner props are easy to hit
 
 async function doExport() {
   const str = serialize(state); save();
@@ -85,30 +88,30 @@ function tap(e) {
     if (hit && hit.uv) {
       const cx = hit.uv.x * PAGE.w, cy = (1 - hit.uv.y) * PAGE.h;
       for (const [name, [x, y, w, h]] of Object.entries(PAGE.buttons)) if (cx >= x && cx <= x + w && cy >= y && cy <= y + h) {
-        if (name === 'export') doExport(); else if (name === 'import') doImport(); else ledger = false; return; }
+        if (name === 'export') doExport(); else if (name === 'import') doImport(); else { ledger = false; sfx.page(); } return; }
       return;
     }
     ledger = false; return;
   }
-  if (screenDist(LEDGER_POS, e) < TAP_R) { ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
-  if (screenDist(SUNDIAL_POS, e) < TAP_R) { act({ type: 'pause' }); return; }
+  if (screenDist(LEDGER_POS, e) < TAP_R) { sfx.page(); ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
+  if (screenDist(SUNDIAL_POS, e) < TAP_R) { act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
-    if (!o.afford) { world.shakePegs(clock); return; }
-    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); refreshPegs(); return;
+    if (!o.afford) { world.shakePegs(clock); sfx.deny(); return; }
+    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.action.type === 'clear') sfx.crouch(); refreshPegs(); return;
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
     const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock);
     if (selected && ['meadow', 'forest', 'rock'].includes(hexAt(state, selected.q, selected.r).terrain)) {
-      act({ type: 'assign', id, q: selected.q, r: selected.r }); world.pulse(selected.q, selected.r, clock);
+      act({ type: 'assign', id, q: selected.q, r: selected.r }); world.pulse(selected.q, selected.r, clock); sfx.crouch();
     }
     return;
   }
   const p = groundHit(); if (!p) return;
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
-  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); }
+  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); }
   refreshPegs();
 }
 
@@ -137,11 +140,31 @@ function refreshPegs() {
   world.showPegs(opts.map((o, i) => { const sp = spots[i % spots.length]; return { ...o, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
 }
 
+// First-session onboarding lives in the world: a breathing ring shows the next obvious move, and vanishes once the player does it.
+function hintFor(s) {
+  if (s.hexes.some(h => h.building) || s.paused) return null;
+  const work = s.villagers.some(v => v.target);
+  const sel = selected && hexAt(s, selected.q, selected.r);
+  const meadow = s.hexes.find(h => h.terrain === 'meadow' && inReach(s, h)) || s.hexes.find(h => h.terrain === 'meadow');
+  if (!work) {
+    if (sel && ['meadow', 'forest', 'rock'].includes(sel.terrain)) return { villager: s.villagers.findIndex(v => v.task === 'idle') };
+    return { hex: meadow };
+  }
+  if (canAfford(s, 'farm')) {
+    if (sel && sel.terrain === 'meadow' && inReach(s, sel)) return { pegs: true };
+    return { hex: meadow };
+  }
+  return null;
+}
+let nextGust = INTRO + 20, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
+  if (!introRip && clock > INTRO - 1.0) { introRip = true; world.ripple(clock); sfx.gust(); }
+  if (clock > nextGust && !state.paused) { nextGust = clock + 24 + Math.random() * 14; world.ripple(clock); sfx.gust(); }
+  world.setHint(clock > INTRO ? hintFor(state) : null);
   const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); }
   duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }

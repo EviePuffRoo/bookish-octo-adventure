@@ -1,0 +1,51 @@
+// Synthesised sound (WebAudio), no asset files. Starts on the first touch. Quiet by design.
+let ctx = null, master = null, windGain = null, noiseBuf = null;
+
+export function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // low, slow wind bed
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 140; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+    windGain = ctx.createGain(); windGain.gain.value = 0.05; src.connect(f); f.connect(windGain); windGain.connect(master); src.start();
+  } catch (e) { ctx = null; }
+}
+
+function tone(freq, dur, type = 'sine', vol = 0.2, when = 0, slideTo = null) {
+  if (!ctx) return; const t = ctx.currentTime + when;
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, freq, q, vol, when = 0, type = 'bandpass') {
+  if (!ctx) return; const t = ctx.currentTime + when;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+
+export const sfx = {
+  select() { tone(520, .12, 'sine', .12, 0, 400); },
+  crouch() { tone(260, .1, 'triangle', .1, 0, 200); },
+  deny() { tone(150, .18, 'square', .06, 0, 110); },
+  gather(res) {
+    if (res === 'timber') { tone(210, .09, 'triangle', .22, 0, 120); noise(.05, 1800, 1, .08); }
+    else if (res === 'stone') { tone(1250, .14, 'sine', .12); tone(1880, .1, 'sine', .06, .01); noise(.03, 4000, 2, .08); }
+    else { noise(.16, 3000, .8, .1); tone(700, .08, 'sine', .05); }
+  },
+  land() { tone(880, .06, 'sine', .07, 0, 1100); }, // item reaches its counter drum
+  build() { tone(110, .25, 'triangle', .35, 0, 60); noise(.1, 700, .8, .2); tone(330, .22, 'sine', .12, .5, 440); tone(495, .3, 'sine', .1, .62); },
+  raze() { noise(.35, 500, .6, .25); tone(90, .3, 'triangle', .25, 0, 50); },
+  upgrade() { [262, 330, 392, 523].forEach((f, i) => tone(f, .7, 'sine', .14, i * .11)); tone(65, 1, 'triangle', .2); },
+  regrow() { tone(392, .5, 'sine', .06, 0, 440); noise(.4, 2600, .6, .04); },
+  dusk() { tone(440, 1.1, 'sine', .1, 0, 220); tone(330, 1.2, 'sine', .07, .1, 165); if (windGain) windGain.gain.setTargetAtTime(0.015, ctx.currentTime, .3); },
+  dawn() { tone(262, 1, 'sine', .1, 0, 523); tone(392, 1, 'sine', .07, .1, 784); if (windGain) windGain.gain.setTargetAtTime(0.05, ctx.currentTime, .3); },
+  gust() { if (!ctx) return; const t = ctx.currentTime; windGain.gain.cancelScheduledValues(t); windGain.gain.setTargetAtTime(0.16, t, .6); windGain.gain.setTargetAtTime(0.05, t + 2.2, .9); },
+  page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
+};

@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 2;
+export const VERSION = 3;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -18,7 +18,7 @@ export const HALL = {
   1: { cap: 3, storage: 50, radius: 1, cost: null },
   2: { cap: 5, storage: 100, radius: 2, cost: { timber: 30, stone: 20, grain: 20 } },
   3: { cap: 7, storage: 200, radius: 3, cost: { timber: 60, stone: 50, grain: 40 } } };
-export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3;
+export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3, REGROW_T = 90;
 
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 export const key = (q, r) => q + ',' + r;
@@ -42,7 +42,12 @@ export function deserialize(str) {
   try {
     const s = JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))));
     if (!s || typeof s.version !== 'number' || s.version > VERSION || !Array.isArray(s.hexes) || s.hexes.length !== 37) return null;
-    if (s.version < 2) { s.paused = false; s.version = VERSION; }
+    if (s.version < 2) s.paused = false;
+    if (s.version < 3) { // cleared forests are the plain hexes that were not plain on the original map
+      const orig = newState().hexes;
+      for (const h of s.hexes) { const o = orig.find(x => x.q === h.q && x.r === h.r); if (o && o.terrain === 'forest' && h.terrain === 'plain') h.regrow = 0; }
+    }
+    s.version = VERSION;
     return s;
   } catch (e) { return null; }
 }
@@ -116,6 +121,10 @@ export function step(state, action) {
       h.razing -= dt;
       if (h.razing <= 0) { pay(s, COSTS[h.building], +1); h.building = null; h.level = 0; delete h.razing; delete h.builtAt; }
     }
+    for (const h of s.hexes) if (h.regrow != null && h.terrain === 'plain') { // forest regrows if left empty and unworked
+      if (h.building || s.villagers.some(v => v.at.q === h.q && v.at.r === h.r)) h.regrow = 0;
+      else if ((h.regrow += dt) >= REGROW_T) { h.terrain = 'forest'; h.regrow = 0; }
+    }
     for (const v of s.villagers) {
       if (v.carry) { v.carryT -= dt; if (v.carryT <= 0) v.carry = null; }
       if (v.task === 'crouch') { v.pre -= dt * slow; if (v.pre <= 0) { v.task = 'walk'; } }
@@ -133,7 +142,7 @@ export function step(state, action) {
         if (h.clear != null) {
           h.clear += dt * slow;
           if (h.clear >= CLEAR_T) {
-            h.terrain = 'plain'; delete h.clear; add(s, 'timber', CLEAR_PAY);
+            h.terrain = 'plain'; h.regrow = 0; delete h.clear; add(s, 'timber', CLEAR_PAY);
             for (const o of s.villagers) if (o.at.q === h.q && o.at.r === h.r && !o.next) { o.task = 'idle'; o.target = null; }
           }
           continue;

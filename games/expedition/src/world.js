@@ -17,9 +17,9 @@ export const easeOut = t => 1 - Math.pow(1 - t, 3);
 export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
-export const PLINTH = { w: 13.8, z0: -8.2, z1: 12.8, cap: 0.4 };
+export const PLINTH = { w: 13.2, z0: -7.2, z1: 12.8, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
-export const LEDGER_POS = new THREE.Vector3(-5.6, 0.2, 7.3), SUNDIAL_POS = new THREE.Vector3(5.6, 0.2, 7.3);
+export const LEDGER_POS = new THREE.Vector3(-5.1, 0.2, 7.5), SUNDIAL_POS = new THREE.Vector3(5.1, 0.2, 7.5);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
 export const PAGE = { w: 512, h: 698, buttons: { export: [56, 190, 400, 130], import: [56, 350, 400, 130], close: [56, 510, 400, 130] } };
@@ -206,7 +206,7 @@ export function createWorld(canvas, state) {
       g.fillStyle = PAL.loam; g.font = `700 138px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(String(base), cx, 174 - f * 160); g.fillText(String(base + 1), cx, 174 + 160 - f * 160);
       g.restore();
-      g.font = `400 44px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.8)'; g.textAlign = 'right'; g.fillText('/' + capShown, cx + 138, 250);
+      g.font = `700 68px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + capShown, cx + 136, 238);
     });
   });
   counters.position.z = .02; slab.add(counters);
@@ -238,12 +238,13 @@ export function createWorld(canvas, state) {
   assignSlots(state);
 
   // props per hex
-  const props = {}, buildingAnim = {}, nod = {}, treeFall = {};
+  const props = {}, buildingAnim = {}, nod = {}, treeFall = {}, treeGrow = {};
+  let onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null;
   state.hexes.forEach(h => {
     const p = hexPos(h.q, h.r), g = new THREE.Group(); g.position.set(p.x, TOP, p.z); scene.add(g);
     seed = 31 + h.q * 13 + h.r * 7;
     const trees = new THREE.Group(); trees.userData.trees = true; g.add(trees);
-    if (h.terrain === 'forest') for (let i = 0; i < 4; i++) {
+    if (h.terrain === 'forest' || h.regrow != null) for (let i = 0; i < 4; i++) {
       const t = new THREE.Group(), s = .7 + rnd() * .5;
       t.add(cyl(.05, .07, .3, M.wood, 0, .15, 0, 5));
       for (let j = 0; j < 2; j++) t.add(cone(.28 - j * .07, .5, M.leaf, 0, .45 + j * .28, 0, 6, 0));
@@ -255,22 +256,24 @@ export function createWorld(canvas, state) {
     }
     if (h.terrain === 'meadow') for (let i = 0; i < 14; i++) {
       const b = new THREE.Mesh(new THREE.ConeGeometry(.03, .18, 3), M.leaf);
-      b.position.set((rnd() - .5) * 1.4, .09, (rnd() - .5) * 1.3); g.add(b); b.userData.sway = rnd() * 6;
+      b.position.set((rnd() - .5) * 1.4, .09, (rnd() - .5) * 1.3); g.add(b); b.userData.sway = rnd() * 6; b.userData.hd = Math.hypot(p.x + b.position.x, p.z + b.position.z);
     }
+    if (h.terrain !== 'forest') trees.visible = false;
+    g.userData.hd = Math.hypot(p.x, p.z);
     props[key(h.q, h.r)] = g;
   });
   const hallM = makeHall(); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
   // foundation stone shows the next level's cost
-  const found = textPlane(512, 200, 2.3, .9, (g, w, h, s) => {
+  const found = textPlane(640, 240, 3.0, 1.12, (g, w, h, s) => {
     g.fillStyle = '#c9bb9c'; g.fillRect(0, 0, w, h); g.strokeStyle = PAL.loam; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
     const nl = s.hall.level + 1;
-    if (nl > 3) { carve(g, 'HALL III', w / 2, h / 2, 80); return; }
-    carve(g, 'HALL ' + ['', 'I', 'II', 'III'][nl], w / 2, 56, 70);
+    if (nl > 3) { carve(g, 'HALL III', w / 2, h / 2, 110); return; }
+    carve(g, 'HALL ' + ['', 'I', 'II', 'III'][nl], w / 2, 70, 104);
     const c = HALL[nl].cost, ok = costOk(s, c);
-    g.font = `700 50px ${FONT_NUM}`; g.fillStyle = ok ? PAL.lichen : PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(`${c.timber}t ${c.stone}s ${c.grain}g`, w / 2, 144);
+    g.font = `700 76px ${FONT_NUM}`; g.fillStyle = ok ? '#4d5a33' : PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${c.timber}t ${c.stone}s ${c.grain}g`, w / 2, 176);
   });
-  found.rotation.x = -1.0; found.position.set(hp.x, TOP + .16, hp.z + 1.28); scene.add(found); let foundSig = '';
+  found.rotation.x = -1.0; found.position.set(hp.x, TOP + .2, hp.z + 1.5); scene.add(found); let foundSig = '';
   // dry-stone wall: built at unit apothem, scaled out one ring per Hall level
   const wall = new THREE.Group(), WR = 2 / SQ3;
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, b = box(WR * 0.96, .16, .13, M.wall, Math.cos(a), TOP + .08, Math.sin(a)); b.rotation.y = -a + Math.PI / 2; wall.add(shadowed(b)); }
@@ -300,16 +303,16 @@ export function createWorld(canvas, state) {
   const pegs = new THREE.Group(); scene.add(pegs); let shake = -9;
 
   // sundial (pause) on the SE corner and ledger (save) on the SW corner
-  const sundial = new THREE.Group(); sundial.position.copy(SUNDIAL_POS); scene.add(sundial);
+  const sundial = new THREE.Group(); sundial.position.copy(SUNDIAL_POS); sundial.scale.setScalar(1.45); scene.add(sundial);
   sundial.add(cyl(.75, .85, .22, M.wall, 0, .11, 0, 24), cyl(.62, .62, .04, M.limeBox, 0, .24, 0, 24));
   const gn = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(-.5, .75)]), { depth: .06, bevelEnabled: false }), M.ochre);
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
-  const sdLabel = textPlane(256, 96, 1.7, .64, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, 56); });
-  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x, .16, SUNDIAL_POS.z + 1.25); scene.add(sdLabel); let sdTxt = '';
+  const sdLabel = textPlane(256, 96, 2.5, .94, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, 72); });
+  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x, .16, SUNDIAL_POS.z - 1.85); scene.add(sdLabel); let sdTxt = '';
   // ledger: the book lifts toward the camera and its page becomes the save menu
-  const book = new THREE.Group(); book.position.copy(LEDGER_POS); scene.add(book);
+  const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.45); scene.add(book);
   book.add(bevBox(1.2, .24, 1.6, .04, M.ochre));
   const pageMat = new THREE.MeshStandardMaterial({ roughness: .95 });
   const pageCanvas = document.createElement('canvas'); pageCanvas.width = PAGE.w; pageCanvas.height = PAGE.h;
@@ -338,6 +341,26 @@ export function createWorld(canvas, state) {
   });
   const lampLight = new THREE.PointLight('#ffb866', 0, 22, 1.6); lampLight.position.set(0, 3, 2); scene.add(lampLight);
 
+  // floating labels: carved plate that rises and fades ("+1", building names)
+  const floaters = [], fcache = {};
+  function floater(txt, pos, t, color = PAL.loam) {
+    let tx = fcache[txt + color];
+    if (!tx) {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = 'rgba(217,203,176,.94)'; g.beginPath(); g.roundRect(6, 6, 308, 116, 26); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
+      g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = 84; g.font = `700 ${f}px ${FONT_NUM}`;
+      while (g.measureText(txt).width > 270 && f > 30) { f -= 4; g.font = `700 ${f}px ${FONT_NUM}`; }
+      g.fillText(txt, 160, 68); tx = fcache[txt + color] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true }));
+    sp.scale.set(.01, .01, 1); sp.renderOrder = 11; sp.position.copy(pos); scene.add(sp); floaters.push({ sp, from: pos.clone(), t0: t });
+  }
+  // onboarding hints: a slow ochre breathing ring on a hex, or beneath a villager
+  const hintRing = new THREE.Mesh(new THREE.RingGeometry(S * .7, S * .88, 6), new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
+  hintRing.rotation.set(-Math.PI / 2, 0, Math.PI / 2); hintRing.renderOrder = 8; hintRing.visible = false; scene.add(hintRing);
+  const hintVill = new THREE.Mesh(new THREE.RingGeometry(.32, .42, 20), new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
+  hintVill.rotation.x = -Math.PI / 2; hintVill.renderOrder = 8; hintVill.visible = false; scene.add(hintVill);
+
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length);
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
@@ -349,12 +372,18 @@ export function createWorld(canvas, state) {
     }
     if (dirty) { capShown = HALL[s.hall.level].storage; lastS = s.hall.level; counters.userData.redraw(); }
     const fs = JSON.stringify([s.hall.level, s.stock]); if (fs !== foundSig) { foundSig = fs; found.userData.redraw(s); }
-    // terrain changes (forest cleared)
+    if (synced && lastLevel >= 0 && s.hall.level > lastLevel) onEvent('upgrade');
+    lastLevel = s.hall.level;
+    // terrain changes (forest cleared, forest regrown)
     const ts = s.hexes.map(h => h.terrain[0]).join('');
     if (ts !== terrSig) {
       const first = terrSig === ''; terrSig = ts; assignSlots(s);
-      if (!first) s.hexes.forEach(h => { const k = key(h.q, h.r); if (h.terrain === 'plain' && treeFall[k] === undefined && props[k].children[0]?.children.length) treeFall[k] = t; });
+      if (!first) s.hexes.forEach(h => { const k = key(h.q, h.r), tr = props[k].children[0];
+        if (h.terrain === 'plain' && treeFall[k] === undefined && tr?.visible && tr.children.length) { treeFall[k] = t; delete treeGrow[k]; }
+        if (h.terrain === 'forest' && tr && !tr.visible && tr.children.length) { delete treeFall[k]; treeGrow[k] = t; tr.visible = true; tr.rotation.z = 0; tr.scale.setScalar(.001); onEvent('regrow'); }
+      });
     }
+    for (const k in treeGrow) { const a = Math.min(1, (t - treeGrow[k]) / 1.6), tr = props[k].children[0]; tr.scale.setScalar(Math.max(.001, easeOutBack(a))); if (a >= 1) { tr.scale.setScalar(1); delete treeGrow[k]; } }
     for (const k in treeFall) { const a = Math.min(1, (t - treeFall[k]) / .7); const tr = props[k].children[0]; tr.scale.setScalar(Math.max(.001, 1 - easeInOut(a))); tr.rotation.z = a * .6; if (a >= 1) tr.visible = false; }
     // hex lift
     for (const h of s.hexes) {
@@ -377,7 +406,7 @@ export function createWorld(canvas, state) {
     // buildings
     for (const h of s.hexes) {
       const k = key(h.q, h.r); let a = buildingAnim[k];
-      if (a && (!h.building || a.kind !== h.building)) { scene.remove(a.mesh); delete buildingAnim[k]; a = null; }
+      if (a && (!h.building || a.kind !== h.building)) { scene.remove(a.mesh); delete buildingAnim[k]; a = null; if (synced && !h.building) onEvent('raze'); }
       if (h.building && !a) {
         const m = makeMini(h.building), p = hexPos(h.q, h.r);
         m.position.set(p.x, TOP + (lift[k] || 0), p.z); scene.add(m);
@@ -385,6 +414,7 @@ export function createWorld(canvas, state) {
         for (const [x, z] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) sc.add(cyl(.03, .03, .8, M.wood, x, .4, z, 5));
         m.add(shadowed(sc));
         a = buildingAnim[k] = { mesh: m, scaffold: sc, t0: t, kind: h.building };
+        if (synced) { onEvent('build'); pulse(h.q, h.r, t, '#7E8B5E'); floater(BUILDINGS[h.building].label, new THREE.Vector3(p.x, TOP + 1.5, p.z), t); }
         for (const [dq, dr] of DIRS) { const n = hexAt(s, h.q + dq, h.r + dr); if (n && n.building === h.building) nod[key(n.q, n.r)] = t + 0.5; }
       }
       if (a) {
@@ -396,7 +426,9 @@ export function createWorld(canvas, state) {
         if (a.mesh.userData.sails) a.mesh.userData.sails.rotation.z = t * (s.paused ? 0 : .8);
       }
       if (h.clear != null) { const g = props[k]; g.children[0].rotation.z = Math.sin(t * 20) * .04 * (h.clear / 6); }
-      if (h.terrain === 'meadow') props[k].children.forEach(c => { if (c.userData.sway !== undefined) c.rotation.z = Math.sin(t * 1.6 + c.userData.sway) * 0.12; });
+      const wv = d => { const x = d - (t - ripT) * 3.2; return t - ripT < 3.4 ? Math.exp(-x * x / 2.4) : 0; };
+      if (h.terrain === 'meadow') props[k].children.forEach(c => { if (c.userData.sway !== undefined) c.rotation.z = Math.sin(t * 1.6 + c.userData.sway) * (.12 + .08 * Math.sin(t * .4 + c.userData.sway * .3)) + wv(c.userData.hd) * .75; });
+      else if (h.terrain === 'forest' && treeGrow[k] === undefined && props[k].children[0].visible && h.clear == null) props[k].children[0].children.forEach((c, j) => { c.rotation.z = Math.sin(t * 1.1 + j * 1.9 + h.q) * .02 + wv(props[k].userData.hd) * .14; });
     }
     // surplus stacks beside the storehouse
     const sp = hexPos(0, 1), spx = { grain: -.55, timber: 0, stone: .55 };
@@ -415,14 +447,18 @@ export function createWorld(canvas, state) {
     // villagers
     s.villagers.forEach((v, i) => {
       const m = vill[i], d = m.userData, vs = vstate[i], hp0 = hexPos(v.at.q, v.at.r);
-      let x = hp0.x, z = hp0.z, bob = 0, tx = null;
+      let x = hp0.x, z = hp0.z, bob = 0, tx = null, wander = null;
       const atHall = v.at.q === 0 && v.at.r === 0 && !v.next && v.task === 'idle';
       const ang = i * 2.1 + 0.5;
       if (v.next) { const np = hexPos(v.next.q, v.next.r), e = easeInOut(v.t); x += (np.x - x) * e; z += (np.z - z) * e; tx = [np.x - hp0.x, np.z - hp0.z]; bob = Math.abs(Math.sin(v.t * Math.PI * 2)) * .06; }
-      else if (atHall) { x += Math.cos(ang) * .95; z += Math.sin(ang) * .95 + .2; }
-      else { x += Math.cos(ang) * .3; z += Math.sin(ang) * .3; }
+      else {
+        const idle = v.task === 'idle' && !s.paused, ph = t * .33 + i * 1.7, a2 = ang + (idle ? .42 * Math.sin(ph) : 0), r0 = atHall ? .95 : .3;
+        x += Math.cos(a2) * r0; z += Math.sin(a2) * r0 + (atHall ? .2 : 0);
+        if (idle) { const da = Math.cos(ph); if (Math.abs(da) > .25) { wander = Math.atan2(-Math.sin(a2) * Math.sign(da), Math.cos(a2) * Math.sign(da)); bob = Math.abs(Math.sin(t * 4.2 + i)) * .035; } }
+      }
       const tgt = v.target ? hexPos(v.target.q, v.target.r) : null;
       if (tx) vs.face = Math.atan2(tx[0], tx[1]); else if (tgt && !atHall) vs.face = Math.atan2(tgt.x - x, tgt.z - z);
+      else if (wander !== null && !(sel && v.task === 'idle' && atHall)) vs.face = wander;
       else if (sel) { const sp2 = hexPos(sel.q, sel.r); vs.face = Math.atan2(sp2.x - x, sp2.z - z); }
       const df = ((vs.face - m.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.rotation.y += df * Math.min(1, dt * 8);
       const hung = s.stock.grain <= 0;
@@ -438,6 +474,7 @@ export function createWorld(canvas, state) {
       if (v.carry && vs.carry !== v.carry) { // a unit lands: the carried item arcs to its counter drum
         const k = ['grain', 'timber', 'stone'].indexOf(v.carry), f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), v.carry === 'timber' ? M.wood : v.carry === 'stone' ? M.stone : M.thatch);
         scene.add(shadowed(f)); fliers.push({ m: f, from: new THREE.Vector3(x, TOP + .8, z), to: drumWorld(k), t0: t });
+        onEvent('gather', v.carry); floater('+1', new THREE.Vector3(x, TOP + .95, z), t, v.carry === 'grain' ? '#6f5a1c' : v.carry === 'stone' ? '#4F5F6B' : PAL.loam);
       }
       vs.carry = v.carry;
       const fl = flags[i], on = !!v.target && v.task !== 'idle';
@@ -446,7 +483,7 @@ export function createWorld(canvas, state) {
     });
     for (let i = fliers.length - 1; i >= 0; i--) {
       const f = fliers[i], a = (t - f.t0) / .8;
-      if (a >= 1) { scene.remove(f.m); fliers.splice(i, 1); continue; }
+      if (a >= 1) { scene.remove(f.m); fliers.splice(i, 1); onEvent('land'); continue; }
       const e = easeInOut(a); f.m.position.lerpVectors(f.from, f.to, e); f.m.position.y += Math.sin(a * Math.PI) * 2.2; f.m.rotation.y = a * 6; f.m.scale.setScalar(1 - a * .5);
     }
     for (let i = pulses.length - 1; i >= 0; i--) {
@@ -454,14 +491,27 @@ export function createWorld(canvas, state) {
       if (a >= 1) { scene.remove(p.m); p.m.geometry.dispose(); p.m.material.dispose(); pulses.splice(i, 1); continue; }
       p.m.scale.setScalar(.8 + easeOut(a) * 1.0); p.m.material.opacity = 1 - a;
     }
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      const f = floaters[i], a = (t - f.t0) / 1.1;
+      if (a >= 1) { scene.remove(f.sp); f.sp.material.dispose(); floaters.splice(i, 1); continue; }
+      const grow = easeOutBack(Math.min(1, a / .2)); f.sp.scale.set(1.9 * grow, .76 * grow, 1);
+      f.sp.position.set(f.from.x, f.from.y + easeOut(a) * .9, f.from.z); f.sp.material.opacity = a < .65 ? 1 : 1 - (a - .65) / .35;
+    }
+    // onboarding hint rings
+    const hx = hint && hint.hex, pulseA = .5 + .5 * Math.sin(t * 3.2);
+    hintRing.visible = !!hx && !s.paused;
+    if (hx) { const p = hexPos(hx.q, hx.r); hintRing.position.set(p.x, TOP + .03, p.z); hintRing.scale.setScalar(.92 + pulseA * .12); hintRing.material.opacity = .45 + pulseA * .5; }
+    const hv = hint && hint.villager != null ? vill[hint.villager] : null;
+    hintVill.visible = !!hv && !s.paused;
+    if (hv) { hintVill.position.set(hv.position.x, hv.position.y + .03, hv.position.z); hintVill.scale.setScalar(1 + pulseA * .35); hintVill.material.opacity = .5 + pulseA * .5; }
     // pegs pop-in, and a shake when unaffordable
-    pegs.children.forEach(p => { const a = Math.min(1, (t - p.userData.t0) / .3); p.scale.setScalar(Math.max(.001, easeOutBack(a))); p.rotation.z = t - shake < .4 && !p.userData.peg.afford ? Math.sin((t - shake) * 40) * .12 * (1 - (t - shake) / .4) : 0; });
+    pegs.children.forEach(p => { const a = Math.min(1, (t - p.userData.t0) / .3); p.scale.setScalar(Math.max(.001, easeOutBack(a))); p.scale.multiplyScalar(hint && hint.pegs && p.userData.peg.afford ? 1 + .08 * Math.sin(t * 6) : 1); p.rotation.z = t - shake < .4 && !p.userData.peg.afford ? Math.sin((t - shake) * 40) * .12 * (1 - (t - shake) / .4) : 0; });
     // sundial and ledger
     const txt = s.paused ? 'DAWN' : 'REST'; if (txt !== sdTxt) { sdTxt = txt; sdLabel.userData.redraw(txt); }
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
-    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1 + lo * 4); book.rotation.x = lo * 0.49; // tilts toward the camera
+    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.45 + lo * 3.55); book.rotation.x = lo * 0.49; // tilts toward the camera
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device'); }
-    book.userData.open = lo;
+    book.userData.open = lo; synced = true;
   }
 
   function showPegs(list, t) {
@@ -480,6 +530,7 @@ export function createWorld(canvas, state) {
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
+  const ripple = t => { ripT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { renderer, scene, camera, hopVillager, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { renderer, scene, camera, hopVillager, ripple, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
