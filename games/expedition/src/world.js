@@ -322,10 +322,11 @@ export function createWorld(canvas, state) {
       const glow = phase === 'glow', dim = phase === 'sunk';
       g.fillStyle = glow ? '#e1bb70' : dim ? '#b6a98c' : '#d6c8a6'; g.fillRect(0, 0, w, h);
       g.strokeStyle = glow ? 'rgba(120,80,20,.7)' : 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-      if (phase === 'sealed') { engrave(g, 'HALL II', w / 2, h / 2 + 4, 104); g.fillStyle = 'rgba(91,70,50,.3)'; g.fillRect(40, h / 2 - 62, w - 80, 4); g.fillRect(40, h / 2 + 64, w - 80, 4); return; }
-      relief(g, k, 140, h / 2, 130, dim ? .6 : 1);
+      const sealed = phase === 'sealed';
+      relief(g, k, 140, h / 2, 130, dim || sealed ? .6 : 1);
       let f = 80; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(PNAME[k]).width > 270 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-      engrave(g, PNAME[k], 390, h / 2 + 6, f);
+      engrave(g, PNAME[k], 390, h / 2 + (sealed ? -22 : 6), f);
+      if (sealed) engrave(g, 'HALL II', 390, h / 2 + 52, 40);
     });
     face.rotation.x = -Math.PI / 2; face.position.y = .004; face.material.emissive = new THREE.Color(PAL.ochre); face.material.emissiveIntensity = 0; slabG.add(face);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, 1.1, PANEL.d + .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .35; hit.userData.kind = k; grp.add(hit);
@@ -374,7 +375,7 @@ export function createWorld(canvas, state) {
     const rope = new THREE.Group(); rope.position.set(1.05, .2, 0); rope.add(cyl(.012, .012, 1, M.dark, 0, -.5, 0, 4)); const blk = box(.3, .2, .26, M.wall, 0, -1, 0); rope.add(blk); boom.add(rope); g.add(boom);
     g.userData = { boom, rope, blk }; rfs.mason = shadowed(g); }
   const rfRoot = new THREE.Group(); rfRoot.position.set(sitePos.x, TOP + .12, sitePos.z); scene.add(rfRoot);
-  for (const k in rfs) { rfs[k].visible = false; rfRoot.add(rfs[k]); } rfRoot.visible = false; rfRoot.scale.setScalar(.001);
+  for (const k in rfs) { rfs[k].visible = false; rfs[k].scale.set(1.5, 1, 1.5); rfRoot.add(rfs[k]); } rfRoot.visible = false; rfRoot.scale.setScalar(.001);
   let rfOn = false, rfT = -9, rfKick = -9, rfWork = 0, rfShownKind = null, rfCur = null, lastMade = -1, delivered = 0;
   const carriers = [], carrierPath = [V3(sitePos.x, 0, sitePos.z + .5), V3(-2.9, 0, 5.9), V3(-2.9, 0, 8.8), V3(3.3, 0, 8.8)];
   const pathLen = carrierPath.slice(1).map((p, i) => p.distanceTo(carrierPath[i])), pathTot = pathLen.reduce((a, b) => a + b, 0);
@@ -588,7 +589,7 @@ export function createWorld(canvas, state) {
       if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
       if (on) {
         if (rf.good !== rfCur) { if (rfCur && synced) rfT = t; rfCur = rf.good; for (const k in rfs) rfs[k].visible = k === rfCur; }
-        const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .4 && kk > 0 ? 1 + Math.sin(kk / .4 * Math.PI) * .05 : 1));
+        const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .5 && kk > 0 ? 1 + (kk < .12 ? -kk / .12 * .06 : Math.sin((kk - .12) / .38 * Math.PI) * .14) : 1));
         const working = !ch.carving && s.stock[cf.res] >= cf.need && rf.goods < GOODS_CAP && !s.paused;
         rfWork += ((working ? 1 : 0) - rfWork) * Math.min(1, dt * 3);
         const ud = rfs[rfCur].userData;
@@ -724,7 +725,7 @@ export function createWorld(canvas, state) {
   }
   const shakePegs = t => { shake = t; };
   const panelTap = (kind, txt, t) => { panelTapT = t; panelTapK = kind; const p = panels[kind].grp.position; pulseAt(p.x, p.z, t, '#C8963E', 1.5, .1); floater(txt, new THREE.Vector3(p.x, 1.2, p.z - .6), t, PAL.loam, true); };
-  const refineryTap = (txt, t) => { rfKick = t; pulseAt(sitePos.x, sitePos.z, t, '#C8963E', 1.5, TOP + .14); floater(txt, new THREE.Vector3(sitePos.x, TOP + 2.8, sitePos.z), t, PAL.loam, true); };
+  const refineryTap = (txt, t) => { rfKick = t; pulseAt(sitePos.x, sitePos.z, t, "#C8963E", 2.2, TOP + .14); pulseAt(sitePos.x, sitePos.z, t + .15, "#C8963E", 1.4, TOP + .14); floater(txt, new THREE.Vector3(sitePos.x, TOP + 2.8, sitePos.z), t, PAL.loam, true); };
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
