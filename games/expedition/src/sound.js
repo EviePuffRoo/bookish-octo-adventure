@@ -53,5 +53,7 @@ export const sfx = {
   dusk() { tone(440, 1.1, 'sine', .1, 0, 220); tone(330, 1.2, 'sine', .07, .1, 165); if (windGain) windGain.gain.setTargetAtTime(0.015, ctx.currentTime, .3); },
   dawn() { tone(262, 1, 'sine', .1, 0, 523); tone(392, 1, 'sine', .07, .1, 784); if (windGain) windGain.gain.setTargetAtTime(0.05, ctx.currentTime, .3); },
   gust() { if (!ctx) return; const t = ctx.currentTime; windGain.gain.cancelScheduledValues(t); windGain.gain.setTargetAtTime(0.16, t, .6); windGain.gain.setTargetAtTime(0.05, t + 2.2, .9); },
+  grind() { noise(1.1, 260, .7, .22); noise(.9, 900, 1.2, .08, .1); tone(70, 1, 'triangle', .2, 0, 48); },
+  chisel() { noise(.03, 3800, 3, .09); tone(1500, .05, 'sine', .05, 0, 1100); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

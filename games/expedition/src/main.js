@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CHARTERS, PALLET_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+  inReach, canCarve, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 
@@ -98,19 +98,20 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
-  if (world.steleOn() && (screenDist(world.stelePos(), e) < 46 || (world.lintelOn() && screenDist(world.lintelPos(), e) < 40))) {
-    const ch = state.charter, car = ch.carving;
-    world.steleTap(car ? 'CHARTER: CARVING ' + CHARTERS[car.to].label + ' ' + Math.round(car.t / car.dur * 100) + '%' : ch.kind ? 'CHARTER: ' + CHARTERS[ch.kind].label + ' +25%' : 'CHARTER: UNCARVED, PICK ONE', clock);
-    sfx.select(); selected = { q: 0, r: 0 }; refreshPegs(); return; }
-  if (world.shopOn() && (screenDist(world.palletPos(), e) < 46 || screenDist(world.shopPosV(), e) < 46)) {
-    const g = state.refinery.good, n = g ? state.refinery.pallet[CHARTERS[g].res] : 0;
-    world.refineryTap(g ? 'REFINERY: ' + CHARTERS[g].good.toUpperCase() + ' ' + n + '/' + PALLET_CAP : 'REFINERY: IDLE', clock); sfx.select(); return; }
-  if (false && world.lintelOn() && state.charter.carving && screenDist(world.lintelPos(), e) < 44) world.charterTap(CHARTERS[state.charter.carving.to].label + ' ' + Math.round(state.charter.carving.t / state.charter.carving.dur * 100) + '%', clock);
+  { const ph = ray.intersectObjects(world.panelMeshes, false)[0];
+    if (ph) { const kind = ph.object.userData.kind, c = CHARTERS[kind], ch = state.charter, car = ch.carving;
+      if (state.hall.level < 2) { world.panelTap(kind, 'SEALED: HALL II FIRST', clock); sfx.deny(); return; }
+      if (car) { world.panelTap(kind, car.to === kind ? 'CARVING ' + c.label + ' ' + Math.round(car.t / car.dur * 100) + '%' : 'CHISEL BUSY', clock); sfx.select(); return; }
+      if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
+      act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
+  { const rf = state.refinery, near = screenDist(world.sitePosV(), e) < 54, hs = pixelToHex(...(g => g ? [g.x, g.z] : [99, 99])(groundHit())), onSite = hexAt(state, hs.q, hs.r)?.site;
+    if (near || onSite) { const g = rf.good;
+      world.refineryTap(rf.on && g ? 'REFINERY: ' + CHARTERS[g].good.toUpperCase() + ' ' + rf.goods + '/' + GOODS_CAP : 'REFINERY: CARVE A CHARTER', clock); sfx.select(); return; } }
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
     if (!o.afford) { world.shakePegs(clock); sfx.deny(); return; }
-    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.hall) world.charterTap(o.lines[0], clock); if (o.action.type === 'clear' || o.action.type === 'charter') sfx.crouch(); refreshPegs(); return;
+    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.action.type === 'clear') sfx.crouch(); refreshPegs(); return;
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
@@ -133,12 +134,8 @@ function optionsFor(h) {
   const bopt = kind => ({ kind, action: { type: 'build', q: h.q, r: h.r, kind }, afford: canAfford(s, kind),
     lines: [BUILDINGS[kind].label, costText(COSTS[kind]) + (adjPct(s, kind, h) ? ` +${adjPct(s, kind, h)}%` : '')] });
   if (h.q === 0 && h.r === 0) {
-    if (s.hall.level >= 2) for (const [k, c] of Object.entries(CHARTERS)) {
-      const cur = s.charter.kind === k, busy = !!s.charter.carving, dur = s.charter.kind ? RECARVE_T : CARVE_T;
-      opts.push({ kind: k, action: { type: 'charter', kind: k }, afford: canCarve(s, k),
-        lines: [c.label, cur ? 'CARVED' : busy ? 'CARVING' : `${dur}s  +${CHARTER_BONUS * 100}% ${c.res}`] });
-    }
     if (canUpgrade(s)) { const nl = s.hall.level + 1; opts.push({ kind: 'upgrade', action: { type: 'upgrade' }, afford: costOk(s, HALL[nl].cost), lines: ['HALL ' + ['', 'I', 'II', 'III'][nl], (c => `${c.timber}t ${c.stone}s ${c.grain}g`)(HALL[nl].cost)] }); }
+  } else if (h.site) {
   } else if (h.building) {
     if (canRaze(s, h.q, h.r)) opts.push({ kind: 'raze', action: { type: 'raze', q: h.q, r: h.r }, afford: true, lines: ['RAZE', 'refunds all'] });
   } else if (inReach(s, h) && h.clear == null) {
@@ -154,7 +151,7 @@ function refreshPegs() {
   const spots = [...nb.filter(n => !n.building && (n.q || n.r)), ...nb.filter(n => n.building || (!n.q && !n.r))];
   // favour the south side so tags read toward the camera
   spots.sort((a, b) => (b.r + b.q * .01) - (a.r + a.q * .01));
-  const hallSpots = { granary: [-1, 0], timberwright: [1, 0], mason: [1, -2], upgrade: [-2, 1] }; // tags 3 wide: keep them apart
+  const hallSpots = { upgrade: [-2, 1] };
   world.showPegs(opts.map((o, i) => { const hs = h.q === 0 && h.r === 0 && hallSpots[o.kind], sp = hs ? { q: hs[0], r: hs[1] } : spots[i % spots.length]; return { ...o, hall: !!hs, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
 }
 

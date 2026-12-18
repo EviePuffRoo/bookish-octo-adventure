@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 4;
+export const VERSION = 5;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -20,13 +20,16 @@ export const HALL = {
   3: { cap: 7, storage: 200, radius: 3, cost: { timber: 60, stone: 50, grain: 40 } } };
 export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3, REGROW_T = 75;
 
-// P2 export: charter carved into the Hall at L2, refinery turns raw stock into goods on a pallet.
+// P2 export: charter relief panels in the south rim (open at Hall L2), a refinery on its own hex turns raw stock into goods.
+export const SITE = { q: -2, r: -1 }; // the refinery's hex: reserved, never built on
 export const CHARTERS = {
   granary: { res: 'grain', good: 'bread', need: 2, label: 'GRANARY' },
   timberwright: { res: 'timber', good: 'joinery', need: 3, label: 'TIMBERWRIGHT' },
   mason: { res: 'stone', good: 'dressed stone', need: 3, label: 'MASON' } };
-export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, PALLET_CAP = 20;
-const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, pallet: { grain: 0, timber: 0, stone: 0 } } });
+export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, GOODS_CAP = 20;
+const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, goods: 0, made: 0 } });
+const isSite = h => h.q === SITE.q && h.r === SITE.r;
+const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h.level = 0; for (const k of ['clear', 'razing', 'regrow', 'builtAt']) delete h[k]; };
 
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 export const key = (q, r) => q + ',' + r;
@@ -40,6 +43,7 @@ export function newState() {
     const [q0, row] = MAP[r];
     [...row].forEach((c, i) => hexes.push({ q: q0 + i, r, terrain: TERRAIN[c], building: null, level: 0 }));
   }
+  hexes.filter(isSite).forEach(makeSite);
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes,
     ...freshExport(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
@@ -56,6 +60,12 @@ export function deserialize(str) {
       for (const h of s.hexes) { const o = orig.find(x => x.q === h.q && x.r === h.r); if (o && o.terrain === 'forest' && h.terrain === 'plain') h.regrow = 0; }
     }
     if (s.version < 4) Object.assign(s, freshExport());
+    if (s.version < 5) { // pallet becomes a goods count; the refinery gets its own hex
+      const old = s.refinery || {}, res = old.good && CHARTERS[old.good] && CHARTERS[old.good].res, n = res && old.pallet ? old.pallet[res] || 0 : 0;
+      s.refinery = { on: !!old.on, good: old.good || null, prog: old.prog || 0, goods: n, made: n };
+      const site = s.hexes.find(isSite); if (site) makeSite(site);
+      for (const v of s.villagers) if (isSite(v.at) || (v.next && isSite(v.next)) || (v.target && isSite(v.target))) Object.assign(v, { at: { q: 0, r: 0 }, next: null, target: null, task: 'idle', t: 0 });
+    }
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -70,13 +80,13 @@ const pay = (s, cost, sign = -1) => { for (const [k, c] of Object.entries(cost))
 export const inReach = (s, h) => dist(h, s.hall) <= caps(s).radius && dist(h, s.hall) > 0;
 export function canBuild(s, q, r, kind) {
   const h = hexAt(s, q, r), b = BUILDINGS[kind];
-  return !!h && !!b && h.terrain === b.on && !h.building && !h.clear && inReach(s, h);
+  return !!h && !!b && !h.site && h.terrain === b.on && !h.building && !h.clear && inReach(s, h);
 }
 export function canClear(s, q, r) { const h = hexAt(s, q, r); return !!h && h.terrain === 'forest' && !h.building && h.clear == null && inReach(s, h); }
 export function canRaze(s, q, r) { const h = hexAt(s, q, r); return !!h && !!h.building && h.razing == null; }
 export const canCarve = (s, kind) => s.hall.level >= 2 && !!CHARTERS[kind] && !s.charter.carving && s.charter.kind !== kind;
 export const canUpgrade = s => s.hall.level < 3;
-export const isWorkable = h => !!h && !!RES_OF[h.terrain];
+export const isWorkable = h => !!h && !h.site && !!RES_OF[h.terrain];
 export function neighboursSame(s, h) {
   if (!h.building) return 0;
   return DIRS.filter(([dq, dr]) => { const n = hexAt(s, h.q + dq, h.r + dr); return n && n.building === h.building; }).length;
@@ -138,9 +148,9 @@ export function step(state, action) {
     if (c) { c.t += dt; if (c.t >= c.dur) { s.charter.kind = c.to; s.charter.carving = null; s.refinery.on = true; s.refinery.good = c.to; s.refinery.prog = 0; } }
     const rf = s.refinery, ch = rf.good && !s.charter.carving && CHARTERS[rf.good];
     if (rf.on && ch) {
-      if (s.stock[ch.res] >= ch.need && rf.pallet[ch.res] < PALLET_CAP) {
+      if (s.stock[ch.res] >= ch.need && rf.goods < GOODS_CAP) {
         rf.prog += dt;
-        if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.pallet[ch.res]++; }
+        if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, REFINE_T);
     }
     for (const h of s.hexes) if (h.razing != null) {

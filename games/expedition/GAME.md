@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: styled (P2 export UI redesign approved) → /build expedition export
+Status: building M1e (P2 charter + refinery redesign) → /playtest expedition
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -100,7 +100,7 @@ the one they need.
   - [x] M1b P2 M1 playtest fixes: (1) charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; (2) move the Hall label off the Hall, ledger buttons ≥44px, shrink BELL/REST labels; (3) tighten framing so the map fills more of portrait.
   - [x] M1c P2 M1b playtest fixes: (1) charter and refinery as distinct, readable objects, each with a labelled tap response; move the Hall label off the Hall roof; (2) map fills more of portrait; BELL, REST and ledger labels carved into the stone, not sticker-like; (3) the opening frame shows the full stock counters, uncropped.
   - [x] M1d P2 M1c playtest fixes: (1) charter and refinery as distinct, labelled objects, each with a visible tap response; (2) move the Hall label off the Hall roof; enlarge the tiny cost text ("30t 20s 20g"); (3) visible idle motion in the opening and early frames (villagers walking, wind in grass).
-  - [ ] M1e rebuild charter + refinery per export.md UI (redesign): three relief panels ≥64px sealed in the south rim by the drums, carved "Hall II", grind out at Hall L2, tap glows ochre and chisels the word along the rim band (30s), others sink; Reform planes it first. Refinery on its own hex, 1.5× Hall height (bake-oven chimney with smoke / saw-pit A-frame / mason's derrick); each unit carried out by a villager and a fourth rim drum rolls. Remove the old pegs, lintel carving and pallet.
+  - [x] M1e rebuild charter + refinery per export.md UI (redesign): three relief panels ≥64px sealed in the south rim by the drums, carved "Hall II", grind out at Hall L2, tap glows ochre and chisels the word along the rim band (30s), others sink; Reform planes it first. Refinery on its own hex, 1.5× Hall height (bake-oven chimney with smoke / saw-pit A-frame / mason's derrick); each unit carried out by a villager and a fourth rim drum rolls. Remove the old pegs, lintel carving and pallet.
   - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.

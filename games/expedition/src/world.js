@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, PALLET_CAP } from './state.js';
+import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -17,7 +17,7 @@ export const easeOut = t => 1 - Math.pow(1 - t, 3);
 export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
-export const PLINTH = { w: 11.6, z0: -6.9, z1: 12.8, cap: 0.4 };
+export const PLINTH = { w: 11.6, z0: -6.9, z1: 13.6, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
 export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.0), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.0), BELL_POS = new THREE.Vector3(4.6, 0.2, -5.3);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
@@ -204,29 +204,33 @@ export function createWorld(canvas, state) {
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
 
-  // stock counters: a sloped carved slab on the south rim, three odometer drums
+  // stock counters: a sloped carved slab on the south rim, three odometer drums plus a fourth, sealed until a refinery stands
   const slab = new THREE.Group(); slab.position.set(SLAB.x, SLAB.y, SLAB.z); slab.rotation.x = -SLAB.tilt; scene.add(slab);
   const slabBase = bevBox(SLAB.w + .3, .34, SLAB.h + .3, .07, mat('#b9aa8c', .95)); // thickness along the slab's normal
   slabBase.geometry.rotateX(Math.PI / 2); slabBase.position.set(0, 0, -.2); slab.add(slabBase);
-  const disp = { grain: 0, timber: 0, stone: 0 }, shown = { grain: -1, timber: -1, stone: -1 }; let capShown = 0, lastS = null;
+  const disp = { grain: 0, timber: 0, stone: 0, goods: 0 }, shown = { grain: -1, timber: -1, stone: -1, goods: -1 }; let capShown = 0, lastS = null, goodsLabel = '';
   const counters = textPlane(1024, 280, SLAB.w, SLAB.h, (g, w, h) => {
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
-    ['grain', 'timber', 'stone'].forEach((k, i) => {
-      const cx = w / 6 + i * w / 3;
-      carve(g, k.toUpperCase(), cx, 44, 74);
-      g.fillStyle = '#b9aa8c'; g.beginPath(); g.roundRect(cx - 148, 90, 296, 176, 22); g.fill();
+    const cw = w / 4;
+    ['grain', 'timber', 'stone', 'goods'].forEach((k, i) => {
+      const cx = cw / 2 + i * cw, dw = cw - 26, sealed = k === 'goods' && !goodsLabel;
+      const txt = k === 'goods' ? (goodsLabel || 'SEALED') : k.toUpperCase();
+      let f = 64; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(txt).width > cw - 24 && f > 30) { f -= 3; g.font = `${f}px ${FONT_CARVED}`; }
+      carve(g, txt, cx, 44, f);
+      g.fillStyle = sealed ? '#c4b595' : '#b9aa8c'; g.beginPath(); g.roundRect(cx - dw / 2, 90, dw, 176, 22); g.fill();
       g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
-      const v = disp[k], base = Math.floor(v), f = v - base;
-      g.save(); g.beginPath(); g.roundRect(cx - 144, 94, 288, 168, 18); g.clip();
-      g.fillStyle = PAL.loam; g.font = `700 138px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(String(base), cx, 174 - f * 160); g.fillText(String(base + 1), cx, 174 + 160 - f * 160);
+      if (sealed) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - dw / 2 + 24, 178); g.lineTo(cx + dw / 2 - 24, 178); g.stroke(); return; }
+      const v = disp[k], base = Math.floor(v), fr = v - base;
+      g.save(); g.beginPath(); g.roundRect(cx - dw / 2 + 4, 94, dw - 8, 168, 18); g.clip();
+      g.fillStyle = PAL.loam; g.font = `700 124px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(base), cx, 174 - fr * 160); g.fillText(String(base + 1), cx, 174 + 160 - fr * 160);
       g.restore();
-      g.font = `700 68px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + capShown, cx + 136, 238);
+      g.font = `700 54px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + (k === 'goods' ? GOODS_CAP : capShown), cx + dw / 2 - 8, 244);
     });
   });
   counters.position.z = .02; slab.add(counters);
-  const drumWorld = i => { const v = new THREE.Vector3((i - 1) * SLAB.w / 3, 0, .1); return slab.localToWorld(v); };
+  const drumWorld = i => { const v = new THREE.Vector3((i - 1.5) * SLAB.w / 4, 0, .1); return slab.localToWorld(v); };
 
   // hexes: instanced bevelled prisms with CC0 PBR tops; slots reassigned whenever terrain changes
   const hexGeo = new THREE.CylinderGeometry(S * 0.93, S * 0.98, TOP + 0.05, 6); hexGeo.translate(0, (TOP + 0.05) / 2 - 0.05, 0);
@@ -292,49 +296,89 @@ export function createWorld(canvas, state) {
   });
   found.rotation.x = -1.25; found.scale.setScalar(1.15); found.position.set(0, .66, 6.2); scene.add(found); let foundSig = '';
 
-  // charter lintel: the chosen word is chiselled into the Hall's front over 30s (a Reform planes the old word smooth first)
-  const lintel = textPlane(512, 112, .98, .214, (g, w, h, word, reveal) => {
-    g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+  // charter: three relief panels sealed in the south rim below the drums (carved "Hall II"); at Hall L2 they grind out.
+  // Tapping one glows it ochre and a chisel cuts its word along the rim band; the others sink. A Reform planes the old word first.
+  const KINDS = ['granary', 'timberwright', 'mason'], PANEL = { x: [-3.3, 0, 3.3], z: 12.0, w: 2.7, d: 1.1 }, BAND = { z: 13.22, w: 9.4, d: .8 };
+  const PNAME = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK' };
+  const relief = (g, kind, cx, cy, s, tone) => { // low relief: shadow cut below-right, lit edge above-left
+    const shape = (dx, dy, fill) => { g.save(); g.translate(cx + dx, cy + dy); g.fillStyle = fill; g.strokeStyle = fill; g.lineJoin = 'round'; g.lineCap = 'round';
+      if (kind === 'granary') { g.lineWidth = s * .07; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * s * .02, s * .36); g.quadraticCurveTo(i * s * .1, 0, i * s * .17, -s * .42); g.stroke(); g.beginPath(); g.ellipse(i * s * .17, -s * .46, s * .035, s * .08, i * .15, 0, 7); g.fill(); }
+        g.fillRect(-s * .22, s * .06, s * .44, s * .09); }
+      else if (kind === 'timberwright') { for (const [x, y] of [[-.22, .16], [.22, .16], [0, -.16]]) { g.beginPath(); g.ellipse(x * s, y * s, s * .22, s * .22, 0, 0, 7); g.fill(); } }
+      else { g.beginPath(); g.moveTo(-s * .4, s * .05); g.lineTo(0, -s * .17); g.lineTo(s * .4, s * .05); g.lineTo(s * .4, s * .3); g.lineTo(0, s * .5); g.lineTo(-s * .4, s * .3); g.closePath(); g.fill(); }
+      g.restore(); };
+    shape(s * .035, s * .035, `rgba(60,44,30,${tone * .55})`); shape(-s * .02, -s * .02, 'rgba(255,248,230,.65)'); shape(0, 0, tone > .8 ? '#d8c595' : '#c9b98f');
+    g.save(); g.translate(cx, cy); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 3;
+    if (kind === 'timberwright') for (const [x, y] of [[-.22, .16], [.22, .16], [0, -.16]]) { g.beginPath(); g.ellipse(x * s, y * s, s * .13, s * .13, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x * s, y * s, s * .06, s * .06, 0, 0, 7); g.stroke(); }
+    if (kind === 'mason') { g.beginPath(); g.moveTo(-s * .4, s * .05); g.lineTo(0, s * .27); g.lineTo(s * .4, s * .05); g.moveTo(0, s * .27); g.lineTo(0, s * .5); g.stroke(); }
+    g.restore(); };
+  const panels = {}, recessMat = new THREE.MeshStandardMaterial({ color: '#5a4630', roughness: 1 });
+  KINDS.forEach((k, i) => {
+    const grp = new THREE.Group(); grp.position.set(PANEL.x[i], 0, PANEL.z); scene.add(grp);
+    const rec = box(PANEL.w + .16, .02, PANEL.d + .14, recessMat, 0, .004, 0); rec.receiveShadow = true; grp.add(rec);
+    const slabG = new THREE.Group(); grp.add(slabG);
+    const sl = bevBox(PANEL.w, .34, PANEL.d, .05, M.limeBox); sl.position.y = -.17; slabG.add(sl);
+    const face = textPlane(576, 230, PANEL.w - .1, PANEL.d - .1, (g, w, h, phase) => {
+      const glow = phase === 'glow', dim = phase === 'sunk';
+      g.fillStyle = glow ? '#e1bb70' : dim ? '#b6a98c' : '#d6c8a6'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = glow ? 'rgba(120,80,20,.7)' : 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+      if (phase === 'sealed') { engrave(g, 'HALL II', w / 2, h / 2 + 4, 104); g.fillStyle = 'rgba(91,70,50,.3)'; g.fillRect(40, h / 2 - 62, w - 80, 4); g.fillRect(40, h / 2 + 64, w - 80, 4); return; }
+      relief(g, k, 140, h / 2, 130, dim ? .6 : 1);
+      let f = 80; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(PNAME[k]).width > 270 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+      engrave(g, PNAME[k], 390, h / 2 + 6, f);
+    });
+    face.rotation.x = -Math.PI / 2; face.position.y = .004; face.material.emissive = new THREE.Color(PAL.ochre); face.material.emissiveIntensity = 0; slabG.add(face);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, .8, PANEL.d + .3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .2; hit.userData.kind = k; grp.add(hit);
+    shadowed(grp); face.castShadow = false;
+    panels[k] = { grp, slabG, face, hit, phase: '', y: 0, tilt: 0, t0: -9, glowK: 0 }; face.userData.redraw('sealed'); panels[k].phase = 'sealed';
+  });
+  const band = textPlane(2048, Math.round(2048 * BAND.d / BAND.w), BAND.w, BAND.d, (g, w, h, word, reveal) => {
+    g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = 'rgba(91,70,50,.22)'; g.fillRect(24, h / 2 - 2, 90, 4); g.fillRect(w - 114, h / 2 - 2, 90, 4);
     if (!word || reveal <= 0) return;
-    g.save(); g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip();
-    let f = 76; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > w - 50 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-    carve(g, word, w / 2, h / 2 + 4, f); g.restore();
+    let f = h * .62; const sp = f * .22, ch = [...word], wd = ch.map(c => { g.font = `${f}px ${FONT_CARVED}`; return g.measureText(c).width + sp; }), tot = wd.reduce((a, b) => a + b, 0) - sp;
+    g.save(); g.beginPath(); g.rect(0, 0, w / 2 - tot / 2 + tot * reveal, h); g.clip();
+    let x = w / 2 - tot / 2; ch.forEach((c, i) => { g.textAlign = 'left'; g.font = `${f}px ${FONT_CARVED}`; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(255,248,230,.7)'; g.fillText(c, x + f * .03, h / 2 + f * .05); g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(c, x, h / 2 + f * .03); x += wd[i]; });
+    g.restore();
   });
-  lintel.position.set(hp.x, TOP + 1.2, hp.z + .37); lintel.rotation.x = -.87; lintel.scale.setScalar(1.35); lintel.visible = false; lintel.userData.redraw('', 0); scene.add(lintel); let lintelSig = '';
-  const chisel = new THREE.Group(); chisel.add(cyl(.012, .012, .16, M.stone, 0, .08, 0, 5), cyl(.025, .025, .1, M.wood, 0, .2, 0, 5)); chisel.visible = false; scene.add(shadowed(chisel));
-  // charter stele: a standing carved tablet east of the Hall; it always says CHARTER and shows the word (and carving progress)
-  const stele = new THREE.Group(), stelePos = { x: hp.x + 2.4, z: hp.z + .5 }; stele.position.set(stelePos.x, TOP, stelePos.z); scene.add(stele);
-  stele.add(bevBox(.95, .14, .55, .04, M.stone).translateY(.07)); const tab = bevBox(.8, 1.05, .16, .04, M.limeBox); tab.position.set(0, .67, 0); tab.rotation.x = -.22; stele.add(tab);
-  const steleFace = textPlane(384, 470, .7, .86, (g, w, h, word, reveal, pct) => {
-    g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16);
-    engrave(g, 'CHARTER', w / 2, 80, 78); g.fillStyle = 'rgba(91,70,50,.5)'; g.fillRect(40, 134, w - 80, 4);
-    if (!word || reveal <= 0) { engrave(g, 'UNCARVED', w / 2, 250, 56); engrave(g, 'tap me', w / 2, 330, 46, FONT_NUM); }
-    else { g.save(); g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip(); let f = 92; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > w - 56 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-      engrave(g, word, w / 2, 250, f); g.restore(); }
-    if (pct != null) { g.fillStyle = 'rgba(91,70,50,.35)'; g.fillRect(40, 392, w - 80, 22); g.fillStyle = PAL.lichen; g.fillRect(40, 392, (w - 80) * pct, 22); }
-  });
-  steleFace.position.set(0, .67, .088); steleFace.rotation.x = -.22; stele.add(steleFace); shadowed(stele); stele.visible = false; stele.scale.setScalar(.001);
-  let steleSig = '', steleT = -9, steleShown = false, steleTapT = -9;
-  // refinery workshop beside the storehouse, goods on an ochre-corded pallet
-  const shop = new THREE.Group(), shopPos = { x: hp.x - 2.3, z: hp.z + 1.0 }; shop.position.set(shopPos.x, TOP, shopPos.z); shop.scale.setScalar(.001); shop.visible = false; scene.add(shop);
-  shop.add(box(.7, .42, .55, M.wall, 0, .21, 0));
-  const sroof = box(.86, .06, .7, M.wood, 0, .5, 0); sroof.rotation.z = .12; shop.add(sroof, box(.14, .5, .14, M.stone, .22, .55, -.15), box(.2, .2, .04, M.dark, -.1, .22, .29));
-  const wheel = new THREE.Group(); wheel.position.set(.37, .26, .1); wheel.add(cyl(.17, .17, .05, M.wood, 0, 0, 0, 10));
-  for (let i = 0; i < 3; i++) { const sp = box(.36, .04, .06, M.dark, 0, 0, 0); sp.rotation.z = i * Math.PI / 3; wheel.add(sp); } wheel.rotation.y = Math.PI / 2; wheel.children.forEach(c => { if (c.geometry.type === 'CylinderGeometry') c.rotation.z = Math.PI / 2; });
-  shop.add(wheel);
-  const signs = {}; for (const k of Object.keys(CHARTERS)) { const m = makeIcon(k); m.scale.setScalar(.38); m.position.set(-.1, .62, .0); m.visible = false; signs[k] = m; shop.add(m); }
-  const sign = textPlane(512, 128, .95, .24, (g, w, h) => { g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8); engrave(g, 'REFINERY', w / 2, h / 2 + 4, 84); });
-  sign.userData.redraw(); sign.position.set(0, 1.3, .1); sign.rotation.x = -.8; shop.add(sign, cyl(.025, .025, .8, M.wood, -.42, .9, .08, 5), cyl(.025, .025, .8, M.wood, .42, .9, .08, 5));
-  shadowed(shop);
-  const pallet = new THREE.Group(), palPos = { x: hp.x - 2.1, z: hp.z + 2.3 }; pallet.position.set(palPos.x, TOP, palPos.z); pallet.scale.setScalar(1.5); pallet.visible = false; scene.add(pallet);
-  const palBase = box(.9, .03, .75, M.limeBox, 0, .0, 0), palFrame = box(.96, .02, .81, M.dark, 0, -.01, 0); pallet.add(palBase, palFrame);
-  pallet.add(box(.62, .06, .5, M.wood, 0, .03, 0)); for (const x of [-.27, .27]) pallet.add(box(.04, .075, .52, M.ochre, x, .035, 0)), pallet.add(box(.5, .075, .04, M.ochre, 0, .035, x * .8));
-  shadowed(pallet); const goods = new THREE.Group(); pallet.add(goods); let palShown = '';
-  const palLabel = textPlane(384, 128, 1.2, .4, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
-    g.font = `700 74px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 4); });
-  palLabel.rotation.x = -1.15; palLabel.scale.setScalar(1.15); palLabel.position.set(palPos.x, TOP + .05, palPos.z + .72); palLabel.visible = false; scene.add(palLabel); let lintelT = -9; let palTxt = '', shopT = -9, spin = 0, shopOn = false;
-  const goodsMesh = { grain: () => { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), M.thatch); b.scale.y = .6; return b; },
-    timber: () => box(.4, .04, .1, M.pale), stone: () => box(.17, .1, .13, M.wall) };
+  band.rotation.x = -Math.PI / 2; band.position.set(0, .012, BAND.z); scene.add(band); band.userData.redraw('', 0);
+  const bandExtent = word => { const c = document.createElement('canvas').getContext('2d'), f = Math.round(2048 * BAND.d / BAND.w) * .62; c.font = `${f}px ${FONT_CARVED}`;
+    return [...word].reduce((a, ch) => a + c.measureText(ch).width + f * .22, -f * .22) / 2048 * BAND.w; };
+  const chisel = new THREE.Group(); chisel.add(cyl(.03, .03, .42, M.stone, 0, .21, 0, 5), cyl(.06, .06, .24, M.wood, 0, .5, 0, 5), box(.16, .12, .12, M.wood, 0, .68, 0)); chisel.visible = false; scene.add(shadowed(chisel));
+  let bandSig = '', lastTick = -1, panelsOpen = false, panelsT = -9, panelTapT = -9, panelTapK = '';
+
+  // refinery: its own hex (reserved), 1.5x the Hall's height. Three builds, one per charter. Units are carried out by villagers to a fourth rim drum.
+  const sitePos = hexPos(SITE.q, SITE.r), HALL_H = 1.5, RF_H = HALL_H * 1.5;
+  const pad = new THREE.Group(); pad.position.set(sitePos.x, TOP, sitePos.z); scene.add(pad);
+  pad.add(cyl(.84, .9, .12, M.limeBox, 0, .06, 0, 6), cyl(.7, .7, .03, M.stone, 0, .13, 0, 6)); pad.children.forEach(c => { c.rotation.y = Math.PI / 6; }); shadowed(pad);
+  const padLabel = stoneLabel(1.45, .42); padLabel.rotation.x = -Math.PI / 2; padLabel.position.set(sitePos.x, TOP + .16, sitePos.z + .52); padLabel.userData.redraw('REFINERY'); scene.add(padLabel);
+  const beam = (a, b, r, m) => { const d = new THREE.Vector3().subVectors(b, a), c = cyl(r, r, d.length(), m, 0, 0, 0, 5); c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return c; };
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clay = mat('#a9683d');
+  const rfs = {}; // refinery per charter, each a group at height RF_H
+  { const g = new THREE.Group(); // bake-oven: domed oven, tall chimney with smoke
+    g.add(box(1.15, .5, 1.0, M.wall, 0, .37, 0)); const dome = new THREE.Mesh(new THREE.SphereGeometry(.62, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), clay); dome.position.set(0, .62, 0); dome.scale.y = .85; g.add(dome);
+    g.add(box(.38, .34, .06, M.dark, 0, .42, .52), cyl(.19, .15, 1.45, M.stone, .0, 1.5, -.1, 8), cyl(.23, .23, .1, M.ochre, 0, 2.2, -.1, 8), box(.9, .06, .5, M.wood, .2, .95, .75));
+    const smoke = []; for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), new THREE.MeshStandardMaterial({ color: '#e9e2d2', transparent: true, roughness: 1, depthWrite: false })); p.userData.ph = i / 6; g.add(p); smoke.push(p); }
+    g.userData = { smoke, top: V3(0, 2.25, -.1) }; rfs.granary = shadowed(g); smoke.forEach(p => { p.castShadow = false; }); }
+  { const g = new THREE.Group(); // saw-pit: two A-frames over a pit, a log on trestles, a pit saw that rises and falls
+    for (const z of [-.42, .42]) { g.add(beam(V3(-.7, .1, z), V3(0, RF_H - .03, z), .06, M.wood), beam(V3(.7, .1, z), V3(0, RF_H - .03, z), .06, M.wood), beam(V3(-.38, .98, z), V3(.38, .98, z), .05, M.wood)); }
+    g.add(beam(V3(0, RF_H, -.5), V3(0, RF_H, .5), .06, M.wood), box(1.5, .1, .5, M.dark, 0, .06, 0));
+    const lg = cyl(.17, .17, 1.35, M.wood, 0, .42, 0, 8); lg.rotation.z = Math.PI / 2; g.add(lg, box(.14, .34, .5, M.wood, -.5, .22, 0), box(.14, .34, .5, M.wood, .5, .22, 0));
+    const saw = new THREE.Group(); saw.add(box(.04, .9, .03, M.pale, 0, -.05, 0), box(.1, .08, .1, M.dark, 0, .44, 0), cyl(.015, .015, .75, M.dark, 0, .85, 0, 4)); saw.position.set(.0, 1.1, 0); g.add(saw);
+    for (let i = 0; i < 4; i++) { const p = cyl(.08, .08, .5, M.wood, .95, .08 + (i > 1 ? .15 : 0), -.45 + (i % 2) * .22 + (i > 1 ? .11 : 0), 6); p.rotation.x = Math.PI / 2; g.add(p); }
+    g.userData = { saw }; rfs.timberwright = shadowed(g); }
+  { const g = new THREE.Group(); // mason's derrick: mast, swinging boom and a hanging block
+    g.add(box(1.2, .22, 1.0, M.stone, 0, .11, 0), cyl(.09, .13, RF_H - .1, M.wood, -.25, (RF_H - .1) / 2 + .2, 0, 6), box(.5, .3, .4, M.wall, .4, .37, .2), box(.34, .22, .3, M.wall, .45, .63, .2), box(.4, .2, .3, M.stone, .35, .3, -.3));
+    const boom = new THREE.Group(); boom.position.set(-.25, RF_H - .15, 0); boom.add(beam(V3(0, 0, 0), V3(1.1, .2, 0), .05, M.wood), beam(V3(0, -.55, 0), V3(1.0, .2, 0), .02, M.dark)); 
+    const rope = new THREE.Group(); rope.position.set(1.05, .2, 0); rope.add(cyl(.012, .012, 1, M.dark, 0, -.5, 0, 4)); const blk = box(.3, .2, .26, M.wall, 0, -1, 0); rope.add(blk); boom.add(rope); g.add(boom);
+    g.userData = { boom, rope, blk }; rfs.mason = shadowed(g); }
+  const rfRoot = new THREE.Group(); rfRoot.position.set(sitePos.x, TOP + .12, sitePos.z); scene.add(rfRoot);
+  for (const k in rfs) { rfs[k].visible = false; rfRoot.add(rfs[k]); } rfRoot.visible = false; rfRoot.scale.setScalar(.001);
+  let rfOn = false, rfT = -9, rfKick = -9, rfWork = 0, rfShownKind = null, rfCur = null, lastMade = -1, delivered = 0;
+  const carriers = [], carrierPath = [V3(sitePos.x, 0, sitePos.z + .5), V3(-2.9, 0, 5.9), V3(-2.9, 0, 8.8), V3(3.3, 0, 8.8)];
+  const pathLen = carrierPath.slice(1).map((p, i) => p.distanceTo(carrierPath[i])), pathTot = pathLen.reduce((a, b) => a + b, 0);
+  const groundY = z => TOP * (1 - Math.min(1, Math.max(0, (z - 5.4) / .8)));
   // dry-stone wall: built at unit apothem, scaled out one ring per Hall level
   const wall = new THREE.Group(), WR = 2 / SQ3;
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, b = box(WR * 0.96, .16, .13, M.wall, Math.cos(a), TOP + .08, Math.sin(a)); b.rotation.y = -a + Math.PI / 2; wall.add(shadowed(b)); }
@@ -446,8 +490,9 @@ export function createWorld(canvas, state) {
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
     let dirty = s.hall.level !== lastS;
-    for (const k of ['grain', 'timber', 'stone']) {
-      disp[k] += (s.stock[k] - disp[k]) * Math.min(1, dt * 8); if (Math.abs(s.stock[k] - disp[k]) < .01) disp[k] = s.stock[k];
+    for (const k of ['grain', 'timber', 'stone', 'goods']) {
+      const tg = k === 'goods' ? (disp.goodsTarget || 0) : s.stock[k];
+      disp[k] += (tg - disp[k]) * Math.min(1, dt * 8); if (Math.abs(tg - disp[k]) < .01) disp[k] = tg;
       const r = Math.round(disp[k] * 20); if (r !== shown[k]) { shown[k] = r; dirty = true; }
     }
     if (dirty) { capShown = HALL[s.hall.level].storage; lastS = s.hall.level; counters.userData.redraw(); }
@@ -513,32 +558,59 @@ export function createWorld(canvas, state) {
       else if (h.terrain === 'forest' && treeGrow[k] === undefined && props[k].children[0].visible && h.clear == null) props[k].children[0].children.forEach((c, j) => { c.rotation.z = Math.sin(t * 1.4 + j * 1.9 + h.q) * .05 + wv(props[k].userData.hd) * .14; });
     }
 
-    // charter carving and refinery
-    { const ch = s.charter, car = ch.carving; lintel.visible = s.hall.level >= 2;
+    // charter panels, rim word, refinery and its carriers
+    { const ch = s.charter, car = ch.carving, L2 = s.hall.level >= 2;
+      if (L2 && !panelsOpen) { panelsT = synced ? t : t - 9; if (synced) onEvent('grind'); } panelsOpen = L2;
+      const chosen = car ? car.to : ch.kind;
+      KINDS.forEach((k, i) => {
+        const p = panels[k], phase = !L2 ? 'sealed' : chosen === k ? 'glow' : chosen ? 'sunk' : 'out';
+        if (phase !== p.phase) { p.phase = phase; p.face.userData.redraw(phase); }
+        const wantY = phase === 'out' ? .28 : phase === 'glow' ? .34 : 0, wantT = phase === 'out' ? .4 : phase === 'glow' ? .46 : 0;
+        const a = (t - panelsT - i * .35) / 1.2; let sx = 0;
+        if (L2 && a < 1.05 && wantY > 0) { const e = Math.max(0, Math.min(1, a)); p.y = wantY * easeOutBack(e) - (a < .25 && a > 0 ? .05 * Math.sin(a / .25 * Math.PI) : 0); p.tilt = wantT * easeOut(e); sx = a > 0 ? Math.sin(t * 60) * .025 * (1 - Math.min(1, a)) : 0; }
+        else { const kk = Math.min(1, dt * 6); p.y += (wantY - p.y) * kk; p.tilt += (wantT - p.tilt) * kk; }
+        const tp = t - panelTapT, hop = panelTapK === k && tp < .35 ? Math.sin(tp / .35 * Math.PI) * .1 : 0;
+        p.slabG.position.set(sx, .016 + p.y + hop, 0); p.slabG.rotation.x = p.tilt;
+        p.face.material.emissiveMap = p.face.material.map;
+        p.face.material.emissiveIntensity = phase === 'glow' ? (car ? .3 + .18 * Math.sin(t * 3.4) : .22 + .06 * Math.sin(t * 2)) : 0;
+      });
       let word = ch.kind ? CHARTERS[ch.kind].label : '', reveal = ch.kind ? 1 : 0, phase = 0;
       if (car) { const p = car.t / car.dur; phase = 1;
         if (car.from && p < .3) { word = CHARTERS[car.from].label; reveal = 1 - p / .3; phase = 2; }
         else { word = CHARTERS[car.to].label; reveal = car.from ? (p - .3) / .7 : p; } }
-      const sg = word + Math.round(reveal * 90); if (sg !== lintelSig) { lintelSig = sg; lintel.userData.redraw(word, reveal); }
-      chisel.visible = !!car && lintel.visible; lintel.scale.setScalar(1.35 * (1 + Math.max(0, 1 - (t - lintelT) / .4) * .15));
-      if (car) { const x = hp.x + (reveal - .5) * .62 , tap = Math.max(0, Math.sin(t * 13)); chisel.position.set(x, TOP + 1.2 + tap * .02, hp.z + .4); chisel.rotation.set(-.4 + tap * .25, 0, phase === 2 ? -.5 : .15); }
-      { const vis = s.hall.level >= 2; if (vis && !steleShown && synced) steleT = t; if (vis && !steleShown && !synced) steleT = t - 9; steleShown = vis; stele.visible = vis;
-        const k = t - steleTapT; stele.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - steleT) / .8))) * 2.3 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .1 : 1));
-        const pct = car ? car.t / car.dur : null, ss = word + Math.round(reveal * 90) + (pct != null ? Math.round(pct * 100) : '-'); if (ss !== steleSig) { steleSig = ss; steleFace.userData.redraw(word, reveal, pct); } }
-      const on = s.refinery.on; if (on && !shopOn && synced) { shopT = t; onEvent('build'); } if (on && !shopOn && !synced) shopT = t - 9; shopOn = on;
-      shop.visible = pallet.visible = on; if (on) {
-        { const k = t - palTap; pallet.position.y = TOP + (k < .4 ? Math.sin(k / .4 * Math.PI) * .25 : 0); pallet.scale.setScalar(1.5 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .12 : 1)); }
-        { const k = t - palTap; shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * 1.8 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .1 : 1)); }
-        const g = s.refinery.good, res = g && CHARTERS[g].res, working = !!g && !ch.carving && s.stock[res] >= CHARTERS[g].need && s.refinery.pallet[res] < PALLET_CAP && !s.paused;
-        for (const k in signs) signs[k].visible = k === g;
-        spin += ((working ? 3.2 : 0) - spin) * Math.min(1, dt * 3); wheel.rotation.x += spin * dt;
-        shop.rotation.z = working ? Math.sin(t * 9) * .006 : 0;
-        const n = res ? s.refinery.pallet[res] : 0, gs = g + n;
-        if (gs !== palShown) { palShown = gs; goods.clear();
-          for (let i = 0; i < Math.min(n, 12); i++) { const m = res && goodsMesh[res](); if (!m) break; const lay = Math.floor(i / 4), j = i % 4;
-            m.position.set((j % 2 - .5) * (res === 'timber' ? .0 : .2), .1 + lay * (res === 'timber' ? .05 : .11), (Math.floor(j / 2) - .5) * (res === 'timber' ? .0 : .17) + (res === 'timber' ? (j - 1.5) * .1 : 0)); goods.add(shadowed(m)); } }
-        const pt = g ? CHARTERS[g].good.toUpperCase() + ' ' + n : ''; palLabel.visible = !!g; if (pt !== palTxt) { palTxt = pt; palLabel.userData.redraw(pt); }
+      const sg = word + Math.round(reveal * 120); if (sg !== bandSig) { bandSig = sg; band.userData.redraw(word, reveal); }
+      chisel.visible = !!car && !s.paused;
+      if (chisel.visible) { const w = bandExtent(word), tap = Math.max(0, Math.sin(t * 13));
+        chisel.scale.setScalar(1.5); chisel.position.set(-w / 2 + w * reveal, .012 + tap * .04, BAND.z + .02); chisel.rotation.set(.5 + tap * .12, 0, phase === 2 ? -.4 : .12);
+        const tk = Math.floor(t * 4); if (tk !== lastTick) { lastTick = tk; if (synced) onEvent('chisel'); } }
+      const rf = s.refinery, on = rf.on && !!rf.good;
+      if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on;
+      if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
+      if (on) {
+        if (rf.good !== rfCur) { if (rfCur && synced) rfT = t; rfCur = rf.good; for (const k in rfs) rfs[k].visible = k === rfCur; }
+        const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .4 && kk > 0 ? 1 + Math.sin(kk / .4 * Math.PI) * .05 : 1));
+        const working = !ch.carving && s.stock[cf.res] >= cf.need && rf.goods < GOODS_CAP && !s.paused;
+        rfWork += ((working ? 1 : 0) - rfWork) * Math.min(1, dt * 3);
+        const ud = rfs[rfCur].userData;
+        if (ud.smoke) ud.smoke.forEach(p => { const ph = (p.userData.ph + t * .2) % 1, o = rfWork * (1 - ph) * .75 * Math.min(1, ph * 5);
+          p.visible = o > .02; p.position.set(ud.top.x + ph * .45 + Math.sin(ph * 7 + p.userData.ph * 6) * .07, ud.top.y + .1 + ph * 1.5, ud.top.z); p.scale.setScalar(.5 + ph * 1.5); p.material.opacity = o; });
+        if (ud.saw) ud.saw.position.y = .95 + (Math.sin(t * 5) * .5 + .5) * .3 * rfWork;
+        if (ud.boom) { ud.boom.rotation.y = Math.sin(t * .8) * .5 * rfWork; const L = 1 + Math.sin(t * 1.6) * .3 * rfWork; ud.rope.children[0].scale.y = L; ud.rope.children[0].position.y = -.5 * L; ud.blk.position.y = -L; }
+        if (rf.made > lastMade) { for (let n = lastMade; n < rf.made; n++) { const m = makeVillager(); m.visible = false; scene.add(m); m.userData.carry.visible = true; m.userData.carry.scale.setScalar(1.4); m.userData.carry.position.y = .76;
+            m.userData.carry.material = rf.good === 'granary' ? M.thatch : rf.good === 'timberwright' ? M.wood : M.wall; carriers.push({ m, u: -(n - lastMade) * 2.6 - 1.0 }); }
+          lastMade = rf.made; rfKick = t; }
       }
+      // carriers walk the unit out along the rim to the fourth drum, then it arcs in
+      for (let i = carriers.length - 1; i >= 0; i--) { const c = carriers[i]; if (!s.paused) c.u += dt * 3.2;
+        if (c.u >= pathTot) { const f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), c.m.userData.carry.material); scene.add(shadowed(f));
+          fliers.push({ m: f, from: c.m.position.clone().setY(c.m.position.y + .8), to: drumWorld(3), t0: t, goods: true }); scene.remove(c.m); carriers.splice(i, 1); continue; }
+        c.m.visible = c.u > 0; if (c.u <= 0) { c.m.position.copy(carrierPath[0]); c.m.position.y = TOP; continue; }
+        let d = c.u, j = 0; while (j < pathLen.length - 1 && d > pathLen[j]) { d -= pathLen[j]; j++; }
+        const A = carrierPath[j], B = carrierPath[j + 1], e = d / pathLen[j], x = A.x + (B.x - A.x) * e, z = A.z + (B.z - A.z) * e;
+        c.m.position.set(x, groundY(z) + Math.abs(Math.sin(c.u * 4.5)) * .05, z); const fa = Math.atan2(B.x - A.x, B.z - A.z), df = ((fa - c.m.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; c.m.rotation.y += df * Math.min(1, dt * 8);
+        c.m.userData.body.rotation.x = .1; c.m.userData.tool.rotation.z = -.2 - .2 * Math.sin(c.u * 4.5); }
+      const transit = carriers.length + fliers.filter(f => f.goods).length;
+      disp.goodsTarget = Math.max(0, rf.goods - transit); const gl = on ? CHARTERS[rf.good].good.toUpperCase() : ''; if (gl !== goodsLabel) { goodsLabel = gl; shown.goods = -2; }
     }
     // surplus stacks beside the storehouse
     const sp = hexPos(0, 1), spx = { grain: -.55, timber: 0, stone: .55 };
@@ -651,14 +723,12 @@ export function createWorld(canvas, state) {
     }
   }
   const shakePegs = t => { shake = t; };
-  const charterTap = (txt, t) => { floater(txt, new THREE.Vector3(hp.x, TOP + 2.2, hp.z + .4), t); pulseAt(hp.x, hp.z + .4, t, '#C8963E', 1.8, TOP + .1); lintelT = t; };
-  const steleTap = (txt, t) => { steleTapT = t; pulseAt(stelePos.x, stelePos.z, t, '#7E8B5E', 2.0, TOP + .08); floater(txt, new THREE.Vector3(stelePos.x, TOP + 2.6, stelePos.z), t, PAL.loam, true); pulseAt(stelePos.x, stelePos.z, t, '#C8963E', 1.1, TOP + .1); };
-  const refineryTap = (txt, t) => { palTap = t; pulseAt(shopPos.x, shopPos.z, t, '#7E8B5E', 2.2, TOP + .08); floater(txt, new THREE.Vector3(shopPos.x, TOP + 2.6, shopPos.z), t, PAL.loam, true); pulseAt(shopPos.x, shopPos.z, t, '#C8963E', 1.3, TOP + .1); };
-  const palletTap = t => { palTap = t; pulseAt(palPos.x, palPos.z, t, '#C8963E', 1.2, TOP + .1); floater(palTxt || 'EMPTY', new THREE.Vector3(palPos.x, TOP + 1.2, palPos.z), t); };
+  const panelTap = (kind, txt, t) => { panelTapT = t; panelTapK = kind; const p = panels[kind].grp.position; pulseAt(p.x, p.z, t, '#C8963E', 1.5, .1); floater(txt, new THREE.Vector3(p.x, 1.2, p.z - .6), t, PAL.loam, true); };
+  const refineryTap = (txt, t) => { rfKick = t; pulseAt(sitePos.x, sitePos.z, t, '#C8963E', 1.5, TOP + .14); floater(txt, new THREE.Vector3(sitePos.x, TOP + 2.8, sitePos.z), t, PAL.loam, true); };
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { renderer, scene, camera, hopVillager, charterTap, palletTap, steleTap, refineryTap, steleOn: () => stele.visible, stelePos: () => new THREE.Vector3(stelePos.x, TOP + .6, stelePos.z), shopOn: () => shop.visible, shopPosV: () => new THREE.Vector3(shopPos.x, TOP + .4, shopPos.z), palletOn: () => pallet.visible, palletPos: () => new THREE.Vector3(palPos.x, TOP + .3, palPos.z), lintelOn: () => lintel.visible, lintelPos: () => lintel.position, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { renderer, scene, camera, hopVillager, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
