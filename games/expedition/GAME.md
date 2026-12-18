@@ -41,7 +41,7 @@ Status: pitch
 ## Systems  (owner: /pitch. Each system is pitched with `/pitch <system>`.)
 Each system gets its own `systems/<name>.md` (≤300 words). Builders read only
 the one they need.
-- (none yet)
+- **first-tile** (P1): Hands. Villagers placed on hexes gather grain, timber and stone; adjacency bonuses; surplus stacks. → `systems/first-tile.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - 
