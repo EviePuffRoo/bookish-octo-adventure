@@ -91,7 +91,7 @@ the one they need.
 ## Roadmap  (owner: Producer, human approves. Each phase: /pitch system → /style → /build Ms → /playtest)
 - **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
   - [x] M1 map + settlement drawn in-medium, tap to gather and to build one building
-  - [ ] M2 three resources, upgrade chain, UI home in place, save/load
+  - [ ] M2 three resources, upgrade chain, UI home in place, save/load; vendor IM Fell English SC + Alegreya woff2 (Fontsource via npm/jsdelivr) in assets/fonts/ with @font-face; replace canvas terrain textures with CC0 1K PBR sets from Poly Haven / ambientCG (both reachable), listed in assets/CREDITS.md. Keep code-built models.
   - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups)
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
@@ -110,8 +110,8 @@ the one they need.
 - ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
 
 ## Change Requests  (anyone appends; only the human resolves)
-- [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js).
-- [builder] No CC0 PBR textures or .glb models fetched (offline); terrain textures are canvas-generated and buildings/villagers are code-built low-poly meshes → swap for Poly Haven/ambientCG textures and Quaternius/Kenney glb in a later milestone.
+- [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js). **Resolved (human): fonts go into M2.**
+- [builder] No CC0 PBR textures or .glb models fetched (offline); terrain textures are canvas-generated and buildings/villagers are code-built low-poly meshes → swap for Poly Haven/ambientCG textures and Quaternius/Kenney glb in a later milestone. **Resolved (human): real textures go into M2; models stay code-built for now.**
 - [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
