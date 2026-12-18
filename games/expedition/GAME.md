@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P1 closed
+Status: styled (P2 export)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
