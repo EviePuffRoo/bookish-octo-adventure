@@ -42,6 +42,7 @@ Status: P1 closed
 Each system gets its own `systems/<name>.md` (≤300 words). Builders read only
 the one they need.
 - **first-tile** (P1): Hands. Villagers placed on hexes gather grain, timber and stone; adjacency bonuses; surplus stacks. → `systems/first-tile.md`
+- **export** (P2): Charter Caravans. A Hall charter and a refinery; carts take goods to two culture plinths; cultures drift toward what you ship. → `systems/export.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
