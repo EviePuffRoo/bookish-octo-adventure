@@ -92,7 +92,7 @@ the one they need.
 - **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
   - [x] M1 map + settlement drawn in-medium, tap to gather and to build one building
   - [x] M2 three resources, upgrade chain, UI home in place, save/load; vendor IM Fell English SC + Alegreya woff2 (Fontsource via npm/jsdelivr) in assets/fonts/ with @font-face; replace canvas terrain textures with CC0 1K PBR sets from Poly Haven / ambientCG (both reachable), listed in assets/CREDITS.md. Keep code-built models. Plus M1 playtest fixes: stock counters and labels ≥44px, legible, unclipped; frame the map to fill portrait (no empty sky band, whole plinth visible); plinth strata + bevels; a visible response to every gather and build tap.
-  - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups)
+  - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md)
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
@@ -116,8 +116,8 @@ the one they need.
 - [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js). **Resolved (human): fonts go into M2.**
 - [builder] No CC0 PBR textures or .glb models fetched (offline); terrain textures are canvas-generated and buildings/villagers are code-built low-poly meshes → swap for Poly Haven/ambientCG textures and Quaternius/Kenney glb in a later milestone. **Resolved (human): real textures go into M2; models stay code-built for now.**
 - [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers. **Resolved (human): keep 10 grain, 12 timber, 0 stone.**
-- [builder] Portrait width caps the plinth at ~412px, so the 37-hex map fills only ~55% of screen height; the rest is gallery floor (PBR gravel, no sky) → consider a taller map or a tighter plinth in a later phase.
-- [builder] first-tile.md forest regrowth is not built (cleared forest stays plain) and demolish takes a flat 3s → confirm or schedule for M3.
+- [builder] Portrait width caps the plinth at ~412px, so the 37-hex map fills only ~55% of screen height; the rest is gallery floor (PBR gravel, no sky) → consider a taller map or a tighter plinth in a later phase. **Resolved (human): accepted.**
+- [builder] first-tile.md forest regrowth is not built (cleared forest stays plain) and demolish takes a flat 3s → confirm or schedule for M3. **Resolved (human): flat 3s raze accepted; forest regrowth goes into M3.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-18 (M1): Fid 3, UI 4, Dist 4, Feel 3, Hook 2, Phone 2. Warm palette and
