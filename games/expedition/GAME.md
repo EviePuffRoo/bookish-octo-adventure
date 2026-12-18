@@ -98,6 +98,7 @@ the one they need.
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
   - [x] M1 charter pegs + carving at Hall L2 (30s, +25%); refinery workshop + pallet; save/load for the new state.
   - [x] M1b P2 M1 playtest fixes: (1) charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; (2) move the Hall label off the Hall, ledger buttons ≥44px, shrink BELL/REST labels; (3) tighten framing so the map fills more of portrait.
+  - [ ] M1c P2 M1b playtest fixes: (1) charter and refinery as distinct, readable objects, each with a labelled tap response; move the Hall label off the Hall roof; (2) map fills more of portrait; BELL, REST and ledger labels carved into the stone, not sticker-like.
   - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.
