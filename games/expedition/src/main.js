@@ -1,16 +1,26 @@
 import * as THREE from 'three';
-import { newState, step, hexAt, canBuild, canAfford, COSTS, isWorkable, neighboursSame } from './state.js';
-import { createWorld, pixelToHex, hexPos, easeInOut, S } from './world.js';
+import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
+  inReach, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, PLINTH, CENTER_Z } from './world.js';
 
+const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
-let state = newState();
+await Promise.all(["40px 'IM Fell English SC'", "40px Alegreya", "700 40px Alegreya"].map(f => document.fonts.load(f)));
+let state = null;
+try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+state = state || newState();
 const act = a => { state = step(state, a); };
 const world = createWorld(canvas, state);
 const { camera, renderer } = world;
+const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
-// camera rig: target on the ground, pitch, distance
-const cam = { x: 0, z: 0.0, y: 0.2, pitch: 56, dist: 40, minD: 14, maxD: 70 };
-function fitDist() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); cam.dist = 6.2 / (t * Math.min(a, 1)); cam.maxD = cam.dist * 1.5; cam.minD = cam.dist * .35; }
+// camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
+const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 56, dist: 40, minD: 14, maxD: 70 };
+function fitDist() {
+  const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
+  cam.dist = Math.max(PLINTH.w / 2 * 1.06 / (t * Math.min(a, 1)), 12.6 / t);
+  cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
+}
 function onResize() { world.resize(); fitDist(); }
 addEventListener('resize', onResize); onResize();
 function applyCam(c) {
@@ -21,8 +31,8 @@ function applyCam(c) {
 
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
-const from = { x: 0, y: -0.7, z: 6.6, pitch: 3, dist: cam.dist * .55, sun: 4 };
-let selected = null, selPegs = [];
+const from = { x: 0, y: -1.0, z: PLINTH.z1 + .6, pitch: 3, dist: cam.dist * .5, sun: 4 };
+let selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // input
@@ -41,7 +51,7 @@ canvas.addEventListener('pointermove', e => {
   if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; cam.dist = clamp(pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y), cam.minD, cam.maxD); return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -7, 7); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), -6, 7); }
+    if (drag.moved) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 const up = e => {
@@ -52,54 +62,98 @@ const up = e => {
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), cam.minD, cam.maxD); }, { passive: false });
 
+const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY); };
+const TAP_R = 44; // px, generous so corner props are easy to hit
+
+async function doExport() {
+  const str = serialize(state); save();
+  try { await navigator.clipboard.writeText(str); status = 'Save copied to clipboard'; }
+  catch (e) { try { prompt('Copy this save string', str); status = 'Save string shown'; } catch (e2) { status = 'Could not copy'; } }
+}
+function doImport() {
+  let str = null; try { str = prompt('Paste a save string'); } catch (e) {}
+  if (!str) { status = 'Nothing loaded'; return; }
+  const s = deserialize(str);
+  if (!s) { status = 'That save was not readable'; return; }
+  state = s; selected = null; world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
+}
+
 function tap(e) {
   setNdc(e);
+  if (ledger) {
+    const hit = ray.intersectObject(world.page, false)[0];
+    if (hit && hit.uv) {
+      const cx = hit.uv.x * PAGE.w, cy = (1 - hit.uv.y) * PAGE.h;
+      for (const [name, [x, y, w, h]] of Object.entries(PAGE.buttons)) if (cx >= x && cx <= x + w && cy >= y && cy <= y + h) {
+        if (name === 'export') doExport(); else if (name === 'import') doImport(); else ledger = false; return; }
+      return;
+    }
+    ledger = false; return;
+  }
+  if (screenDist(LEDGER_POS, e) < TAP_R) { ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
+  if (screenDist(SUNDIAL_POS, e) < TAP_R) { act({ type: 'pause' }); return; }
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
-    if (o.afford) { act({ type: 'build', q: o.q0, r: o.r0, kind: o.kind }); refreshPegs(); } else { wobble = clock; }
-    return;
+    if (!o.afford) { world.shakePegs(clock); return; }
+    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); refreshPegs(); return;
   }
-  if (selected) {
-    const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
-    if (vh.length) {
-      const id = world.vill.findIndex(v => v.userData.hit === vh[0].object);
-      act({ type: 'assign', id, q: selected.q, r: selected.r }); return;
+  const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
+  if (vh.length) {
+    const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock);
+    if (selected && ['meadow', 'forest', 'rock'].includes(hexAt(state, selected.q, selected.r).terrain)) {
+      act({ type: 'assign', id, q: selected.q, r: selected.r }); world.pulse(selected.q, selected.r, clock);
     }
+    return;
   }
   const p = groundHit(); if (!p) return;
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
-  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else selected = { q: h.q, r: h.r };
+  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); }
   refreshPegs();
 }
-let wobble = -9;
+
+// build/act menu: option pegs stand on neighbouring hexes
+function optionsFor(h) {
+  const s = state, opts = [];
+  const bopt = kind => ({ kind, action: { type: 'build', q: h.q, r: h.r, kind }, afford: canAfford(s, kind),
+    lines: [BUILDINGS[kind].label, costText(COSTS[kind]) + (adjPct(s, kind, h) ? ` +${adjPct(s, kind, h)}%` : '')] });
+  if (h.q === 0 && h.r === 0) {
+    if (canUpgrade(s)) { const nl = s.hall.level + 1; opts.push({ kind: 'upgrade', action: { type: 'upgrade' }, afford: costOk(s, HALL[nl].cost), lines: ['HALL ' + ['', 'I', 'II', 'III'][nl], (c => `${c.timber}t ${c.stone}s ${c.grain}g`)(HALL[nl].cost)] }); }
+  } else if (h.building) {
+    if (canRaze(s, h.q, h.r)) opts.push({ kind: 'raze', action: { type: 'raze', q: h.q, r: h.r }, afford: true, lines: ['RAZE', 'refunds all'] });
+  } else if (inReach(s, h) && h.clear == null) {
+    for (const k of Object.keys(BUILDINGS)) if (canBuild(s, h.q, h.r, k)) opts.push(bopt(k));
+    if (canClear(s, h.q, h.r)) opts.push({ kind: 'clear', action: { type: 'clear', q: h.q, r: h.r }, afford: true, lines: ['CLEAR', `${CLEAR_T}s  +${CLEAR_PAY} timber`] });
+  }
+  return opts;
+}
 function refreshPegs() {
   world.pegs.clear(); if (!selected) return;
-  const h = hexAt(state, selected.q, selected.r);
-  if (!canBuild(state, h.q, h.r, 'farm')) return;
-  // the option stands on a neighbouring hex
-  const sp = hexPos(h.q, h.r), cands = [[-1, 0], [1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]
-    .map(([dq, dr]) => hexAt(state, h.q + dq, h.r + dr)).filter(n => n && !n.building && n.terrain !== 'forest' || false);
-  const spot = cands.find(n => n.q !== 0 || n.r !== 0) || cands[0]; if (!spot) return;
-  const ok = canAfford(state, 'farm'), adj = neighboursSame({ ...state, hexes: state.hexes.map(x => x === h ? { ...x, building: 'farm' } : x) }, { ...h, building: 'farm' });
-  world.showPegs([{ q: spot.q, r: spot.r, q0: h.q, r0: h.r, kind: 'farm', afford: ok,
-    lines: ['FARM', `${COSTS.farm.timber} timber  +${adj * 25}%`] }], clock);
+  const h = hexAt(state, selected.q, selected.r), opts = optionsFor(h); if (!opts.length) return;
+  const nb = [[-1, 0], [1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].map(([dq, dr]) => hexAt(state, h.q + dq, h.r + dr)).filter(Boolean);
+  const spots = [...nb.filter(n => !n.building && (n.q || n.r)), ...nb.filter(n => n.building || (!n.q && !n.r))];
+  // favour the south side so tags read toward the camera
+  spots.sort((a, b) => (b.r + b.q * .01) - (a.r + a.q * .01));
+  world.showPegs(opts.map((o, i) => { const sp = spots[i % spots.length]; return { ...o, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
 }
 
-let clock = 0, last = performance.now(), lastStock = '';
+let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
+const sigOf = () => JSON.stringify(state.stock) + state.hall.level + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
-  const stockSig = JSON.stringify(state.stock) + state.hexes.filter(h => h.building).length;
-  if (stockSig !== lastStock) { lastStock = stockSig; if (selected) refreshPegs(); }
+  const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); }
+  duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);
+  saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   const u = easeInOut(clamp(clock / INTRO, 0, 1));
   const c = clock >= INTRO ? cam : { x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u, z: from.z + (cam.z - from.z) * u,
     pitch: from.pitch + (cam.pitch - from.pitch) * u, dist: from.dist + (cam.dist - from.dist) * u };
   applyCam(c);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, selected);
+  world.sync(state, dt, clock, selected, { dusk: easeInOut(duskT), ledger, status });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 requestAnimationFrame(frame);
-window.__game = { get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); } };
+window.__game = { get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

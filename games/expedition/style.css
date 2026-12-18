@@ -1,2 +1,5 @@
+@font-face{font-family:'IM Fell English SC';src:url(assets/fonts/im-fell-english-sc-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Alegreya';src:url(assets/fonts/alegreya-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Alegreya';src:url(assets/fonts/alegreya-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
 html,body{margin:0;height:100%;overflow:hidden;background:#D9CBB0;touch-action:none;overscroll-behavior:none}
 #c{display:block;width:100vw;height:100vh;touch-action:none;-webkit-user-select:none;user-select:none}
