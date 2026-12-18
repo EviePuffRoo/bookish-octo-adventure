@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P2 M3 → building P2 M4
+Status: building P2 M4 (P2 fixes, juice, sound) → /playtest expedition
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -104,7 +104,7 @@ the one they need.
   - [x] M1f P2 M1e playtest fixes: (1) refinery as a tall, distinct object on its own hex per export.md (1.5× Hall height), with a visible tap response; (2) the three charter panels each show their own export glyph and name (bake-oven, saw-pit, derrick), not "Hall II" on all three.
   - [x] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [x] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
-  - [ ] M4 M3 playtest fixes; juice and sound for the new pieces. M3 playtest fixes: (1) the P2 loop shows in still frames: a visible cart on the chalk line, the envoy order tag and candle, the price balance and drift stages; culture plinths larger with labels ≥14px; refinery tall and readable; (2) idle motion and tap feedback that show in stills (wind in grass, walking villagers, carried items).
+  - [x] M4 M3 playtest fixes; juice and sound for the new pieces. M3 playtest fixes: (1) the P2 loop shows in still frames: a visible cart on the chalk line, the envoy order tag and candle, the price balance and drift stages; culture plinths larger with labels ≥14px; refinery tall and readable; (2) idle motion and tap feedback that show in stills (wind in grass, walking villagers, carried items). Plus (human): (3) tighten the opening crane shot so it starts with less empty sand and sky; (4) carve the Hall cost plaque ("Hall II" cost) into the plinth stone instead of stuck-on text.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
@@ -133,7 +133,7 @@ the one they need.
 - [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted. **Resolved (human): regrowth 75s; add a mute: a small hand bell on the plinth NE corner, tap to muffle/ring, tap target ≥44px, state saved.**
 - [Producer] M1e charter panels measure ~110px wide at 412px but only ~15px tall: the low camera foreshortens them flat on the rim, so they read small (widening clips the outer two off-screen). → tilt the three panels up toward the camera like the sloped stock-counter slab, keeping width and spacing. **Resolved (human): build now as an M1e fix.**
 - [builder] P2 M2: the UI doc says "tap plinth, then stack"; there is no stack object to tap, so tapping a culture opens four cargo tags (grain, timber, stone, goods x10) beside its plinth and tapping a tag sends the cart. Cultures stand on freestanding plinths past a forecourt extension of the main plinth (plank bridges across the sand) so the phone frame can show them; the camera is ~17% further out and the map is correspondingly smaller. River pays whichever of grain/timber you hold less of. Waystation is one tappable pad on the forecourt (12 timber, 6 stone, 2 sheds, max 3 carts). Drift tracks already count shipped units but have no stages yet (M3). → confirm or redirect. **Resolved (human): approved as built.**
-- [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect.
+- [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-18 (P2 M3): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. SHEAF/LOG/BLOCK panels

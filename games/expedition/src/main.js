@@ -17,7 +17,7 @@ world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (s
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
-const cam = { x: 0, z: CENTER_Z + .4, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
+const cam = { x: 0, z: CENTER_Z - 1.2, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
   const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
   cam.dist = Math.max(PLINTH.w / 2 * .93 / (t * Math.min(a, 1)), 9.6 / t);
@@ -33,7 +33,7 @@ function applyCam(c) {
 
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
-const from = { x: 0, y: -1.0, z: PLINTH.z1 + .6, pitch: 3, dist: cam.dist * .9, sun: 4 };
+const from = { x: 0, y: .5, z: PLINTH.z1 - 3.6, pitch: 22, dist: cam.dist * .5, sun: 4 };
 let cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -137,7 +137,7 @@ function tap(e) {
   if (cultureSel) { cultureSel = null; refreshCargo(); }
   world.pulseAt(p.x, p.z, clock, '#D9CBB0', .5, .32);
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
-  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); }
+  if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); world.floater(({ meadow: 'MEADOW', forest: 'FOREST', rock: 'ROCK', plain: hex.building ? 'BUILT' : 'PLAIN' })[hex.terrain] || '', new THREE.Vector3(p.x, 1.4, p.z), clock); }
   refreshPegs();
 }
 
@@ -192,14 +192,14 @@ function hintFor(s) {
   }
   return null;
 }
-let nextGust = INTRO + 4, introRip = false;
+let nextGust = INTRO + 1.5, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
-  if (clock > nextGust && !state.paused) { nextGust = clock + 12 + Math.random() * 8; world.ripple(clock); sfx.gust(); }
+  if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
   const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); if (cultureSel) refreshCargo(); }
   duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);

@@ -55,5 +55,13 @@ export const sfx = {
   gust() { if (!ctx) return; const t = ctx.currentTime; windGain.gain.cancelScheduledValues(t); windGain.gain.setTargetAtTime(0.16, t, .6); windGain.gain.setTargetAtTime(0.05, t + 2.2, .9); },
   grind() { noise(1.1, 260, .7, .22); noise(.9, 900, 1.2, .08, .1); tone(70, 1, 'triangle', .2, 0, 48); },
   chisel() { noise(.03, 3800, 3, .09); tone(1500, .05, 'sine', .05, 0, 1100); },
+  cartgo() { noise(.25, 300, .8, .12); tone(180, .2, 'triangle', .12, .05, 140); tone(150, .12, 'triangle', .08, .35); },
+  coin() { [1568, 2093, 2637].forEach((f, i) => tone(f, .35, 'sine', .08, i * .07)); noise(.03, 5000, 3, .06); },
+  order() { tone(660, .9, 'sine', .1); tone(990, .7, 'sine', .05, .02); tone(660, .5, 'sine', .06, .35); },
+  filled() { [392, 494, 587, 784].forEach((f, i) => tone(f, .6, 'sine', .11, i * .1)); noise(.1, 3000, 1, .05, .3); },
+  lapse() { tone(330, .7, 'sine', .07, 0, 220); noise(.3, 900, .6, .04); },
+  stage() { tone(196, .4, 'triangle', .2, 0, 120); noise(.12, 800, .8, .14); [440, 554, 659].forEach((f, i) => tone(f, .5, 'sine', .08, .25 + i * .09)); },
+  sink() { tone(260, .5, 'triangle', .1, 0, 130); noise(.3, 500, .6, .1); },
+  made() { tone(140, .12, 'triangle', .16, 0, 90); noise(.05, 1400, 1, .06); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };
