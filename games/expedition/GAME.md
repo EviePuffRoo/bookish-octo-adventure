@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: styled
+Status: building M1
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -90,7 +90,7 @@ the one they need.
 
 ## Roadmap  (owner: Producer, human approves. Each phase: /pitch system → /style → /build Ms → /playtest)
 - **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
-  - [ ] M1 map + settlement drawn in-medium, tap to gather and to build one building
+  - [x] M1 map + settlement drawn in-medium, tap to gather and to build one building
   - [ ] M2 three resources, upgrade chain, UI home in place, save/load
   - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups)
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
@@ -110,7 +110,9 @@ the one they need.
 - ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
 
 ## Change Requests  (anyone appends; only the human resolves)
-- 
+- [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js).
+- [builder] No CC0 PBR textures or .glb models fetched (offline); terrain textures are canvas-generated and buildings/villagers are code-built low-poly meshes → swap for Poly Haven/ambientCG textures and Quaternius/Kenney glb in a later milestone.
+- [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 
