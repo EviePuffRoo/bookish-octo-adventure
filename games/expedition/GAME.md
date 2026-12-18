@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested
+Status: P1 closed
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -89,11 +89,11 @@ the one they need.
 - Portrait phone (412×915) is the reference screen. Tap targets ≥ 44px.
 
 ## Roadmap  (owner: Producer, human approves. Each phase: /pitch system → /style → /build Ms → /playtest)
-- **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
+- **P1 First Tile** (closed 2026-12-18): one settlement, 3 resources, gather → build → upgrade, save/load.
   - [x] M1 map + settlement drawn in-medium, tap to gather and to build one building
   - [x] M2 three resources, upgrade chain, UI home in place, save/load; vendor IM Fell English SC + Alegreya woff2 (Fontsource via npm/jsdelivr) in assets/fonts/ with @font-face; replace canvas terrain textures with CC0 1K PBR sets from Poly Haven / ambientCG (both reachable), listed in assets/CREDITS.md. Keep code-built models. Plus M1 playtest fixes: stock counters and labels ≥44px, legible, unclipped; frame the map to fill portrait (no empty sky band, whole plinth visible); plinth strata + bevels; a visible response to every gather and build tap.
   - [x] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md). Plus M2 playtest fixes: frame the map to fill more of portrait; small labels (REST, /50 caps, Hall) and sundial/book tap targets ≥44px; visible gather and build feedback; idle life (villagers moving, wind).
-  - [ ] M4 mute: a small hand bell on the plinth NE corner (pairs with sundial SE, ledger SW); tap muffles all sound with an eased swing, tap again rings it; tap target ≥44px; muted state saved. Regrowth is now 75s (done).
+  - [x] M4 mute: a small hand bell on the plinth NE corner (pairs with sundial SE, ledger SW); tap muffles all sound with an eased swing, tap again rings it; tap target ≥44px; muted state saved. Regrowth is now 75s (done). Plus M3 playtest fixes: idle life and feedback that shows in still frames (villagers walking, wind in grass, carried items, a response to every tap); ledger buttons and REST label ≥44px; move the Hall label so it doesn't cover the Hall.
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
   inReach, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
-import { initAudio, sfx } from './sound.js';
-import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, PLINTH, CENTER_Z } from './world.js';
+import { initAudio, sfx, setMuted } from './sound.js';
+import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -78,7 +78,7 @@ function doImport() {
   if (!str) { status = 'Nothing loaded'; return; }
   const s = deserialize(str);
   if (!s) { status = 'That save was not readable'; return; }
-  state = s; selected = null; world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
+  state = s; setMuted(!!s.muted, true); selected = null; world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
 }
 
 function tap(e) {
@@ -93,8 +93,11 @@ function tap(e) {
     }
     ledger = false; return;
   }
-  if (screenDist(LEDGER_POS, e) < TAP_R) { sfx.page(); ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
-  if (screenDist(SUNDIAL_POS, e) < TAP_R) { act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  if (screenDist(LEDGER_POS, e) < TAP_R) { world.pulseAt(LEDGER_POS.x, LEDGER_POS.z, clock, '#C8963E', 1.1, .3); sfx.page(); ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
+  if (screenDist(BELL_POS, e) < TAP_R) {
+    act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
+    if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
+  if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
@@ -103,13 +106,14 @@ function tap(e) {
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
-    const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock);
+    const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock); world.pulseAt(world.vill[id].position.x, world.vill[id].position.z, clock, '#D9CBB0', .45);
     if (selected && ['meadow', 'forest', 'rock'].includes(hexAt(state, selected.q, selected.r).terrain)) {
       act({ type: 'assign', id, q: selected.q, r: selected.r }); world.pulse(selected.q, selected.r, clock); sfx.crouch();
     }
     return;
   }
   const p = groundHit(); if (!p) return;
+  world.pulseAt(p.x, p.z, clock, '#D9CBB0', .5, .32);
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
   if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); }
   refreshPegs();
@@ -156,14 +160,14 @@ function hintFor(s) {
   }
   return null;
 }
-let nextGust = INTRO + 20, introRip = false;
+let nextGust = INTRO + 9, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
   if (!introRip && clock > INTRO - 1.0) { introRip = true; world.ripple(clock); sfx.gust(); }
-  if (clock > nextGust && !state.paused) { nextGust = clock + 24 + Math.random() * 14; world.ripple(clock); sfx.gust(); }
+  if (clock > nextGust && !state.paused) { nextGust = clock + 12 + Math.random() * 8; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
   const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); }
   duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);
@@ -173,10 +177,11 @@ function frame(now) {
     pitch: from.pitch + (cam.pitch - from.pitch) * u, dist: from.dist + (cam.dist - from.dist) * u };
   applyCam(c);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { dusk: easeInOut(duskT), ledger, status });
+  world.sync(state, dt, clock, selected, { dusk: easeInOut(duskT), ledger, status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
 window.__game = { get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

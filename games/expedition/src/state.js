@@ -32,7 +32,7 @@ export function newState() {
     const [q0, row] = MAP[r];
     [...row].forEach((c, i) => hexes.push({ q: q0 + i, r, terrain: TERRAIN[c], building: null, level: 0 }));
   }
-  return { version: VERSION, time: 0, upk: 0, paused: false, hall: { q: 0, r: 0, level: 1 }, hexes,
+  return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes,
     villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
@@ -47,7 +47,7 @@ export function deserialize(str) {
       const orig = newState().hexes;
       for (const h of s.hexes) { const o = orig.find(x => x.q === h.q && x.r === h.r); if (o && o.terrain === 'forest' && h.terrain === 'plain') h.regrow = 0; }
     }
-    s.version = VERSION;
+    s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
 }
@@ -110,6 +110,8 @@ export function step(state, action) {
     pay(s, HALL[nl].cost); s.hall.level = nl; grow(s);
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
+  } else if (action.type === 'mute') {
+    s.muted = action.value === undefined ? !s.muted : !!action.value;
   } else if (action.type === 'tick') {
     if (s.paused) return s;
     const dt = Math.min(action.dt, 0.25);
@@ -152,7 +154,7 @@ export function step(state, action) {
         if (v.work >= need) {
           v.work -= need;
           add(s, RES_OF[h.terrain], 1);
-          v.carry = RES_OF[h.terrain]; v.carryT = 1.2;
+          v.carry = RES_OF[h.terrain]; v.carryT = 1.8;
         }
       }
     }

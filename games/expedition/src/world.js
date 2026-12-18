@@ -19,10 +19,10 @@ export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
 export const PLINTH = { w: 13.2, z0: -7.2, z1: 12.8, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
-export const LEDGER_POS = new THREE.Vector3(-5.1, 0.2, 7.5), SUNDIAL_POS = new THREE.Vector3(5.1, 0.2, 7.5);
+export const LEDGER_POS = new THREE.Vector3(-5.1, 0.2, 7.5), SUNDIAL_POS = new THREE.Vector3(5.1, 0.2, 7.5), BELL_POS = new THREE.Vector3(5.1, 0.2, -5.4);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
-export const PAGE = { w: 512, h: 698, buttons: { export: [56, 190, 400, 130], import: [56, 350, 400, 130], close: [56, 510, 400, 130] } };
+export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
 
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const col = c => new THREE.Color(c);
@@ -74,7 +74,7 @@ export function makeTag(lines, afford) {
 const mat = (c, r = .85) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
 const M = { stone: mat('#a9a392'), wood: mat('#7b5a3a'), thatch: mat('#b8923f'), leaf: mat('#4b6238'), wall: mat('#c8bba0'),
   body: mat(PAL.loam), scarf: mat(PAL.ochre), skin: mat('#c79a76'), plot: mat('#6e5a36'), crop: mat('#c9a845'),
-  limeBox: mat(PAL.limestone, .95), pale: mat('#e6dcc6', .95), ochre: mat(PAL.ochre), dark: mat('#4a3a2a'), lichen: mat(PAL.lichen) };
+  limeBox: mat(PAL.limestone, .95), pale: mat('#e6dcc6', .95), ochre: mat(PAL.ochre), dark: mat('#4a3a2a'), lichen: mat(PAL.lichen), blade: mat('#8da05a') };
 const shadowed = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 const cyl = (r0, r1, h, m, x = 0, y = 0, z = 0, seg = 6) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); b.position.set(x, y, z); return b; };
@@ -254,15 +254,16 @@ export function createWorld(canvas, state) {
       const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.18 + rnd() * .2), M.stone);
       r.position.set((rnd() - .5) * 1.0, .12, (rnd() - .5) * .9); r.rotation.set(rnd() * 3, rnd() * 3, 0); r.scale.y = .7; g.add(shadowed(r));
     }
-    if (h.terrain === 'meadow') for (let i = 0; i < 14; i++) {
-      const b = new THREE.Mesh(new THREE.ConeGeometry(.03, .18, 3), M.leaf);
-      b.position.set((rnd() - .5) * 1.4, .09, (rnd() - .5) * 1.3); g.add(b); b.userData.sway = rnd() * 6; b.userData.hd = Math.hypot(p.x + b.position.x, p.z + b.position.z);
+    if (h.terrain === 'meadow') for (let i = 0; i < 22; i++) {
+      const b = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 3), M.blade); b.geometry = b.geometry.clone().translate(0, .15, 0);
+      b.position.set((rnd() - .5) * 1.4, 0, (rnd() - .5) * 1.3); g.add(b); b.userData.sway = rnd() * 6; b.userData.hd = Math.hypot(p.x + b.position.x, p.z + b.position.z);
     }
     if (h.terrain !== 'forest') trees.visible = false;
     g.userData.hd = Math.hypot(p.x, p.z);
     props[key(h.q, h.r)] = g;
   });
-  const hallM = makeHall(); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
+  const hallFlag = makeFlag(); hallFlag.position.set(0, 1.5, 0); hallFlag.scale.setScalar(1.3);
+  const hallM = makeHall(); hallM.add(hallFlag); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
   // foundation stone shows the next level's cost
   const found = textPlane(640, 240, 3.0, 1.12, (g, w, h, s) => {
     g.fillStyle = '#c9bb9c'; g.fillRect(0, 0, w, h); g.strokeStyle = PAL.loam; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
@@ -273,7 +274,7 @@ export function createWorld(canvas, state) {
     g.font = `700 76px ${FONT_NUM}`; g.fillStyle = ok ? '#4d5a33' : PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${c.timber}t ${c.stone}s ${c.grain}g`, w / 2, 176);
   });
-  found.rotation.x = -1.0; found.position.set(hp.x, TOP + .2, hp.z + 1.5); scene.add(found); let foundSig = '';
+  found.rotation.x = -1.2; found.scale.setScalar(.85); found.position.set(hp.x, TOP + .5, hp.z - 1.75); scene.add(found); let foundSig = '';
   // dry-stone wall: built at unit apothem, scaled out one ring per Hall level
   const wall = new THREE.Group(), WR = 2 / SQ3;
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, b = box(WR * 0.96, .16, .13, M.wall, Math.cos(a), TOP + .08, Math.sin(a)); b.rotation.y = -a + Math.PI / 2; wall.add(shadowed(b)); }
@@ -285,10 +286,11 @@ export function createWorld(canvas, state) {
   ring.rotation.set(-Math.PI / 2, 0, Math.PI / 2); ring.visible = false; scene.add(ring);
   // response pulses: ochre ring expanding on the hex that was acted on
   const pulses = [];
-  function pulse(q, r, t, color = PAL.ochre) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(S * .5, S * .62, 6), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
-    const p = hexPos(q, r); m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); m.position.set(p.x, TOP + .05, p.z); m.renderOrder = 9; scene.add(m); pulses.push({ m, t0: t });
+  function pulseAt(x, z, t, color = PAL.ochre, size = 1, y = TOP + .05) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(S * .5, S * .68, 6), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
+    m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); m.position.set(x, y, z); m.renderOrder = 9; scene.add(m); pulses.push({ m, t0: t, size });
   }
+  function pulse(q, r, t, color = PAL.ochre) { const p = hexPos(q, r); pulseAt(p.x, p.z, t, color); }
   const surplusG = new THREE.Group(); scene.add(surplusG);
   const surplusCount = { grain: 0, timber: 0, stone: 0 };
   const fliers = [];
@@ -309,8 +311,24 @@ export function createWorld(canvas, state) {
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
-  const sdLabel = textPlane(256, 96, 2.5, .94, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, 72); });
-  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x, .16, SUNDIAL_POS.z - 1.85); scene.add(sdLabel); let sdTxt = '';
+  const sdLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
+  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x - .15, .16, SUNDIAL_POS.z - 2.1); sdLabel.scale.setScalar(.9); scene.add(sdLabel); let sdTxt = '';
+  // hand bell on the NE corner: tap muffles (cloth wraps it) or rings it
+  const bell = new THREE.Group(); bell.position.copy(BELL_POS); bell.scale.setScalar(1.45); scene.add(bell);
+  bell.add(cyl(.55, .62, .16, M.wall, 0, .08, 0, 16));
+  for (const x of [-.4, .4]) bell.add(cyl(.05, .06, 1.2, M.wood, x, .75, 0, 6));
+  bell.add(box(1.0, .08, .1, M.wood, 0, 1.38, 0));
+  const bellPivot = new THREE.Group(); bellPivot.position.set(0, 1.34, 0); bell.add(bellPivot);
+  const bellBody = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.1, -.02], [.14, -.2], [.2, -.4], [.3, -.62], [.36, -.7], [.3, -.72], [0, -.7]].map(([x, y]) => new THREE.Vector2(x, y)), 14),
+    new THREE.MeshStandardMaterial({ color: '#b98b3c', roughness: .45, metalness: .5, side: THREE.DoubleSide, flatShading: true }));
+  bellPivot.add(bellBody, cyl(.03, .03, .1, M.dark, 0, .02, 0, 5));
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), M.dark); clapper.position.y = -.72; bellPivot.add(clapper);
+  const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
+  cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
+  shadowed(bell);
+  const bellLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
+  bellLabel.rotation.x = -1.0; bellLabel.position.set(BELL_POS.x - .15, .16, BELL_POS.z + 1.7); bellLabel.scale.setScalar(.9); scene.add(bellLabel); let bellTxt = '';
+  let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.45); scene.add(book);
   book.add(bevBox(1.2, .24, 1.6, .04, M.ochre));
@@ -398,6 +416,7 @@ export function createWorld(canvas, state) {
     }
     if (sel) { const p = hexPos(sel.q, sel.r); ring.position.set(p.x, TOP + 0.012 + (lift[key(sel.q, sel.r)] || 0), p.z); ring.visible = true; } else ring.visible = false;
     ring.material.color.set(PAL.ochre).multiplyScalar(0.85 + 0.15 * Math.sin(t * 4));
+    hallFlag.userData.cloth.rotation.y = Math.sin(t * 2.6) * .4 + Math.sin(t * 5.1) * .12; hallFlag.userData.cloth.rotation.z = Math.sin(t * 3.1) * .08;
     // Hall growth and the wall rolling outward
     hallM.userData.wing.visible = s.hall.level >= 2; hallM.userData.tower.visible = s.hall.level >= 3;
     const wantR = s.hall.level * SQ3 + .87;
@@ -427,7 +446,7 @@ export function createWorld(canvas, state) {
       }
       if (h.clear != null) { const g = props[k]; g.children[0].rotation.z = Math.sin(t * 20) * .04 * (h.clear / 6); }
       const wv = d => { const x = d - (t - ripT) * 3.2; return t - ripT < 3.4 ? Math.exp(-x * x / 2.4) : 0; };
-      if (h.terrain === 'meadow') props[k].children.forEach(c => { if (c.userData.sway !== undefined) c.rotation.z = Math.sin(t * 1.6 + c.userData.sway) * (.12 + .08 * Math.sin(t * .4 + c.userData.sway * .3)) + wv(c.userData.hd) * .75; });
+      if (h.terrain === 'meadow') props[k].children.forEach(c => { if (c.userData.sway !== undefined) { c.rotation.z = Math.sin(t * 1.3 - c.userData.hd * .7) * .22 + .12 + Math.sin(t * 2.1 + c.userData.sway) * .06 + wv(c.userData.hd) * .75; c.rotation.x = Math.sin(t * .9 - c.userData.hd * .5 + c.userData.sway) * .12; } });
       else if (h.terrain === 'forest' && treeGrow[k] === undefined && props[k].children[0].visible && h.clear == null) props[k].children[0].children.forEach((c, j) => { c.rotation.z = Math.sin(t * 1.1 + j * 1.9 + h.q) * .02 + wv(props[k].userData.hd) * .14; });
     }
     // surplus stacks beside the storehouse
@@ -452,14 +471,20 @@ export function createWorld(canvas, state) {
       const ang = i * 2.1 + 0.5;
       if (v.next) { const np = hexPos(v.next.q, v.next.r), e = easeInOut(v.t); x += (np.x - x) * e; z += (np.z - z) * e; tx = [np.x - hp0.x, np.z - hp0.z]; bob = Math.abs(Math.sin(v.t * Math.PI * 2)) * .06; }
       else {
-        const idle = v.task === 'idle' && !s.paused, ph = t * .33 + i * 1.7, a2 = ang + (idle ? .42 * Math.sin(ph) : 0), r0 = atHall ? .95 : .3;
-        x += Math.cos(a2) * r0; z += Math.sin(a2) * r0 + (atHall ? .2 : 0);
-        if (idle) { const da = Math.cos(ph); if (Math.abs(da) > .25) { wander = Math.atan2(-Math.sin(a2) * Math.sign(da), Math.cos(a2) * Math.sign(da)); bob = Math.abs(Math.sin(t * 4.2 + i)) * .035; } }
+        const idle = v.task === 'idle' && !s.paused, ph = t * .5 + i * 2.1, a2 = ang, r0 = atHall ? .95 : .3;
+        if (idle && atHall) { // pace along the Hall's south front, turning at each end
+          x += Math.sin(ph) * (1.2 + .25 * (i % 3)); z += .9 + (i % 3) * .22 + Math.cos(ph * .5) * .08;
+          wander = Math.cos(ph) > 0 ? Math.PI / 2 : -Math.PI / 2; bob = Math.abs(Math.sin(t * 5 + i)) * .05;
+        } else {
+          x += Math.cos(a2) * r0; z += Math.sin(a2) * r0 + (atHall ? .2 : 0);
+          if (idle) { const da = Math.cos(t * .33 + i * 1.7); if (Math.abs(da) > .25) { wander = Math.atan2(-Math.sin(a2) * Math.sign(da), Math.cos(a2) * Math.sign(da)); bob = Math.abs(Math.sin(t * 4.2 + i)) * .035; } }
+        }
       }
       const tgt = v.target ? hexPos(v.target.q, v.target.r) : null;
       if (tx) vs.face = Math.atan2(tx[0], tx[1]); else if (tgt && !atHall) vs.face = Math.atan2(tgt.x - x, tgt.z - z);
-      else if (wander !== null && !(sel && v.task === 'idle' && atHall)) vs.face = wander;
+      else if (wander !== null) vs.face = wander;
       else if (sel) { const sp2 = hexPos(sel.q, sel.r); vs.face = Math.atan2(sp2.x - x, sp2.z - z); }
+      if (vs.px === undefined) { vs.px = x; vs.pz = z; } const kk = Math.min(1, dt * 12); vs.px += (x - vs.px) * kk; vs.pz += (z - vs.pz) * kk; x = vs.px; z = vs.pz;
       const df = ((vs.face - m.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.rotation.y += df * Math.min(1, dt * 8);
       const hung = s.stock.grain <= 0;
       const crouchWant = s.paused ? 1.6 : v.task === 'crouch' ? 1 : 0; vs.crouch += (crouchWant - vs.crouch) * Math.min(1, dt * 14);
@@ -469,8 +494,9 @@ export function createWorld(canvas, state) {
       d.tool.rotation.z = v.task === 'work' ? -.4 + swing : -.2 - (v.next ? .2 : 0);
       const hop = Math.max(0, 1 - (t - vs.hop) / .35), hopY = hop > 0 ? Math.sin((1 - hop) * Math.PI) * .22 : 0;
       m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z);
-      d.carry.visible = !!v.carry;
-      if (v.carry) { d.carry.material = v.carry === 'timber' ? M.wood : v.carry === 'stone' ? M.stone : M.thatch; d.carry.position.y = .7 + Math.sin(t * 6) * .01; }
+      const wh = v.task === 'work' && !v.next ? hexAt(s, v.at.q, v.at.r) : null, cr = v.carry || (wh && RES_OF[wh.terrain]);
+      d.carry.visible = !!cr; d.carry.scale.setScalar(v.carry ? 1.5 : .8);
+      if (cr) { d.carry.material = cr === 'timber' ? M.wood : cr === 'stone' ? M.stone : M.thatch; d.carry.position.y = (v.carry ? .78 : .66) + Math.sin(t * 6) * .01; }
       if (v.carry && vs.carry !== v.carry) { // a unit lands: the carried item arcs to its counter drum
         const k = ['grain', 'timber', 'stone'].indexOf(v.carry), f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), v.carry === 'timber' ? M.wood : v.carry === 'stone' ? M.stone : M.thatch);
         scene.add(shadowed(f)); fliers.push({ m: f, from: new THREE.Vector3(x, TOP + .8, z), to: drumWorld(k), t0: t });
@@ -487,9 +513,9 @@ export function createWorld(canvas, state) {
       const e = easeInOut(a); f.m.position.lerpVectors(f.from, f.to, e); f.m.position.y += Math.sin(a * Math.PI) * 2.2; f.m.rotation.y = a * 6; f.m.scale.setScalar(1 - a * .5);
     }
     for (let i = pulses.length - 1; i >= 0; i--) {
-      const p = pulses[i], a = (t - p.t0) / .6;
+      const p = pulses[i], a = (t - p.t0) / .9;
       if (a >= 1) { scene.remove(p.m); p.m.geometry.dispose(); p.m.material.dispose(); pulses.splice(i, 1); continue; }
-      p.m.scale.setScalar(.8 + easeOut(a) * 1.0); p.m.material.opacity = 1 - a;
+      p.m.scale.setScalar((.8 + easeOut(a) * 1.0) * p.size); p.m.material.opacity = 1 - a * a;
     }
     for (let i = floaters.length - 1; i >= 0; i--) {
       const f = floaters[i], a = (t - f.t0) / 1.1;
@@ -506,10 +532,16 @@ export function createWorld(canvas, state) {
     if (hv) { hintVill.position.set(hv.position.x, hv.position.y + .03, hv.position.z); hintVill.scale.setScalar(1 + pulseA * .35); hintVill.material.opacity = .5 + pulseA * .5; }
     // pegs pop-in, and a shake when unaffordable
     pegs.children.forEach(p => { const a = Math.min(1, (t - p.userData.t0) / .3); p.scale.setScalar(Math.max(.001, easeOutBack(a))); p.scale.multiplyScalar(hint && hint.pegs && p.userData.peg.afford ? 1 + .08 * Math.sin(t * 6) : 1); p.rotation.z = t - shake < .4 && !p.userData.peg.afford ? Math.sin((t - shake) * 40) * .12 * (1 - (t - shake) / .4) : 0; });
+    // bell: eased swing after a tap (small pull-back first), muted = cloth wrapped and still
+    clothK += ((ui.muted ? 1 : 0) - clothK) * Math.min(1, dt * 8); cloth.visible = clothK > .03; cloth.scale.setScalar(.6 + .4 * easeInOut(clothK)); cloth.scale.y = easeInOut(clothK);
+    { const tau = t - bellT, amp = ui.muted ? .22 : .7, ant = Math.min(1, tau / .14);
+      bellPivot.rotation.z = tau < 3 ? -Math.sin(ant * Math.PI) * .12 * (tau < .14 ? 1 : 0) + Math.sin(Math.max(0, tau - .14) * 10) * amp * Math.exp(-Math.max(0, tau - .14) * 2.4) * easeOut(Math.min(1, tau / .3)) : (ui.muted ? 0 : Math.sin(t * 1.2) * .035);
+      clapper.position.x = Math.sin(Math.max(0, tau) * 10 + 1.2) * .1 * Math.exp(-Math.max(0, tau) * 2.4) * (ui.muted ? .2 : 1); }
+    const bt = ui.muted ? 'HUSHED' : 'BELL'; if (bt !== bellTxt) { bellTxt = bt; bellLabel.userData.redraw(bt); }
     // sundial and ledger
     const txt = s.paused ? 'DAWN' : 'REST'; if (txt !== sdTxt) { sdTxt = txt; sdLabel.userData.redraw(txt); }
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
-    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.45 + lo * 3.55); book.rotation.x = lo * 0.49; // tilts toward the camera
+    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.45 + lo * 6.0); book.rotation.x = lo * 0.49; // tilts toward the camera
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device'); }
     book.userData.open = lo; synced = true;
   }
@@ -530,7 +562,7 @@ export function createWorld(canvas, state) {
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  const ripple = t => { ripT = t; };
+  const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { renderer, scene, camera, hopVillager, ripple, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { renderer, scene, camera, hopVillager, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

@@ -1,11 +1,11 @@
 // Synthesised sound (WebAudio), no asset files. Starts on the first touch. Quiet by design.
-let ctx = null, master = null, windGain = null, noiseBuf = null;
+let muted = false, ctx = null, master = null, windGain = null, noiseBuf = null;
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // low, slow wind bed
@@ -30,7 +30,13 @@ function noise(dur, freq, q, vol, when = 0, type = 'bandpass') {
   s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
 
+export function setMuted(m, instant = false) {
+  muted = m; if (!ctx) return;
+  master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, instant ? .01 : m ? .35 : .04);
+}
 export const sfx = {
+  ring() { [[880, 1.6, .2], [1318, 1.2, .1], [2217, .8, .05]].forEach(([f, d, v]) => tone(f, d, 'sine', v)); noise(.04, 3500, 2, .1); },
+  muffle() { tone(220, .25, 'triangle', .14, 0, 150); noise(.12, 600, .8, .08); },
   select() { tone(520, .12, 'sine', .12, 0, 400); },
   crouch() { tone(260, .1, 'triangle', .1, 0, 200); },
   deny() { tone(150, .18, 'square', .06, 0, 110); },
