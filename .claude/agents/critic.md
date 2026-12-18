@@ -10,7 +10,7 @@ to tell the human the truth briefly.
 
 1. Read `games/<slug>/GAME.md`, the banned-defaults section of `CLAUDE.md`, and
    `studio/LEDGER.md`.
-2. Run `node studio/shot.mjs games/<slug>` and view the 3 PNGs it saves. Don't
+2. Run `node studio/shot.mjs games/<slug>` (phone size) and view the 3 PNGs it saves. Don't
    take extra screenshots. Skim game.js only if something looks broken.
 3. Score each 1–5, one short reason each:
    - **Fidelity**: does it look like the Look & UI section says?
@@ -19,6 +19,7 @@ to tell the human the truth briefly.
      Name any banned default or ledger repeat you see.
    - **Feel**: from code and frames, is there easing, anticipation, juice?
    - **Hook**: does the core verb + twist actually show up?
+   - **Phone**: readable at phone size, thumb-sized targets, nothing hover-only?
 4. List up to 3 fixes, most important first, each tagged [builder] (code) or
    [human] (design decision).
 

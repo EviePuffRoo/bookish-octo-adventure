@@ -1,0 +1,79 @@
+# Expedition (working title, the human picks the real name)
+Status: pitch
+
+## Concept  (owner: /pitch, ≤120 words)
+- Hook: "Every time you win, your whole world folds into one tile of a bigger
+  one, and what you sell decides what that bigger world becomes."
+- Core verb: **supply**. You grow by deciding what you make and who gets it.
+- Twist (two halves):
+  1. **The Fold** (zoom-out ascension): a matured map folds into a single living
+     tile of the next scale. Settlement → region → continent → world → orbit →
+     star system. Nothing resets, and you can always zoom back in.
+  2. **Export identity**: you aren't a fixed civ. You are your main export, and
+     the cultures you supply turn into what you feed them.
+- Player feeling: curious, unhurried, clever.
+
+## Pillars  (owner: human. Every system must pass all five.)
+1. Easy to start, deep if you want it. The obvious move is fine, and there's a
+   better move for players who look harder.
+2. Nothing locks. Choices matter but can be undone with Reforms. A Reform costs
+   time, never progress.
+3. Everything can be earned by playing. Cosmetics can be gacha-style, but they
+   are only ever earned in-game. No pay walls.
+4. Low stakes. There's no game over. Setbacks slow you down; they never wipe you.
+5. Phone first, desktop welcome. Sessions are short, and the UI lives in the world.
+
+## Rules  (owner: /pitch, ≤150 words)
+- Goal: grow your settlement by gathering and controlling resources, upgrading,
+  researching and expanding. Choose your main export (goods or services) and
+  your stance toward the cultures you meet: trade, power, economy, espionage,
+  culture or science, in any mix. When a map matures, **fold** it and play the
+  next scale with the old map running inside one tile.
+- Fail state: none. Raids, famine and bad deals cost you time and resources,
+  never your save.
+- What changes over time: the scale of the map; which layers you can reach
+  (underground → sea → air → space); how neighbouring cultures change in
+  response to your exports.
+- Controls: tap to select or act, drag to pan, pinch to zoom (zooming out far
+  enough at full maturity is how you fold). Desktop uses click, drag and the
+  mouse wheel. No hover-only actions.
+
+## Systems  (owner: /pitch. Each system is pitched with `/pitch <system>`.)
+Each system gets its own `systems/<name>.md` (≤300 words). Builders read only
+the one they need.
+- (none yet)
+
+## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
+- 
+
+## Tech  (owner: Producer)
+- Classic `<script>` tags in `src/*.js`, one file per system, all under the one
+  global `EXP`. Runs by opening index.html. No modules, no build step.
+- State is one versioned plain-JSON object. Logic is pure
+  `step(state, action) → state`, so a server can replay it later for Compacts
+  (guilds). Saved in localStorage for now, with export/import as a text string.
+- Portrait phone (412×915) is the reference screen. Tap targets ≥ 44px.
+
+## Roadmap  (owner: Producer, human approves. Each phase: /pitch system → /style → /build Ms → /playtest)
+- **P1 First Tile**: one settlement, 3 resources, gather → build → upgrade, save/load.
+  - [ ] M1 map + settlement drawn in-medium, tap to gather and to build one building
+  - [ ] M2 three resources, upgrade chain, UI home in place, save/load
+  - [ ] M3 juice, sound, first-session onboarding (no tutorial pop-ups)
+- **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
+- **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
+- **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
+- **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
+- **P6 Layers**: underground, sea, air and space as new map layers and folds.
+- **P7 Compacts**: optional co-op guilds for bigger content. Needs a server.
+
+## Open Questions  (only the human resolves)
+- Real title, and the name for guilds ("Compacts" is a placeholder).
+- Do seasons pass while you're away (idle progress), or only while you play?
+- Map shape: hexes (like Catan), freeform regions (like Total War) or something else?
+- Conflict: abstract (resolved by numbers) or tactical battles?
+
+## Change Requests  (anyone appends; only the human resolves)
+- 
+
+## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 

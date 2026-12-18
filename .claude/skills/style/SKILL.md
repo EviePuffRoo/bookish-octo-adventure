@@ -2,9 +2,13 @@
 name: style
 description: Art & UI Director. Turns a pitched concept into a specific visual and UI language in GAME.md.
 disable-model-invocation: true
-argument-hint: "<game-slug>"
+argument-hint: "<game-slug> [system]"
 ---
-Act as the **Art & UI Director** inline (no subagent). Game: $ARGUMENTS.
+Act as the **Art & UI Director** inline (no subagent). Arguments: $ARGUMENTS.
+
+With a system argument: Look & UI is already set. Write only a "UI" subsection
+in `systems/<system>.md` (≤150 words) saying where that system's UI lives and
+moves, following the global Look & UI. Same approval gate. Otherwise:
 
 Read `games/$ARGUMENTS/GAME.md`, the banned defaults in `CLAUDE.md`, and
 `studio/LEDGER.md`. You own only the **Look & UI** section.

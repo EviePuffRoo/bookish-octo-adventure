@@ -3,14 +3,20 @@
 A Claude Code setup for making games that don't look, play or feel like every
 other AI-made game. It's built to fit inside a Pro plan's budget.
 
+## Current game
+`games/expedition/` (working title): a phone-first city builder / 4X /
+incremental hybrid. Hook: zoom-out ascension (the Fold) + export identity.
+It's built in Roadmap phases; see its GAME.md.
+
 ## Quick start
 ```
-/pitch                 # 3 concepts from random constraint cards → you pick
-/style <slug>          # visual + UI language → you approve
-/build <slug>          # builder agent does the next milestone
-/playtest <slug>       # critic agent screenshots + scores → iterate or ship
+/pitch <system>          # 3 designs for one system of the current game → you pick
+/style <slug> [system]   # visual + UI language → you approve
+/build <slug>            # builder agent does the next milestone
+/playtest <slug>         # critic screenshots at phone size + scores → iterate or close the phase
+/pitch                   # (no system) 3 brand-new game concepts from random cards
 ```
-Run `/clear` between steps. `games/<slug>/GAME.md` holds the state.
+Run `/clear` between steps. `games/<slug>/GAME.md` and `systems/*.md` hold the state.
 
 ## The roles
 | Role | How it runs | Why |
