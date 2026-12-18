@@ -28,4 +28,5 @@ Run `/clear` between steps. `games/<slug>/GAME.md` and `systems/*.md` hold the s
 | Critic | read-only subagent (`critic.md`) | fresh, unbiased eyes; screenshots stay out of your chat |
 
 Add your own cards to `studio/decks/*.txt` (one per line) to steer the studio's taste.
+Run a game with `node studio/serve.mjs games/<slug>`; open the LAN URL it prints on your phone (same Wi-Fi).
 Screenshots need Node and Playwright (`npm i -D playwright && npx playwright install chromium` locally).

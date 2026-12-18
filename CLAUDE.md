@@ -36,10 +36,13 @@ Do not run the next step until the human says so. Never chain steps on your own.
 UI must live *inside the game's world* (see GAME.md "UI home"), not float over it.
 
 ## Token discipline (Pro plan)
-- Tech: plain HTML + Canvas/SVG + vanilla JS, no frameworks, no build step. Must
-  run by opening index.html (classic `<script>` tags, no ES modules).
-  One folder per game: `index.html`, `style.css`, `src/*.js` (one file per system),
-  optional `assets/`, `systems/*.md`. Small one-off games may use a single `game.js`.
+- Tech: plain HTML + vanilla JS, no frameworks, no build step. Canvas/SVG for 2D;
+  **three.js** (vendored in the game's `lib/three/`, the only allowed library)
+  for 3D. ES modules + an import map, served with `node studio/serve.mjs games/<slug>`.
+  One folder per game: `index.html`, `style.css`, `src/*.js` (one module per system),
+  `lib/`, optional `assets/`, `systems/*.md`. Small one-off games may use a single `game.js`.
+- Assets: only CC0 or properly licensed, each listed in `assets/CREDITS.md` with its
+  source and licence. Keep models and textures phone-sized (see GAME.md "Tech").
 - Phone first: portrait Android Chrome is the main target. Touch before mouse, no
   hover-only actions, tap targets ≥ 44px. Game logic is pure and the state is
   versioned JSON (GAME.md "Tech" has the details).

@@ -47,8 +47,17 @@ the one they need.
 - 
 
 ## Tech  (owner: Producer)
-- Classic `<script>` tags in `src/*.js`, one file per system, all under the one
-  global `EXP`. Runs by opening index.html. No modules, no build step.
+- Real 3D in **three.js r187** (vendored in `lib/three/`, with GLTFLoader).
+  ES modules in `src/*.js`, one per system, loaded with an import map. No build step.
+  Run with `node studio/serve.mjs games/expedition` (it prints a LAN URL for the phone).
+- Camera: tilted perspective over the hex map (a 2.5D feel in real 3D). Pinch and
+  wheel zoom the camera, and the Fold is one continuous pull-out to the next scale.
+- Phone budget: mid-range Android at 60 fps. Pixel ratio capped at 2, instanced
+  hex tiles, ≤ 150 draw calls, models ≤ 5k triangles at low LOD, textures ≤ 1024px.
+  Shadows only from one directional light.
+- Assets: CC0 only for now (e.g. Poly Haven, ambientCG, Quaternius, Kenney), each
+  logged in `assets/CREDITS.md`. Terrain is generated in code with realistic
+  textures; buildings and units are glTF (.glb) models, easy to swap later.
 - State is one versioned plain-JSON object. Logic is pure
   `step(state, action) → state`, so a server can replay it later for Syndicates
   (guilds). Saved in localStorage for now, with export/import as a text string.
@@ -71,6 +80,8 @@ the one they need.
 - ~~Guild name?~~ **Decided (human): Syndicates.**
 - ~~Idle progress?~~ **Decided (human): no. The game only advances while you play.**
 - ~~Map shape?~~ **Decided (human): hex-based.**
+- ~~Look & engine?~~ **Decided (human): realistic look, real 3D in three.js with a
+  tilted camera.** /style works within this.
 - ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
 
 ## Change Requests  (anyone appends; only the human resolves)

@@ -21,8 +21,9 @@ faithful version, then append a Change Request (`- [builder] problem → proposa
 Don't silently "improve" the design.
 
 Craft rules:
-- Plain HTML + Canvas/SVG + vanilla JS, no frameworks or build step. Must run
-  by opening index.html (classic scripts, no ES modules).
+- Plain HTML + vanilla JS, no frameworks or build step. 3D uses only the vendored
+  three.js in `lib/three/` via the import map. Never add another library or a CDN link.
+- New assets must be CC0 (or licensed as GAME.md says) and logged in `assets/CREDITS.md`.
 - Phone first: portrait layout, touch (tap/drag/pinch) with mouse/wheel as the
   fallback, tap targets ≥ 44px, nothing hover-only. Handle devicePixelRatio.
 - Follow GAME.md "Tech": pure logic over one versioned JSON state; drawing and

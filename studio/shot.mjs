@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import path from 'node:path';
 import fs from 'node:fs';
+import { start } from './serve.mjs';
 const args = process.argv.slice(2);
 const desktop = args.includes('--desktop');
 const [target, outArg] = args.filter(a => a !== '--desktop');
@@ -12,7 +13,9 @@ const dir = path.resolve(target);
 const out = outArg || path.join(dir, desktop ? '.shots/desktop' : '.shots');
 const W = desktop ? 960 : 412, H = desktop ? 600 : 915;
 fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const server = await start(dir);
+const url = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage(desktop
   ? { viewport: { width: W, height: H } }
   : { viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
@@ -20,8 +23,8 @@ const tap = (x, y) => desktop ? page.mouse.click(x, y) : page.touchscreen.tap(x,
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => m.type() === 'error' && errors.push(m.text()));
-await page.goto('file://' + path.join(dir, 'index.html'));
-await page.waitForTimeout(800);
+await page.goto(url);
+await page.waitForTimeout(2000); // WebGL scenes need a moment to load assets
 await page.screenshot({ path: path.join(out, '1-title.png') });
 await tap(W / 2, H / 2); await page.keyboard.press('Space');
 await page.waitForTimeout(3000);
@@ -31,5 +34,6 @@ for (const k of ['ArrowLeft','ArrowRight','ArrowUp','Space']) { await page.keybo
 await page.waitForTimeout(5000);
 await page.screenshot({ path: path.join(out, '3-mid.png') });
 await browser.close();
+server.close();
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no console errors');
 console.log('shots in ' + out);
