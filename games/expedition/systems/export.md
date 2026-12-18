@@ -24,6 +24,22 @@
 - **Reforms:** re-carving the charter takes 60s. The refinery converts in place;
   stock is kept. Rerouting carts is free.
 
+## UI  (owner: /style)
+- **Charter:** at Hall L2, three pegs (sheaf, log, block) stand by the Hall.
+  Tap one: a chisel carves the word into the Hall lintel over 30s. A Reform
+  first planes the old word smooth.
+- **Refinery:** a workshop by the storehouse; goods stack on an ochre-corded
+  pallet.
+- **Cultures:** tap a plinth, then a stack: a chalk line runs from the Hall,
+  the cart loads item by item, rolls out with wheels bobbing, and returns
+  carrying payment.
+- **Price:** a brass balance with a price tag on each plinth rim. The pan dips
+  as price falls, rises slowly as it recovers.
+- **Orders:** the envoy holds up a cargo miniature with a count tag; a candle
+  beside them burns down over 3 min. Filled: a bow. Lapsed: they walk home.
+- **Drift:** stages rise on the plinth with P1's scaffold-settle; decay sinks
+  them back into the sand.
+
 ## State
 `charter`, `refinery`, `carts[{id, to, cargo, qty, t}]`,
 `cultures[{id, tracks{food, wood, stone}, stage, price{}, order}]`,
