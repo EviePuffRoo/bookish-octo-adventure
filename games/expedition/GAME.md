@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M2
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -120,6 +120,11 @@ the one they need.
 - [builder] first-tile.md forest regrowth is not built (cleared forest stays plain) and demolish takes a flat 3s → confirm or schedule for M3. **Resolved (human): flat 3s raze accepted; forest regrowth goes into M3.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 3. Carved plinth,
+  sundial, ledger and fonts match Look & UI; no banned defaults. Strata thin; flat
+  sand floor, empty sky band. No idle motion or tap response in frames. Map fills
+  ~40% of portrait; labels <14px, sundial/book ~40px. Fixes: bigger map framing,
+  44px+ labels and targets; M3 needs visible gather/build feedback and idle life.
 - 2026-12-18 (M1): Fid 3, UI 4, Dist 4, Feel 3, Hook 2, Phone 2. Warm palette and
   plinth-carved counters work; no banned defaults. Plinth thin, no strata/bevels;
   serif fallback font. Counters ~20px, labels clipped. ~300px empty sky, plinth cut
