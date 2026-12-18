@@ -1,5 +1,5 @@
 # Echo Colonies  (working title)
-Status: playtested
+Status: building M1.1
 Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-d161-4dc6-88dd-95a1a70f915d)
 
 ## Concept  (owner: /pitch)
@@ -69,7 +69,7 @@ Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-
 
 ## Milestones  (owner: Producer, human approves)
 - [x] M1 core verb playable with placeholder art that is already in-medium
-- [ ] M1.1 playtest fixes: (a) an export visibly changes a neighbour within ~10s (reprint sweep, re-ink, new silhouettes); (b) layout: remove/use the blank left strip, keep open panels off the selected colony, load Atkinson for legend numbers, make neighbour labels legible
+- [x] M1.1 playtest fixes: (a) an export visibly changes a neighbour within ~10s (reprint sweep, re-ink, new silhouettes); (b) layout: remove/use the blank left strip, keep open panels off the selected colony, load Atkinson for legend numbers, make neighbour labels legible
 - [ ] M2 UI home + title/end as in-world moments
 - [ ] M3 juice, sound, polish
 

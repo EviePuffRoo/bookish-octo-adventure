@@ -12,11 +12,11 @@ const BAND_SCALE = { far: 0.7, mid: 1.4, near: 2.6 };   // offscreen cache resol
 const BAND_AT = [1.0, 1.9];                  // zoom thresholds far|mid|near
 const BAND_FADE = 250;                       // ms cross-fade
 const LEGEND_H = 60, TAB_H = 64;
-const SHIP_MS = 4800, SWEEP_MS = 900;
+const SHIP_MS = 3600, SWEEP_MS = 900;
 const GOODS = ['grain', 'timber', 'ore', 'books'];
 const GOOD_COL = { coin: MUSTARD, grain: MUSTARD, timber: MOSS, ore: SPRUCE, books: BRICK };
 const GOOD_NAME = { coin: 'Coin', grain: 'Grain', timber: 'Timber', ore: 'Ore', books: 'Books' };
-const CHANGE_AT = 8, TIER2_AT = 24;          // units shipped before a neighbour reprints / grows
+const CHANGE_AT = 3, TIER2_AT = 15;          // units shipped before a neighbour reprints / grows
 
 // ---------- map (odd-r offset, pointy top). ~ sea  . plain  f forest  h hills  M mountain ----------
 const MAP = [
@@ -111,7 +111,7 @@ const COAST_D = (() => {   // hex distance of every cell to nearest land (sea to
 const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1, now = 0;
 const G = { stock: { coin: 30, grain: 6, timber: 6, ore: 3, books: 0 }, buildings: [], neighbours: [], ships: [], floats: [],
-  mode: null, placing: null, sel: null, expGood: 'books', expNb: 0, panelT: 0, panelDir: 0, pos: 0, shipped: 0 };
+  mode: null, placing: null, sel: null, expGood: 'grain', expNb: 0, panelT: 0, panelDir: 0, pos: 0, shipped: 0 };
 const anim = {}; for (const k of ['coin', ...GOODS]) anim[k] = { from: G.stock[k], to: G.stock[k], t0: -1e5 };
 const cam = { x: 0, y: 0, z: 1.2, zt: 1.2, vx: 0, vy: 0, focus: null, glide: null };
 const bandW = { far: 0, mid: 1, near: 0 }, caches = {};
@@ -154,7 +154,7 @@ function upgrade(b) {
 function ship(nb, good) {
   const n = Math.min(5, G.stock[good]); if (n <= 0) return false;
   addStock(good, -n);
-  G.ships.push({ nb, good, n, t0: now }); return true;
+  G.ships.push({ nb, good, n, t0: now }); glideTo(nb.cx, nb.cy, 700); return true;
 }
 function priceOf(nb, good) { return ARCH[nb.arch].good === good ? 4 : 1; }
 function arrive(s) {
@@ -172,9 +172,9 @@ function evaluate(nb) {
 }
 function reprint(nb, arch) {
   nb.prev = nb.arch; nb.arch = arch; nb.sweep = { t0: now };
-  G.floats.push({ x: nb.cx, y: nb.cy + 34, text: nb.name + ' becomes ' + ARCH[arch].label, t0: now, col: SPRUCE, long: true });
-  const [sx, sy] = [(nb.cx - cam.x) * cam.z + W / 2, (nb.cy - cam.y) * cam.z + H / 2];
-  if (sx < 40 || sx > W - 40 || sy < LEGEND_H + 40 || sy > H - TAB_H - 40) cam.glide = { fx: cam.x, fy: cam.y, tx: nb.cx, ty: nb.cy + 40, t0: now, dur: 900 };
+  G.floats.push({ x: nb.cx, y: nb.cy + 78, text: nb.name + ' becomes ' + ARCH[arch].label, t0: now, col: SPRUCE, long: true });
+  const [sx, sy] = S2(nb.cx, nb.cy);
+  if (sx < 60 || sx > W - 60 || sy < LEGEND_H + 60 || sy > H - TAB_H - 60 || (G.mode && sy > panelGeom(G.mode).py - 40 && !panelGeom(G.mode).wide)) glideTo(nb.cx, nb.cy, 700);
 }
 
 // ---------- offscreen: patterns, grain, terrain caches ----------
@@ -405,8 +405,20 @@ const body = (s, x, y, size, col = SPRUCE, align = 'left', bold = false) => text
 function bodyB(s, x, y, size, col = SPRUCE, align = 'left') { ctx.font = `bold ${size}px ${FONT_BODY}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 
 // ---------- camera, input ----------
-const S2 = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
-const toWorld = (sx, sy) => [(sx - W / 2) / cam.z + cam.x, (sy - H / 2) / cam.z + cam.y];
+const panelGeom = mode => {   // wide screens dock the fold-out at the right; phones slide it up from the tabs
+  const wide = W >= 820 && W > H * 1.15, PW = wide ? 420 : Math.min(W - 16, 520), PX = wide ? W - PW - 14 : (W - PW) / 2;
+  const PH = mode === 'build' ? 262 : mode === 'export' ? 330 : 196, bottom = H - TAB_H - 8;
+  return { wide, PW, PX, PH, bottom, py: bottom - PH };
+};
+let VC = [0, 0];   // screen point the camera looks at: the middle of the map area the panel leaves free
+function viewC() {
+  let cx = W / 2, cy = (LEGEND_H + H - TAB_H) / 2; const m = G.mode || G.lastMode;
+  if (m && G.panelT > 0.001) { const g = panelGeom(m), e = easeInOutCubic(G.panelT); if (g.wide) cx = lerp(cx, (g.PX - 8) / 2, e); else cy = lerp(cy, (LEGEND_H + g.py - 8) / 2, e); }
+  return [cx, cy];
+}
+const S2 = (x, y) => [(x - cam.x) * cam.z + VC[0], (y - cam.y) * cam.z + VC[1]];
+const toWorld = (sx, sy) => [(sx - VC[0]) / cam.z + cam.x, (sy - VC[1]) / cam.z + cam.y];
+const glideTo = (x, y, dur = 700) => { cam.glide = { fx: cam.x, fy: cam.y, tx: x, ty: y, t0: now, dur }; cam.vx = cam.vy = 0; };
 const zMin = () => Math.max(0.4, Math.min(W / MAP_W, (H - LEGEND_H - TAB_H) / MAP_H) * 0.98);
 function hexAtScreen(sx, sy) {
   const [wx, wy] = toWorld(sx, sy); let best = null, bd = HEX * 0.98;
@@ -448,19 +460,26 @@ function tap(x, y) {
   if (G.placing) { if (hx && place(G.placing, hx[0], hx[1])) { G.placing = null; } else if (!hx || !canPlace(G.placing, hx[0], hx[1])) G.placing = null; return; }
   if (!hx) return setMode(null);
   const b = bldAt(hx[0], hx[1]), nb = nbAt(hx[0], hx[1]);
-  if (b) { G.sel = b; setMode('info'); } else if (nb) { G.expNb = G.neighbours.indexOf(nb); setMode('export'); } else setMode(null);
+  if (b) { G.sel = b; setMode('info'); glideTo(...hexCenter(b.c, b.r)); } else if (nb) { G.expNb = G.neighbours.indexOf(nb); setMode('export'); glideTo(nb.cx, nb.cy); } else setMode(null);
 }
 function setMode(m) { if (m === G.mode) m = null; G.mode = m; G.panelDir = m ? 1 : -1; if (!m) G.sel = null; }
 
 // ---------- update ----------
 function update(dt) {
   G.pos = G.ships.length;
+  G.panelT = clamp(G.panelT + G.panelDir * dt * 1000 / (G.panelDir > 0 ? 540 : 260), 0, 1);
+  VC = viewC();
   // camera
   cam.z += (cam.zt - cam.z) * (1 - Math.exp(-dt * 12));
-  if (cam.focus) { cam.x = cam.focus.wx - (cam.focus.sx - W / 2) / cam.z; cam.y = cam.focus.wy - (cam.focus.sy - H / 2) / cam.z; if (Math.abs(cam.zt - cam.z) < 0.001) cam.focus = null; }
+  if (cam.focus) { cam.x = cam.focus.wx - (cam.focus.sx - VC[0]) / cam.z; cam.y = cam.focus.wy - (cam.focus.sy - VC[1]) / cam.z; if (Math.abs(cam.zt - cam.z) < 0.001) cam.focus = null; }
   if (cam.glide) { const g = cam.glide, t = easeInOutCubic((now - g.t0) / g.dur); cam.x = lerp(g.fx, g.tx, t); cam.y = lerp(g.fy, g.ty, t); if (t >= 1) cam.glide = null; }
   if (!drag || !drag.moved) { cam.x += cam.vx * dt; cam.y += cam.vy * dt; const f = Math.exp(-dt * 4.5); cam.vx *= f; cam.vy *= f; }
-  cam.x = clamp(cam.x, 0, MAP_W); cam.y = clamp(cam.y, 0, MAP_H);
+  {   // keep the printed sheet covering the view: no blank strips beside the map
+    const lo = (mn, mx, a, b) => mn > mx ? (a + b) / 2 : clamp(0, mn, mx);
+    const l = VC[0] / cam.z, r = (W - VC[0]) / cam.z, t = (VC[1] - LEGEND_H) / cam.z, bt = (H - TAB_H - VC[1]) / cam.z;
+    cam.x = l + r >= MAP_W ? MAP_W / 2 + (l - r) / 2 : clamp(cam.x, l, MAP_W - r);
+    cam.y = t + bt >= MAP_H ? MAP_H / 2 + (t - bt) / 2 : clamp(cam.y, t, MAP_H - bt);
+  }
   // bands cross-fade
   const tb = cam.z < BAND_AT[0] ? 'far' : cam.z < BAND_AT[1] ? 'mid' : 'near';
   for (const b of ['far', 'mid', 'near']) bandW[b] = clamp(bandW[b] + (b === tb ? 1 : -1) * dt * 1000 / BAND_FADE, 0, 1);
@@ -478,12 +497,18 @@ function update(dt) {
   for (const nb of G.neighbours) {
     if (nb.sweep && now - nb.sweep.t0 > SWEEP_MS + 600) nb.sweep = null;
     nb.tribute -= dt;
-    if (nb.tribute <= 0 && nb.arch !== 'village') { nb.tribute = 12; const n = 2 * nb.tier; addStock('coin', n); G.floats.push({ x: nb.cx, y: nb.cy - 40, text: '+' + n + ' tribute', t0: now, col: SPRUCE }); }
+    if (nb.tribute <= 0 && nb.arch !== 'village') { nb.tribute = 12; const n = 2 * nb.tier; addStock('coin', n); G.floats.push({ x: nb.cx, y: nb.cy - 66, text: '+' + n + ' tribute', t0: now, col: SPRUCE }); }
     else if (nb.tribute <= 0) nb.tribute = 12;
   }
   G.floats = G.floats.filter(f => now - f.t0 < (f.long ? 3200 : 1600));
-  // panel
-  G.panelT = clamp(G.panelT + G.panelDir * dt * 1000 / (G.panelDir > 0 ? 540 : 260), 0, 1);
+}
+
+// printed tag: oat label with brick border and halftone drop, so brick-on-brick never happens
+function plaque(s, x, y) {
+  ctx.font = `bold 16px ${FONT_BODY}`; const w = ctx.measureText(s).width + 18, h = 26, x0 = x - w / 2, y0 = y - h / 2;
+  halftoneRect(x0 + 3, y0 + 3, w, h, SPRUCE, 1);
+  ctx.fillStyle = OAT; ctx.fillRect(x0, y0, w, h); ctx.strokeStyle = BRICK; ctx.lineWidth = 2; ctx.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+  bodyB(s, x, y + 6, 16, SPRUCE, 'center');
 }
 
 // ---------- draw: world ----------
@@ -501,7 +526,7 @@ const bez = (a, k, b, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * k[0] +
 function drawTint(nb) {
   const sw = nb.sweep, tf = p => S2(p[0], p[1]);
   const path = new Path2D(); for (const h of nb.hexes) hexPath(path, h[0], h[1], tf);
-  const sc = cam.z, ox = (-cam.x * cam.z + W / 2), oy = (-cam.y * cam.z + H / 2);
+  const sc = cam.z, ox = (-cam.x * cam.z + VC[0]), oy = (-cam.y * cam.z + VC[1]);
   const paint = (arch, off) => { for (const [col, r, px, py] of ARCH[arch].pat) { ctx.globalCompositeOperation = 'multiply'; fillPattern(path, col, r, ox % 5 + px + off[0], oy % 10 + py + off[1]); } ctx.globalCompositeOperation = 'source-over'; };
   if (!sw) { paint(nb.arch, [-MISREG[0], MISREG[1]]); return; }
   const s = clamp((now - sw.t0) / SWEEP_MS, 0, 1), e = easeInOutCubic(s), mis = lerp(6, MISREG[0], easeOutCubic(clamp((now - sw.t0 - 200) / (SWEEP_MS + 400), 0, 1)));
@@ -522,7 +547,7 @@ function nbSlots(nb) {
   });
   return out;
 }
-function nbKindFor(arch, i, tier, ix) { return i === 0 ? ARCH[arch].kind : (tier >= 2 && i <= 2 && arch !== 'village' ? ARCH[arch].kind : 'nhouse'); }
+function nbKindFor(arch, i, tier, ix) { return i === 0 ? ARCH[arch].kind : (arch !== 'village' && i <= (tier >= 2 ? 2 : 1) ? ARCH[arch].kind : 'nhouse'); }
 function drawNeighbour(nb, band, alpha) {
   const det = band === 'near' ? 2 : 1, sw = nb.sweep, sT = sw ? clamp((now - sw.t0) / SWEEP_MS, 0, 1) : 1;
   const norm = sw ? lerp(-0.15, 1.15, easeInOutCubic(sT)) : 2, slots = nbSlots(nb);
@@ -590,7 +615,7 @@ function drawWorld() {
   const nameSz = z => clamp(12 + z * 4, 14, 26);
   const [cx, cy] = S2(...hexCenter(...CAMP)), psz = nameSz(cam.z) + Math.min(10, pr * 0.9);
   slab('Landfall', cx, cy - HEX * 1.05 * cam.z - 4, psz, nameCol, 'center');
-  for (const nb of G.neighbours) { const [x, y] = S2(nb.cx, nb.cy); slab(nb.name, x, y - HEX * 1.15 * cam.z - 4, nameSz(cam.z) + (nb.tier - 1) * 3, nameCol, 'center'); if (cam.z < 1.9) body(ARCH[nb.arch].label, x, y + HEX * 1.35 * cam.z + 12, 16, BRICK, 'center'); }
+  for (const nb of G.neighbours) { const [x, y] = S2(nb.cx, nb.cy); slab(nb.name, x, y - HEX * 1.15 * cam.z - 4, nameSz(cam.z) + (nb.tier - 1) * 3, nameCol, 'center'); plaque(ARCH[nb.arch].label, x, y + HEX * 1.75 * cam.z + 14); }
   // floats
   for (const f of G.floats) {
     const age = (now - f.t0) / (f.long ? 3200 : 1600), [x, y] = S2(f.x, f.y);
@@ -645,7 +670,7 @@ function drawTabs() {
     ctx.fillStyle = active ? MUSTARD : OAT; ctx.fill(); ctx.strokeStyle = SPRUCE; ctx.lineWidth = 2; ctx.stroke();
     ctx.globalCompositeOperation = 'multiply'; ctx.translate(1.5, 1); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
     slab(label, x + tw / 2, ty + 33, 18, SPRUCE, 'center');
-    hits.push({ x, y: y + 4, w: tw, h: TAB_H - 4, fn: () => { G.placing = null; setMode(m); } });
+    hits.push({ x, y: y + 4, w: tw, h: TAB_H - 4, fn: () => { G.placing = null; setMode(m); if (G.mode === 'export') glideTo(G.neighbours[G.expNb].cx, G.neighbours[G.expNb].cy); else if (G.mode === 'build') glideTo(...hexCenter(...CAMP)); } });
     x += tw + 8;
   }
   if (!G.shipped && !G.mode && !G.placing) { const m = 'Export a good. Watch a neighbour change.'; ctx.font = `16px ${FONT_BODY}`; const tw = ctx.measureText(m).width + 24; halftoneRect(16, y - 50 + 3, tw, 34, SPRUCE, 1.2); ctx.fillStyle = OAT; ctx.fillRect(12, y - 50, tw, 34); ctx.strokeStyle = SPRUCE; ctx.lineWidth = 2; ctx.strokeRect(12, y - 50, tw, 34); body(m, 24, y - 27, 16, SPRUCE, 'left'); }
@@ -653,7 +678,7 @@ function drawTabs() {
 function drawPanel() {
   if (G.panelT <= 0.001) return;
   const mode = G.mode || G.lastMode; if (G.mode) G.lastMode = G.mode;
-  const PW = Math.min(W - 16, 520), PX = (W - PW) / 2, PH = mode === 'build' ? 262 : mode === 'export' ? 330 : 196, bottom = H - TAB_H - 8, py = bottom - PH;
+  const { PW, PX, PH, bottom, py } = panelGeom(mode);
   const t = G.panelT * (G.panelDir >= 0 ? 540 : 260), sh = PH / 3;
   ctx.save(); ctx.beginPath();
   for (let k = 0; k < 3; k++) { const f = G.panelDir >= 0 ? easeOutCubic((t - 180 * k) / 180) : G.panelT; const hh = sh * f; ctx.rect(PX - 2, bottom - sh * k - hh, PW + 12, hh + (k ? 0 : 8)); }
@@ -664,6 +689,7 @@ function drawPanel() {
   ctx.setLineDash([6, 4]); ctx.strokeStyle = MOSS; ctx.beginPath(); ctx.moveTo(PX, py + sh); ctx.lineTo(PX + PW, py + sh); ctx.moveTo(PX, py + 2 * sh); ctx.lineTo(PX + PW, py + 2 * sh); ctx.stroke(); ctx.restore();
   const live = G.panelT > 0.97 && G.panelDir > 0;
   if (!live) hits = hits.filter(h => h.keep);
+  if (G.panelDir > 0) hits.push({ x: PX, y: py, w: PW, h: PH, fn: () => {} });
   const h0 = hits.length;
   if (mode === 'build') panelBuild(PX, py, PW); else if (mode === 'export') panelExport(PX, py, PW); else if (mode === 'info' && G.sel) panelInfo(PX, py, PW);
   if (!live) hits.length = h0;
@@ -731,7 +757,8 @@ function frame(t) {
   drawLegend(); drawTabs(); drawPanel();
   requestAnimationFrame(frame);
 }
-resize(); initWorld(); makeGrain();
+for (const f of ['16px "Alfa Slab One"', '16px "Atkinson Hyperlegible"', 'bold 16px "Atkinson Hyperlegible"']) if (document.fonts) document.fonts.load(f).catch(() => {});
+resize(); VC = viewC(); initWorld(); makeGrain();
 { const [cx, cy] = hexCenter(...CAMP); cam.x = cx; cam.y = cy - 30; }
 G.getCache = getCache;
 requestAnimationFrame(t => { last = t; frame(t); });
