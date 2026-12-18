@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M1d (P2 export)
+Status: playtested M1d (P2 export)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -131,6 +131,11 @@ the one they need.
 - [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted. **Resolved (human): regrowth 75s; add a mute: a small hand bell on the plinth NE corner, tap to muffle/ring, tap target ≥44px, state saved.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (P2 M1d): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall label off the
+  roof, cost text larger but still small. Charter and refinery still unreadable as distinct
+  objects (4th round); only sign of P2 is the pegged ring. No export choice, no visible supply.
+  LEDGER/REST/BELL still plain text. Slight villager shift; no wind or tap response visible.
+  Opening shot still mostly sand, dead band below counters.
 - 2026-12-18 (P2 M1c): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Frame 1 now shows
   counters; map ~55% of screen. Opening shot mostly empty sand; frames 2–3 near-identical,
   no tap response. Charter pegs ring the Hall, but charter and refinery still unreadable;
