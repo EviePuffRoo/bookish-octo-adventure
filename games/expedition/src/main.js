@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CHARTERS, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+  inReach, canCarve, CHARTERS, PALLET_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 
@@ -17,10 +17,10 @@ world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (s
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
-const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 60, dist: 40, minD: 14, maxD: 70 };
+const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
   const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
-  cam.dist = Math.max(PLINTH.w / 2 * .95 / (t * Math.min(a, 1)), 9.6 / t);
+  cam.dist = Math.max(PLINTH.w / 2 * .93 / (t * Math.min(a, 1)), 9.6 / t);
   cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
 function onResize() { world.resize(); fitDist(); }
@@ -33,7 +33,7 @@ function applyCam(c) {
 
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
-const from = { x: 0, y: -1.0, z: PLINTH.z1 + .6, pitch: 3, dist: cam.dist * .5, sun: 4 };
+const from = { x: 0, y: -1.0, z: PLINTH.z1 + .6, pitch: 3, dist: cam.dist * .9, sun: 4 };
 let selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -98,8 +98,14 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
-  if (world.palletOn() && screenDist(world.palletPos(), e) < 44) { world.palletTap(clock); sfx.select(); return; }
-  if (world.lintelOn() && state.charter.carving && screenDist(world.lintelPos(), e) < 44) world.charterTap(CHARTERS[state.charter.carving.to].label + ' ' + Math.round(state.charter.carving.t / state.charter.carving.dur * 100) + '%', clock);
+  if (world.steleOn() && (screenDist(world.stelePos(), e) < 46 || (world.lintelOn() && screenDist(world.lintelPos(), e) < 40))) {
+    const ch = state.charter, car = ch.carving;
+    world.steleTap(car ? 'CHARTER: CARVING ' + CHARTERS[car.to].label + ' ' + Math.round(car.t / car.dur * 100) + '%' : ch.kind ? 'CHARTER: ' + CHARTERS[ch.kind].label + ' +25%' : 'CHARTER: UNCARVED, PICK ONE', clock);
+    sfx.select(); selected = { q: 0, r: 0 }; refreshPegs(); return; }
+  if (world.shopOn() && (screenDist(world.palletPos(), e) < 46 || screenDist(world.shopPosV(), e) < 46)) {
+    const g = state.refinery.good, n = g ? state.refinery.pallet[CHARTERS[g].res] : 0;
+    world.refineryTap(g ? 'REFINERY: ' + CHARTERS[g].good.toUpperCase() + ' ' + n + '/' + PALLET_CAP : 'REFINERY: IDLE', clock); sfx.select(); return; }
+  if (false && world.lintelOn() && state.charter.carving && screenDist(world.lintelPos(), e) < 44) world.charterTap(CHARTERS[state.charter.carving.to].label + ' ' + Math.round(state.charter.carving.t / state.charter.carving.dur * 100) + '%', clock);
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;

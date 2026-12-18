@@ -19,7 +19,7 @@ export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
 export const PLINTH = { w: 11.6, z0: -6.9, z1: 12.8, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
-export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.4), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.4), BELL_POS = new THREE.Vector3(4.6, 0.2, -5.3);
+export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.0), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.0), BELL_POS = new THREE.Vector3(4.6, 0.2, -5.3);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
 export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
@@ -54,6 +54,19 @@ const carve = (g, txt, x, y, size, align = 'center', fam = FONT_CARVED) => {
   g.fillStyle = 'rgba(255,250,235,.75)'; g.fillText(txt, x + size * .035, y + size * .035);
   g.fillStyle = PAL.loam; g.fillText(txt, x, y);
 };
+// incised lettering straight into the stone: no plate, just a dark cut with a lit lower lip
+const engrave = (g, txt, x, y, size, fam = FONT_CARVED) => {
+  g.font = `${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,248,230,.7)'; g.fillText(txt, x + size * .03, y + size * .045);
+  g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(txt, x, y);
+  g.fillStyle = 'rgba(40,28,18,.55)'; g.fillText(txt, x - size * .012, y - size * .018);
+};
+function stoneLabel(pw, ph) {
+  const m = textPlane(512, Math.round(512 * ph / pw), pw, ph, (g, w, h, txt) => { g.clearRect(0, 0, w, h); let f = h * .8; g.font = `${f}px ${FONT_CARVED}`;
+    while (g.measureText(txt).width > w * .94 && f > 20) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
+  Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.receiveShadow = false; m.renderOrder = 2; return m;
+}
 const COSTSHORT = { grain: 'grain', timber: 'timber', stone: 'stone' };
 export const costText = c => Object.entries(c).map(([k, v]) => v + ' ' + COSTSHORT[k]).join('  ');
 
@@ -277,7 +290,7 @@ export function createWorld(canvas, state) {
     g.font = `700 76px ${FONT_NUM}`; g.fillStyle = ok ? '#4d5a33' : PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${c.timber}t ${c.stone}s ${c.grain}g`, w / 2, 176);
   });
-  found.rotation.x = -1.2; found.scale.setScalar(.85); found.position.set(hp.x, TOP + .5, hp.z - 1.75); scene.add(found); let foundSig = '';
+  found.rotation.x = -1.1; found.scale.setScalar(.8); found.position.set(hp.x, TOP + .35, hp.z - 2.5); scene.add(found); let foundSig = '';
 
   // charter lintel: the chosen word is chiselled into the Hall's front over 30s (a Reform planes the old word smooth first)
   const lintel = textPlane(512, 112, .98, .214, (g, w, h, word, reveal) => {
@@ -289,6 +302,19 @@ export function createWorld(canvas, state) {
   });
   lintel.position.set(hp.x, TOP + 1.2, hp.z + .37); lintel.rotation.x = -.87; lintel.scale.setScalar(1.35); lintel.visible = false; lintel.userData.redraw('', 0); scene.add(lintel); let lintelSig = '';
   const chisel = new THREE.Group(); chisel.add(cyl(.012, .012, .16, M.stone, 0, .08, 0, 5), cyl(.025, .025, .1, M.wood, 0, .2, 0, 5)); chisel.visible = false; scene.add(shadowed(chisel));
+  // charter stele: a standing carved tablet east of the Hall; it always says CHARTER and shows the word (and carving progress)
+  const stele = new THREE.Group(), stelePos = { x: hp.x + 1.75, z: hp.z + 1.0 }; stele.position.set(stelePos.x, TOP, stelePos.z); scene.add(stele);
+  stele.add(bevBox(.95, .14, .55, .04, M.stone).translateY(.07)); const tab = bevBox(.8, 1.05, .16, .04, M.limeBox); tab.position.set(0, .67, 0); tab.rotation.x = -.22; stele.add(tab);
+  const steleFace = textPlane(384, 470, .7, .86, (g, w, h, word, reveal, pct) => {
+    g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16);
+    engrave(g, 'CHARTER', w / 2, 80, 78); g.fillStyle = 'rgba(91,70,50,.5)'; g.fillRect(40, 134, w - 80, 4);
+    if (!word || reveal <= 0) { engrave(g, 'UNCARVED', w / 2, 250, 56); engrave(g, 'tap me', w / 2, 330, 46, FONT_NUM); }
+    else { g.save(); g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip(); let f = 92; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > w - 56 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+      engrave(g, word, w / 2, 250, f); g.restore(); }
+    if (pct != null) { g.fillStyle = 'rgba(91,70,50,.35)'; g.fillRect(40, 392, w - 80, 22); g.fillStyle = PAL.lichen; g.fillRect(40, 392, (w - 80) * pct, 22); }
+  });
+  steleFace.position.set(0, .67, .088); steleFace.rotation.x = -.22; stele.add(steleFace); shadowed(stele); stele.visible = false; stele.scale.setScalar(.001);
+  let steleSig = '', steleT = -9, steleShown = false, steleTapT = -9;
   // refinery workshop beside the storehouse, goods on an ochre-corded pallet
   const shop = new THREE.Group(), shopPos = { x: hp.x - .8, z: hp.z + .98 }; shop.position.set(shopPos.x, TOP, shopPos.z); shop.scale.setScalar(.001); shop.visible = false; scene.add(shop);
   shop.add(box(.7, .42, .55, M.wall, 0, .21, 0));
@@ -297,6 +323,8 @@ export function createWorld(canvas, state) {
   for (let i = 0; i < 3; i++) { const sp = box(.36, .04, .06, M.dark, 0, 0, 0); sp.rotation.z = i * Math.PI / 3; wheel.add(sp); } wheel.rotation.y = Math.PI / 2; wheel.children.forEach(c => { if (c.geometry.type === 'CylinderGeometry') c.rotation.z = Math.PI / 2; });
   shop.add(wheel);
   const signs = {}; for (const k of Object.keys(CHARTERS)) { const m = makeIcon(k); m.scale.setScalar(.38); m.position.set(-.1, .62, .0); m.visible = false; signs[k] = m; shop.add(m); }
+  const sign = textPlane(512, 128, .95, .24, (g, w, h) => { g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8); engrave(g, 'REFINERY', w / 2, h / 2 + 4, 84); });
+  sign.userData.redraw(); sign.position.set(0, 1.3, .1); sign.rotation.x = -.8; shop.add(sign, cyl(.025, .025, .8, M.wood, -.42, .9, .08, 5), cyl(.025, .025, .8, M.wood, .42, .9, .08, 5));
   shadowed(shop);
   const pallet = new THREE.Group(), palPos = { x: hp.x - .02, z: hp.z + 1.2 }; pallet.position.set(palPos.x, TOP, palPos.z); pallet.scale.setScalar(1.5); pallet.visible = false; scene.add(pallet);
   const palBase = box(.9, .03, .75, M.limeBox, 0, .0, 0), palFrame = box(.96, .02, .81, M.dark, 0, -.01, 0); pallet.add(palBase, palFrame);
@@ -343,8 +371,8 @@ export function createWorld(canvas, state) {
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
-  const sdLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
-  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x - .15, .16, SUNDIAL_POS.z - 1.9); sdLabel.scale.setScalar(.5); scene.add(sdLabel); let sdTxt = '';
+  const sdLabel = stoneLabel(2.0, .7);
+  sdLabel.rotation.x = -Math.PI / 2; sdLabel.position.set(SUNDIAL_POS.x, .03, SUNDIAL_POS.z + 1.45); scene.add(sdLabel); let sdTxt = '';
   // hand bell on the NE corner: tap muffles (cloth wraps it) or rings it
   const bell = new THREE.Group(); bell.position.copy(BELL_POS); bell.scale.setScalar(1.45); scene.add(bell);
   bell.add(cyl(.55, .62, .16, M.wall, 0, .08, 0, 16));
@@ -358,8 +386,8 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
-  bellLabel.rotation.x = -1.0; bellLabel.position.set(BELL_POS.x - .15, .16, BELL_POS.z + 1.7); bellLabel.scale.setScalar(.5); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = stoneLabel(2.0, .7);
+  bellLabel.rotation.x = -Math.PI / 2; bellLabel.position.set(BELL_POS.x + .1, .03, BELL_POS.z + 1.45); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);
@@ -370,11 +398,13 @@ export function createWorld(canvas, state) {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1 * PAGE.h / PAGE.w * 1.0), pageMat);
   page.scale.y = 1.5 / (1.1 * PAGE.h / PAGE.w); page.rotation.x = -Math.PI / 2; page.position.y = .122; book.add(page);
   const spine = box(.1, .26, 1.6, M.dark, -.6, 0, 0); book.add(spine); shadowed(book);
+  const ledgerLabel = stoneLabel(2.2, .7); ledgerLabel.rotation.x = -Math.PI / 2; ledgerLabel.position.set(LEDGER_POS.x + .55, .03, LEDGER_POS.z + 1.45); ledgerLabel.userData.redraw('LEDGER'); scene.add(ledgerLabel);
   const ledgerOpenPos = new THREE.Vector3(0, 3.2, 7.2); let ledgerOpen = 0, pageSig = '';
   function drawPage(status, open) {
     const g = pageCanvas.getContext('2d'), w = PAGE.w, h = PAGE.h;
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
-    carve(g, 'LEDGER', w / 2, open ? 80 : h / 2, open ? 96 : 96); if (!open) { pageTex.needsUpdate = true; return; }
+    if (!open) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 3; g.strokeRect(40, 40, w - 80, h - 80); pageTex.needsUpdate = true; return; }
+    carve(g, 'LEDGER', w / 2, 80, 96);
     g.font = `400 36px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(status, w / 2, 150);
     for (const [name, [x, y, bw, bh]] of Object.entries(PAGE.buttons)) {
       g.fillStyle = name === 'close' ? '#c9bb9c' : PAL.ochre; g.beginPath(); g.roundRect(x, y, bw, bh, 18); g.fill();
@@ -386,24 +416,24 @@ export function createWorld(canvas, state) {
 
   // lanterns, lit at dusk
   const lampMat = new THREE.MeshStandardMaterial({ color: '#e9c98a', emissive: PAL.ochre, emissiveIntensity: 0, roughness: .6 });
-  [[-5.3, PLINTH.z0 + .9], [5.3, PLINTH.z0 + .9], [-3.9, 7.0], [3.9, 7.0], [-5.3, 2.4], [5.3, 2.4]].forEach(([x, z]) => {
+  [[-5.3, PLINTH.z0 + .9], [5.3, PLINTH.z0 + .9], [-5.2, 8.9], [5.2, 8.9], [-5.3, 2.4], [5.3, 2.4]].forEach(([x, z]) => {
     const l = new THREE.Group(); l.position.set(x, 0, z); l.add(cyl(.04, .05, .7, M.wood, 0, .35, 0, 5), box(.2, .26, .2, lampMat, 0, .8, 0), cone(.18, .14, M.dark, 0, 1.0, 0)); scene.add(shadowed(l));
   });
   const lampLight = new THREE.PointLight('#ffb866', 0, 22, 1.6); lampLight.position.set(0, 3, 2); scene.add(lampLight);
 
   // floating labels: carved plate that rises and fades ("+1", building names)
   const floaters = [], fcache = {};
-  function floater(txt, pos, t, color = PAL.loam) {
-    let tx = fcache[txt + color];
+  function floater(txt, pos, t, color = PAL.loam, wide = false) {
+    const CW = wide ? 640 : 320; let tx = fcache[txt + color + CW];
     if (!tx) {
-      const c = document.createElement('canvas'); c.width = 320; c.height = 128; const g = c.getContext('2d');
-      g.fillStyle = 'rgba(217,203,176,.94)'; g.beginPath(); g.roundRect(6, 6, 308, 116, 26); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
+      const c = document.createElement('canvas'); c.width = CW; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = 'rgba(217,203,176,.94)'; g.beginPath(); g.roundRect(6, 6, CW - 12, 116, 26); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
       g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = 84; g.font = `700 ${f}px ${FONT_NUM}`;
-      while (g.measureText(txt).width > 270 && f > 30) { f -= 4; g.font = `700 ${f}px ${FONT_NUM}`; }
-      g.fillText(txt, 160, 68); tx = fcache[txt + color] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+      while (g.measureText(txt).width > CW - 50 && f > 30) { f -= 4; g.font = `700 ${f}px ${FONT_NUM}`; }
+      g.fillText(txt, CW / 2, 68); tx = fcache[txt + color + CW] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
     }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true }));
-    sp.scale.set(.01, .01, 1); sp.renderOrder = 11; sp.position.copy(pos); scene.add(sp); floaters.push({ sp, from: pos.clone(), t0: t });
+    sp.scale.set(.01, .01, 1); sp.renderOrder = 11; sp.position.copy(pos); scene.add(sp); floaters.push({ sp, from: pos.clone(), t0: t, wide });
   }
   // onboarding hints: a slow ochre breathing ring on a hex, or beneath a villager
   const hintRing = new THREE.Mesh(new THREE.RingGeometry(S * .7, S * .88, 6), new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
@@ -492,10 +522,13 @@ export function createWorld(canvas, state) {
       const sg = word + Math.round(reveal * 90); if (sg !== lintelSig) { lintelSig = sg; lintel.userData.redraw(word, reveal); }
       chisel.visible = !!car && lintel.visible; lintel.scale.setScalar(1.35 * (1 + Math.max(0, 1 - (t - lintelT) / .4) * .15));
       if (car) { const x = hp.x + (reveal - .5) * .62 , tap = Math.max(0, Math.sin(t * 13)); chisel.position.set(x, TOP + 1.2 + tap * .02, hp.z + .4); chisel.rotation.set(-.4 + tap * .25, 0, phase === 2 ? -.5 : .15); }
+      { const vis = s.hall.level >= 2; if (vis && !steleShown && synced) steleT = t; if (vis && !steleShown && !synced) steleT = t - 9; steleShown = vis; stele.visible = vis;
+        const k = t - steleTapT; stele.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - steleT) / .8))) * 1.8 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .1 : 1));
+        const pct = car ? car.t / car.dur : null, ss = word + Math.round(reveal * 90) + (pct != null ? Math.round(pct * 100) : '-'); if (ss !== steleSig) { steleSig = ss; steleFace.userData.redraw(word, reveal, pct); } }
       const on = s.refinery.on; if (on && !shopOn && synced) { shopT = t; onEvent('build'); } if (on && !shopOn && !synced) shopT = t - 9; shopOn = on;
       shop.visible = pallet.visible = on; if (on) {
         { const k = t - palTap; pallet.position.y = TOP + (k < .4 ? Math.sin(k / .4 * Math.PI) * .25 : 0); pallet.scale.setScalar(1.5 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .12 : 1)); }
-        shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * 1.3);
+        { const k = t - palTap; shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * 1.3 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .1 : 1)); }
         const g = s.refinery.good, res = g && CHARTERS[g].res, working = !!g && !ch.carving && s.stock[res] >= CHARTERS[g].need && s.refinery.pallet[res] < PALLET_CAP && !s.paused;
         for (const k in signs) signs[k].visible = k === g;
         spin += ((working ? 3.2 : 0) - spin) * Math.min(1, dt * 3); wheel.rotation.x += spin * dt;
@@ -578,7 +611,7 @@ export function createWorld(canvas, state) {
     for (let i = floaters.length - 1; i >= 0; i--) {
       const f = floaters[i], a = (t - f.t0) / 1.1;
       if (a >= 1) { scene.remove(f.sp); f.sp.material.dispose(); floaters.splice(i, 1); continue; }
-      const grow = easeOutBack(Math.min(1, a / .2)); f.sp.scale.set(1.9 * grow, .76 * grow, 1);
+      const grow = easeOutBack(Math.min(1, a / .2)); f.sp.scale.set((f.wide ? 3.8 : 1.9) * grow, .76 * grow, 1);
       f.sp.position.set(f.from.x, f.from.y + easeOut(a) * .9, f.from.z); f.sp.material.opacity = a < .65 ? 1 : 1 - (a - .65) / .35;
     }
     // onboarding hint rings
@@ -601,7 +634,7 @@ export function createWorld(canvas, state) {
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
     book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.3 + lo * 6.15); book.rotation.x = lo * 0.49; // tilts toward the camera
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device', !!ui.ledger); }
-    book.userData.open = lo; synced = true;
+    ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
 
   function showPegs(list, t) {
@@ -619,11 +652,13 @@ export function createWorld(canvas, state) {
   }
   const shakePegs = t => { shake = t; };
   const charterTap = (txt, t) => { floater(txt, new THREE.Vector3(hp.x, TOP + 2.2, hp.z + .4), t); pulseAt(hp.x, hp.z + .4, t, '#C8963E', 1.8, TOP + .1); lintelT = t; };
+  const steleTap = (txt, t) => { steleTapT = t; floater(txt, new THREE.Vector3(stelePos.x, TOP + 1.7, stelePos.z), t, PAL.loam, true); pulseAt(stelePos.x, stelePos.z, t, '#C8963E', 1.1, TOP + .1); };
+  const refineryTap = (txt, t) => { palTap = t; floater(txt, new THREE.Vector3(shopPos.x, TOP + 1.9, shopPos.z), t, PAL.loam, true); pulseAt(shopPos.x, shopPos.z, t, '#C8963E', 1.3, TOP + .1); };
   const palletTap = t => { palTap = t; pulseAt(palPos.x, palPos.z, t, '#C8963E', 1.2, TOP + .1); floater(palTxt || 'EMPTY', new THREE.Vector3(palPos.x, TOP + 1.2, palPos.z), t); };
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { renderer, scene, camera, hopVillager, charterTap, palletTap, palletOn: () => pallet.visible, palletPos: () => new THREE.Vector3(palPos.x, TOP + .3, palPos.z), lintelOn: () => lintel.visible, lintelPos: () => lintel.position, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { renderer, scene, camera, hopVillager, charterTap, palletTap, steleTap, refineryTap, steleOn: () => stele.visible, stelePos: () => new THREE.Vector3(stelePos.x, TOP + .6, stelePos.z), shopOn: () => shop.visible, shopPosV: () => new THREE.Vector3(shopPos.x, TOP + .4, shopPos.z), palletOn: () => pallet.visible, palletPos: () => new THREE.Vector3(palPos.x, TOP + .3, palPos.z), lintelOn: () => lintel.visible, lintelPos: () => lintel.position, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
