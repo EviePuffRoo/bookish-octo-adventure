@@ -112,7 +112,7 @@ the one they need.
 ## Change Requests  (anyone appends; only the human resolves)
 - [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js). **Resolved (human): fonts go into M2.**
 - [builder] No CC0 PBR textures or .glb models fetched (offline); terrain textures are canvas-generated and buildings/villagers are code-built low-poly meshes → swap for Poly Haven/ambientCG textures and Quaternius/Kenney glb in a later milestone. **Resolved (human): real textures go into M2; models stay code-built for now.**
-- [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers.
+- [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers. **Resolved (human): keep 10 grain, 12 timber, 0 stone.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 
