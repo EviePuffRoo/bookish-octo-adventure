@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P2 M3 (prices, envoys, drift) → /playtest expedition
+Status: playtested P2 M3 → building P2 M4
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -104,7 +104,7 @@ the one they need.
   - [x] M1f P2 M1e playtest fixes: (1) refinery as a tall, distinct object on its own hex per export.md (1.5× Hall height), with a visible tap response; (2) the three charter panels each show their own export glyph and name (bake-oven, saw-pit, derrick), not "Hall II" on all three.
   - [x] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [x] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
-  - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.
+  - [ ] M4 M3 playtest fixes; juice and sound for the new pieces. M3 playtest fixes: (1) the P2 loop shows in still frames: a visible cart on the chalk line, the envoy order tag and candle, the price balance and drift stages; culture plinths larger with labels ≥14px; refinery tall and readable; (2) idle motion and tap feedback that show in stills (wind in grass, walking villagers, carried items).
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
@@ -136,6 +136,11 @@ the one they need.
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (P2 M3): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. SHEAF/LOG/BLOCK panels
+  readable, but no cart, envoy order, price balance or drift shows in stills. RIVER/HILLS
+  plinths ~70px, labels ~10px; refinery small, tag unreadable; SEALED drum empty. Frames 2-3
+  near-identical: no wind, carried items or tap response. Hall cost plaque and LEDGER/REST/BELL
+  read stuck-on. Opening frame half sand/sky.
 - 2026-12-18 (P2 M1e): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall II panels now
   readable but all three identical, so still no export choice. Refinery is a tiny edge hex;
   1.5x-Hall chimney not visible; no supply/export shown, 4th SEALED drum empty. No wind or
