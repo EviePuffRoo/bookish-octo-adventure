@@ -130,6 +130,7 @@ the one they need.
 - [builder] first-tile.md forest regrowth is not built (cleared forest stays plain) and demolish takes a flat 3s → confirm or schedule for M3. **Resolved (human): flat 3s raze accepted; forest regrowth goes into M3.**
 - [critic] M2 floor is flat ochre sand and the top band is empty → acceptable? **Resolved (human): sand is fine.**
 - [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted. **Resolved (human): regrowth 75s; add a mute: a small hand bell on the plinth NE corner, tap to muffle/ring, tap target ≥44px, state saved.**
+- [Producer] M1e charter panels measure ~110px wide at 412px but only ~15px tall: the low camera foreshortens them flat on the rim, so they read small (widening clips the outer two off-screen). → tilt the three panels up toward the camera like the sloped stock-counter slab, keeping width and spacing.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-18 (P2 M1d): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall label off the
