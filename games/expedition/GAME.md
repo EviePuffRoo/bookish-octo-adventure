@@ -108,6 +108,9 @@ the one they need.
 - ~~Look & engine?~~ **Decided (human): realistic look, real 3D in three.js with a
   tilted camera.** /style works within this.
 - ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
+- Support phone landscape? Today it reframes on rotation but is untested; in-world UI
+  (drums, pegs, sundial) may drop below 44px on a ~412px-tall screen. If yes, /playtest
+  screenshots both orientations.
 
 ## Change Requests  (anyone appends; only the human resolves)
 - [builder] IM Fell English SC / Alegreya woff2 could not be downloaded (sandbox network) so canvas text falls back to Georgia/serif → human or Producer to drop the woff2 files in assets/fonts/ and add @font-face (names are already in src/style.js). **Resolved (human): fonts go into M2.**
