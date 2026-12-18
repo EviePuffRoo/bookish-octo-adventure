@@ -70,7 +70,7 @@ the one they need.
 - Real title, and the name for guilds ("Compacts" is a placeholder).
 - ~~Idle progress?~~ **Decided (human): no. The game only advances while you play.**
 - ~~Map shape?~~ **Decided (human): hex-based.**
-- Conflict: abstract (resolved by numbers) or tactical battles?
+- ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
 
 ## Change Requests  (anyone appends; only the human resolves)
 - 
