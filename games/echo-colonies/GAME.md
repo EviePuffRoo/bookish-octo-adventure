@@ -77,6 +77,7 @@ Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-
 - [Human direction, for /style] Visually it should look like a traditional city builder / 4X / RTS game, with menus and system panels that open up and grow as you build: graphs, a codex, info screens and so on. This is a human-approved departure from the studio rule that "UI lives inside the game's world"; /style should record it under Approved exceptions.
 - [Producer, scope] The project is big. M1 must be the export verb alone (tiny colony, one or two neighbours, visible change) and be fun before any echo reset, frontiers, cosmetics or guilds are added.
 - [Human, from M1 playtest] Goals and stakes. M1 gives no reason to play: no goal to strive for, no stakes, nothing to do once everything is upgraded, no units to explore with, and a neighbour's change doesn't affect anything. Needs a design decision on (a) a visible goal per run, (b) what a changed neighbour gives back or threatens (e.g. scholars trade research, armed powers become allies or threats), (c) a resource sink once buildings max out.
+  - Resolved (a), human 2026-12-18: the run's goal is reaching a prosperity milestone, which unlocks launching an expedition (the echo reset). (b) and (c) still open.
 
 ## Playtest Log  (owner: critic, newest first)
 - 2026-12-18, M1. Fidelity 3/4 · UI home 2/3 · Distinct 2/4 (gap) · Feel 2/2 · Hook 2/3 (H/C).
