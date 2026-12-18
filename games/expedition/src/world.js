@@ -17,9 +17,9 @@ export const easeOut = t => 1 - Math.pow(1 - t, 3);
 export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
-export const PLINTH = { w: 13.2, z0: -7.2, z1: 12.8, cap: 0.4 };
+export const PLINTH = { w: 11.6, z0: -6.9, z1: 12.8, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
-export const LEDGER_POS = new THREE.Vector3(-5.1, 0.2, 7.5), SUNDIAL_POS = new THREE.Vector3(5.1, 0.2, 7.5), BELL_POS = new THREE.Vector3(5.1, 0.2, -5.4);
+export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.4), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.4), BELL_POS = new THREE.Vector3(4.6, 0.2, -5.3);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
 export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
@@ -287,7 +287,7 @@ export function createWorld(canvas, state) {
     let f = 76; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > w - 50 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
     carve(g, word, w / 2, h / 2 + 4, f); g.restore();
   });
-  lintel.position.set(hp.x, TOP + 1.2, hp.z + .37); lintel.rotation.x = -.87; lintel.scale.setScalar(.92); lintel.visible = false; lintel.userData.redraw('', 0); scene.add(lintel); let lintelSig = '';
+  lintel.position.set(hp.x, TOP + 1.2, hp.z + .37); lintel.rotation.x = -.87; lintel.scale.setScalar(1.35); lintel.visible = false; lintel.userData.redraw('', 0); scene.add(lintel); let lintelSig = '';
   const chisel = new THREE.Group(); chisel.add(cyl(.012, .012, .16, M.stone, 0, .08, 0, 5), cyl(.025, .025, .1, M.wood, 0, .2, 0, 5)); chisel.visible = false; scene.add(shadowed(chisel));
   // refinery workshop beside the storehouse, goods on an ochre-corded pallet
   const shop = new THREE.Group(), shopPos = { x: hp.x - .8, z: hp.z + .98 }; shop.position.set(shopPos.x, TOP, shopPos.z); shop.scale.setScalar(.001); shop.visible = false; scene.add(shop);
@@ -298,12 +298,13 @@ export function createWorld(canvas, state) {
   shop.add(wheel);
   const signs = {}; for (const k of Object.keys(CHARTERS)) { const m = makeIcon(k); m.scale.setScalar(.38); m.position.set(-.1, .62, .0); m.visible = false; signs[k] = m; shop.add(m); }
   shadowed(shop);
-  const pallet = new THREE.Group(), palPos = { x: hp.x - .02, z: hp.z + 1.2 }; pallet.position.set(palPos.x, TOP, palPos.z); pallet.visible = false; scene.add(pallet);
+  const pallet = new THREE.Group(), palPos = { x: hp.x - .02, z: hp.z + 1.2 }; pallet.position.set(palPos.x, TOP, palPos.z); pallet.scale.setScalar(1.5); pallet.visible = false; scene.add(pallet);
+  const palBase = box(.9, .03, .75, M.limeBox, 0, .0, 0), palFrame = box(.96, .02, .81, M.dark, 0, -.01, 0); pallet.add(palBase, palFrame);
   pallet.add(box(.62, .06, .5, M.wood, 0, .03, 0)); for (const x of [-.27, .27]) pallet.add(box(.04, .075, .52, M.ochre, x, .035, 0)), pallet.add(box(.5, .075, .04, M.ochre, 0, .035, x * .8));
   shadowed(pallet); const goods = new THREE.Group(); pallet.add(goods); let palShown = '';
   const palLabel = textPlane(384, 128, 1.2, .4, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
     g.font = `700 74px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 4); });
-  palLabel.rotation.x = -1.15; palLabel.position.set(palPos.x, TOP + .05, palPos.z + .5); palLabel.visible = false; scene.add(palLabel); let palTxt = '', shopT = -9, spin = 0, shopOn = false;
+  palLabel.rotation.x = -1.15; palLabel.scale.setScalar(1.15); palLabel.position.set(palPos.x, TOP + .05, palPos.z + .72); palLabel.visible = false; scene.add(palLabel); let lintelT = -9; let palTxt = '', shopT = -9, spin = 0, shopOn = false;
   const goodsMesh = { grain: () => { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), M.thatch); b.scale.y = .6; return b; },
     timber: () => box(.4, .04, .1, M.pale), stone: () => box(.17, .1, .13, M.wall) };
   // dry-stone wall: built at unit apothem, scaled out one ring per Hall level
@@ -333,17 +334,17 @@ export function createWorld(canvas, state) {
       const f = makeFlag(); f.visible = false; scene.add(f); flags.push(f); }
   }
   ensureVillagers(state.villagers.length);
-  const pegs = new THREE.Group(); scene.add(pegs); let shake = -9;
+  const pegs = new THREE.Group(); scene.add(pegs); let shake = -9, palTap = -9;
 
   // sundial (pause) on the SE corner and ledger (save) on the SW corner
-  const sundial = new THREE.Group(); sundial.position.copy(SUNDIAL_POS); sundial.scale.setScalar(1.45); scene.add(sundial);
+  const sundial = new THREE.Group(); sundial.position.copy(SUNDIAL_POS); sundial.scale.setScalar(1.3); scene.add(sundial);
   sundial.add(cyl(.75, .85, .22, M.wall, 0, .11, 0, 24), cyl(.62, .62, .04, M.limeBox, 0, .24, 0, 24));
   const gn = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(-.5, .75)]), { depth: .06, bevelEnabled: false }), M.ochre);
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
   const sdLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
-  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x - .15, .16, SUNDIAL_POS.z - 2.1); sdLabel.scale.setScalar(.9); scene.add(sdLabel); let sdTxt = '';
+  sdLabel.rotation.x = -1.0; sdLabel.position.set(SUNDIAL_POS.x - .15, .16, SUNDIAL_POS.z - 1.9); sdLabel.scale.setScalar(.5); scene.add(sdLabel); let sdTxt = '';
   // hand bell on the NE corner: tap muffles (cloth wraps it) or rings it
   const bell = new THREE.Group(); bell.position.copy(BELL_POS); bell.scale.setScalar(1.45); scene.add(bell);
   bell.add(cyl(.55, .62, .16, M.wall, 0, .08, 0, 16));
@@ -358,10 +359,10 @@ export function createWorld(canvas, state) {
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
   const bellLabel = textPlane(256, 150, 2.6, 1.9, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); carve(g, txt, w / 2, h / 2 + 3, txt.length > 5 ? 62 : 92); });
-  bellLabel.rotation.x = -1.0; bellLabel.position.set(BELL_POS.x - .15, .16, BELL_POS.z + 1.7); bellLabel.scale.setScalar(.9); scene.add(bellLabel); let bellTxt = '';
+  bellLabel.rotation.x = -1.0; bellLabel.position.set(BELL_POS.x - .15, .16, BELL_POS.z + 1.7); bellLabel.scale.setScalar(.5); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
-  const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.45); scene.add(book);
+  const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);
   book.add(bevBox(1.2, .24, 1.6, .04, M.ochre));
   const pageMat = new THREE.MeshStandardMaterial({ roughness: .95 });
   const pageCanvas = document.createElement('canvas'); pageCanvas.width = PAGE.w; pageCanvas.height = PAGE.h;
@@ -370,10 +371,10 @@ export function createWorld(canvas, state) {
   page.scale.y = 1.5 / (1.1 * PAGE.h / PAGE.w); page.rotation.x = -Math.PI / 2; page.position.y = .122; book.add(page);
   const spine = box(.1, .26, 1.6, M.dark, -.6, 0, 0); book.add(spine); shadowed(book);
   const ledgerOpenPos = new THREE.Vector3(0, 3.2, 7.2); let ledgerOpen = 0, pageSig = '';
-  function drawPage(status) {
+  function drawPage(status, open) {
     const g = pageCanvas.getContext('2d'), w = PAGE.w, h = PAGE.h;
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
-    carve(g, 'LEDGER', w / 2, 80, 96);
+    carve(g, 'LEDGER', w / 2, open ? 80 : h / 2, open ? 96 : 96); if (!open) { pageTex.needsUpdate = true; return; }
     g.font = `400 36px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(status, w / 2, 150);
     for (const [name, [x, y, bw, bh]] of Object.entries(PAGE.buttons)) {
       g.fillStyle = name === 'close' ? '#c9bb9c' : PAL.ochre; g.beginPath(); g.roundRect(x, y, bw, bh, 18); g.fill();
@@ -381,11 +382,11 @@ export function createWorld(canvas, state) {
     }
     pageTex.needsUpdate = true;
   }
-  drawPage('Saved on this device');
+  drawPage('Saved on this device', false);
 
   // lanterns, lit at dusk
   const lampMat = new THREE.MeshStandardMaterial({ color: '#e9c98a', emissive: PAL.ochre, emissiveIntensity: 0, roughness: .6 });
-  [[-6.1, PLINTH.z0 + .9], [6.1, PLINTH.z0 + .9], [-3.9, 7.0], [3.9, 7.0], [-6.1, 2.4], [6.1, 2.4]].forEach(([x, z]) => {
+  [[-5.3, PLINTH.z0 + .9], [5.3, PLINTH.z0 + .9], [-3.9, 7.0], [3.9, 7.0], [-5.3, 2.4], [5.3, 2.4]].forEach(([x, z]) => {
     const l = new THREE.Group(); l.position.set(x, 0, z); l.add(cyl(.04, .05, .7, M.wood, 0, .35, 0, 5), box(.2, .26, .2, lampMat, 0, .8, 0), cone(.18, .14, M.dark, 0, 1.0, 0)); scene.add(shadowed(l));
   });
   const lampLight = new THREE.PointLight('#ffb866', 0, 22, 1.6); lampLight.position.set(0, 3, 2); scene.add(lampLight);
@@ -421,6 +422,7 @@ export function createWorld(canvas, state) {
     }
     if (dirty) { capShown = HALL[s.hall.level].storage; lastS = s.hall.level; counters.userData.redraw(); }
     const fs = JSON.stringify([s.hall.level, s.stock]); if (fs !== foundSig) { foundSig = fs; found.userData.redraw(s); }
+    found.visible = !pegs.children.some(g => g.userData.peg.hall);
     if (synced && lastLevel >= 0 && s.hall.level > lastLevel) onEvent('upgrade');
     lastLevel = s.hall.level;
     // terrain changes (forest cleared, forest regrown)
@@ -488,11 +490,12 @@ export function createWorld(canvas, state) {
         if (car.from && p < .3) { word = CHARTERS[car.from].label; reveal = 1 - p / .3; phase = 2; }
         else { word = CHARTERS[car.to].label; reveal = car.from ? (p - .3) / .7 : p; } }
       const sg = word + Math.round(reveal * 90); if (sg !== lintelSig) { lintelSig = sg; lintel.userData.redraw(word, reveal); }
-      chisel.visible = !!car && lintel.visible;
+      chisel.visible = !!car && lintel.visible; lintel.scale.setScalar(1.35 * (1 + Math.max(0, 1 - (t - lintelT) / .4) * .15));
       if (car) { const x = hp.x + (reveal - .5) * .62 , tap = Math.max(0, Math.sin(t * 13)); chisel.position.set(x, TOP + 1.2 + tap * .02, hp.z + .4); chisel.rotation.set(-.4 + tap * .25, 0, phase === 2 ? -.5 : .15); }
       const on = s.refinery.on; if (on && !shopOn && synced) { shopT = t; onEvent('build'); } if (on && !shopOn && !synced) shopT = t - 9; shopOn = on;
       shop.visible = pallet.visible = on; if (on) {
-        shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * .95);
+        { const k = t - palTap; pallet.position.y = TOP + (k < .4 ? Math.sin(k / .4 * Math.PI) * .25 : 0); pallet.scale.setScalar(1.5 * (k < .4 ? 1 + Math.sin(k / .4 * Math.PI) * .12 : 1)); }
+        shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * 1.3);
         const g = s.refinery.good, res = g && CHARTERS[g].res, working = !!g && !ch.carving && s.stock[res] >= CHARTERS[g].need && s.refinery.pallet[res] < PALLET_CAP && !s.paused;
         for (const k in signs) signs[k].visible = k === g;
         spin += ((working ? 3.2 : 0) - spin) * Math.min(1, dt * 3); wheel.rotation.x += spin * dt;
@@ -596,8 +599,8 @@ export function createWorld(canvas, state) {
     // sundial and ledger
     const txt = s.paused ? 'DAWN' : 'REST'; if (txt !== sdTxt) { sdTxt = txt; sdLabel.userData.redraw(txt); }
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
-    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.45 + lo * 6.0); book.rotation.x = lo * 0.49; // tilts toward the camera
-    page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device'); }
+    book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.3 + lo * 6.15); book.rotation.x = lo * 0.49; // tilts toward the camera
+    page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device', !!ui.ledger); }
     book.userData.open = lo; synced = true;
   }
 
@@ -605,19 +608,22 @@ export function createWorld(canvas, state) {
     pegs.clear();
     for (const o of list) {
       const g = new THREE.Group(), p = hexPos(o.q, o.r); g.position.set(p.x, TOP, p.z);
-      const mini = makeMini(o.kind); mini.scale.setScalar(.5); g.add(mini);
+      const mini = makeMini(o.kind); mini.scale.setScalar(o.hall ? .95 : .5); g.add(mini);
+      if (o.hall) { const base = cyl(.62, .7, .1, o.afford ? M.ochre : M.pale, 0, .04, 0, 16), rim = cyl(.72, .72, .05, M.dark, 0, .0, 0, 16); g.add(shadowed(rim), shadowed(base)); mini.position.y = .08; }
       if (!o.afford) mini.traverse(c => { if (c.isMesh) c.material = M.pale; });
-      g.add(cyl(.03, .03, .9, M.wood, 0, .45, .25, 5));
-      const tag = makeTag(o.lines, o.afford); tag.position.set(0, 1.35, .25); g.add(tag);
+      g.add(cyl(.03, .03, o.hall ? 1.0 : .9, M.wood, 0, o.hall ? .5 : .45, .25, 5));
+      const tag = makeTag(o.lines, o.afford); if (o.hall) { tag.scale.multiplyScalar(.7); tag.position.set(0, 1.25, .25); } else tag.position.set(0, 1.35, .25); g.add(tag);
       const hit = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .7; g.add(hit);
       g.userData = { t0: t, peg: o, hit }; pegs.add(g);
     }
   }
   const shakePegs = t => { shake = t; };
+  const charterTap = (txt, t) => { floater(txt, new THREE.Vector3(hp.x, TOP + 2.2, hp.z + .4), t); pulseAt(hp.x, hp.z + .4, t, '#C8963E', 1.8, TOP + .1); lintelT = t; };
+  const palletTap = t => { palTap = t; pulseAt(palPos.x, palPos.z, t, '#C8963E', 1.2, TOP + .1); floater(palTxt || 'EMPTY', new THREE.Vector3(palPos.x, TOP + 1.2, palPos.z), t); };
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { renderer, scene, camera, hopVillager, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { renderer, scene, camera, hopVillager, charterTap, palletTap, palletOn: () => pallet.visible, palletPos: () => new THREE.Vector3(palPos.x, TOP + .3, palPos.z), lintelOn: () => lintel.visible, lintelPos: () => lintel.position, ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

@@ -20,7 +20,7 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); ret
 const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 60, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
   const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
-  cam.dist = Math.max(PLINTH.w / 2 * .97 / (t * Math.min(a, 1)), 11.4 / t);
+  cam.dist = Math.max(PLINTH.w / 2 * .95 / (t * Math.min(a, 1)), 9.6 / t);
   cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
 function onResize() { world.resize(); fitDist(); }
@@ -98,11 +98,13 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  if (world.palletOn() && screenDist(world.palletPos(), e) < 44) { world.palletTap(clock); sfx.select(); return; }
+  if (world.lintelOn() && state.charter.carving && screenDist(world.lintelPos(), e) < 44) world.charterTap(CHARTERS[state.charter.carving.to].label + ' ' + Math.round(state.charter.carving.t / state.charter.carving.dur * 100) + '%', clock);
   const pegHits = ray.intersectObjects(world.pegs.children.map(g => g.userData.hit), false);
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
     if (!o.afford) { world.shakePegs(clock); sfx.deny(); return; }
-    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.action.type === 'clear' || o.action.type === 'charter') sfx.crouch(); refreshPegs(); return;
+    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.hall) world.charterTap(o.lines[0], clock); if (o.action.type === 'clear' || o.action.type === 'charter') sfx.crouch(); refreshPegs(); return;
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
@@ -146,8 +148,8 @@ function refreshPegs() {
   const spots = [...nb.filter(n => !n.building && (n.q || n.r)), ...nb.filter(n => n.building || (!n.q && !n.r))];
   // favour the south side so tags read toward the camera
   spots.sort((a, b) => (b.r + b.q * .01) - (a.r + a.q * .01));
-  const hallSpots = { granary: [-1, 1], timberwright: [1, 0], mason: [0, -1], upgrade: [-1, 0] }; // tags 3 wide: keep them apart
-  world.showPegs(opts.map((o, i) => { const hs = h.q === 0 && h.r === 0 && hallSpots[o.kind], sp = hs ? { q: hs[0], r: hs[1] } : spots[i % spots.length]; return { ...o, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
+  const hallSpots = { granary: [-1, 0], timberwright: [1, 0], mason: [1, -2], upgrade: [-2, 1] }; // tags 3 wide: keep them apart
+  world.showPegs(opts.map((o, i) => { const hs = h.q === 0 && h.r === 0 && hallSpots[o.kind], sp = hs ? { q: hs[0], r: hs[1] } : spots[i % spots.length]; return { ...o, hall: !!hs, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
 }
 
 // First-session onboarding lives in the world: a breathing ring shows the next obvious move, and vanishes once the player does it.
