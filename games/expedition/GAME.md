@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: styled (P2 export)
+Status: building M1 (P2 export)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -96,6 +96,10 @@ the one they need.
   - [x] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md). Plus M2 playtest fixes: frame the map to fill more of portrait; small labels (REST, /50 caps, Hall) and sundial/book tap targets ≥44px; visible gather and build feedback; idle life (villagers moving, wind).
   - [x] M4 mute: a small hand bell on the plinth NE corner (pairs with sundial SE, ledger SW); tap muffles all sound with an eased swing, tap again rings it; tap target ≥44px; muted state saved. Regrowth is now 75s (done). Plus M3 playtest fixes: idle life and feedback that shows in still frames (villagers walking, wind in grass, carried items, a response to every tap); ledger buttons and REST label ≥44px; move the Hall label so it doesn't cover the Hall.
 - **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
+  - [x] M1 charter pegs + carving at Hall L2 (30s, +25%); refinery workshop + pallet; save/load for the new state.
+  - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
+  - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
+  - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.

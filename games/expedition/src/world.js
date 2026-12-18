@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk } from './state.js';
+import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, PALLET_CAP } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -110,6 +110,9 @@ function makeIcon(kind) { // peg miniatures that are actions, not buildings
   const g = new THREE.Group();
   if (kind === 'clear') { g.add(cyl(.2, .24, .22, M.wood, .3, .11, -.2), cyl(.035, .035, .9, M.wood, -.1, .45, 0, 5), box(.32, .22, .04, M.stone, .02, .8, 0)); g.children[1].rotation.z = .15; }
   else if (kind === 'raze') { const h = cyl(.04, .04, .9, M.wood, 0, .45, 0, 5); h.rotation.z = .5; g.add(h, box(.4, .22, .24, M.stone, -.2, .88, 0)); g.children[1].rotation.z = .5; g.add(box(.9, .1, .6, M.limeBox, 0, .05, 0)); }
+  else if (kind === 'granary') { for (let i = -1; i <= 1; i++) { const c = cone(.14, .8, M.thatch, i * .13, .5, 0, 5, 0); c.rotation.z = -i * .18; g.add(c); } g.add(cyl(.17, .17, .06, M.ochre, 0, .38, 0, 8)); }
+  else if (kind === 'timberwright') { for (const [x, y] of [[-.2, .1], [.2, .1], [0, .3]]) { const l = cyl(.11, .11, .7, M.wood, x, y, 0, 7); l.rotation.z = Math.PI / 2; g.add(l); } }
+  else if (kind === 'mason') { g.add(box(.7, .45, .5, M.wall, 0, .23, 0), box(.5, .12, .35, M.stone, .05, .5, 0)); }
   else if (kind === 'upgrade') { g.add(box(1.0, .2, .8, M.stone, 0, .1, 0), box(.7, .2, .6, M.wall, 0, .3, 0), cone(.3, .5, M.ochre, 0, .8, 0, 4, 0)); }
   return shadowed(g);
 }
@@ -275,6 +278,34 @@ export function createWorld(canvas, state) {
     g.fillText(`${c.timber}t ${c.stone}s ${c.grain}g`, w / 2, 176);
   });
   found.rotation.x = -1.2; found.scale.setScalar(.85); found.position.set(hp.x, TOP + .5, hp.z - 1.75); scene.add(found); let foundSig = '';
+
+  // charter lintel: the chosen word is chiselled into the Hall's front over 30s (a Reform planes the old word smooth first)
+  const lintel = textPlane(512, 112, .98, .214, (g, w, h, word, reveal) => {
+    g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+    if (!word || reveal <= 0) return;
+    g.save(); g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip();
+    let f = 76; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > w - 50 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+    carve(g, word, w / 2, h / 2 + 4, f); g.restore();
+  });
+  lintel.position.set(hp.x, TOP + 1.2, hp.z + .37); lintel.rotation.x = -.87; lintel.scale.setScalar(.92); lintel.visible = false; lintel.userData.redraw('', 0); scene.add(lintel); let lintelSig = '';
+  const chisel = new THREE.Group(); chisel.add(cyl(.012, .012, .16, M.stone, 0, .08, 0, 5), cyl(.025, .025, .1, M.wood, 0, .2, 0, 5)); chisel.visible = false; scene.add(shadowed(chisel));
+  // refinery workshop beside the storehouse, goods on an ochre-corded pallet
+  const shop = new THREE.Group(), shopPos = { x: hp.x - .8, z: hp.z + .98 }; shop.position.set(shopPos.x, TOP, shopPos.z); shop.scale.setScalar(.001); shop.visible = false; scene.add(shop);
+  shop.add(box(.7, .42, .55, M.wall, 0, .21, 0));
+  const sroof = box(.86, .06, .7, M.wood, 0, .5, 0); sroof.rotation.z = .12; shop.add(sroof, box(.14, .5, .14, M.stone, .22, .55, -.15), box(.2, .2, .04, M.dark, -.1, .22, .29));
+  const wheel = new THREE.Group(); wheel.position.set(.37, .26, .1); wheel.add(cyl(.17, .17, .05, M.wood, 0, 0, 0, 10));
+  for (let i = 0; i < 3; i++) { const sp = box(.36, .04, .06, M.dark, 0, 0, 0); sp.rotation.z = i * Math.PI / 3; wheel.add(sp); } wheel.rotation.y = Math.PI / 2; wheel.children.forEach(c => { if (c.geometry.type === 'CylinderGeometry') c.rotation.z = Math.PI / 2; });
+  shop.add(wheel);
+  const signs = {}; for (const k of Object.keys(CHARTERS)) { const m = makeIcon(k); m.scale.setScalar(.38); m.position.set(-.1, .62, .0); m.visible = false; signs[k] = m; shop.add(m); }
+  shadowed(shop);
+  const pallet = new THREE.Group(), palPos = { x: hp.x - .02, z: hp.z + 1.2 }; pallet.position.set(palPos.x, TOP, palPos.z); pallet.visible = false; scene.add(pallet);
+  pallet.add(box(.62, .06, .5, M.wood, 0, .03, 0)); for (const x of [-.27, .27]) pallet.add(box(.04, .075, .52, M.ochre, x, .035, 0)), pallet.add(box(.5, .075, .04, M.ochre, 0, .035, x * .8));
+  shadowed(pallet); const goods = new THREE.Group(); pallet.add(goods); let palShown = '';
+  const palLabel = textPlane(384, 128, 1.2, .4, (g, w, h, txt) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8);
+    g.font = `700 74px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 4); });
+  palLabel.rotation.x = -1.15; palLabel.position.set(palPos.x, TOP + .05, palPos.z + .5); palLabel.visible = false; scene.add(palLabel); let palTxt = '', shopT = -9, spin = 0, shopOn = false;
+  const goodsMesh = { grain: () => { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), M.thatch); b.scale.y = .6; return b; },
+    timber: () => box(.4, .04, .1, M.pale), stone: () => box(.17, .1, .13, M.wall) };
   // dry-stone wall: built at unit apothem, scaled out one ring per Hall level
   const wall = new THREE.Group(), WR = 2 / SQ3;
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, b = box(WR * 0.96, .16, .13, M.wall, Math.cos(a), TOP + .08, Math.sin(a)); b.rotation.y = -a + Math.PI / 2; wall.add(shadowed(b)); }
@@ -448,6 +479,30 @@ export function createWorld(canvas, state) {
       const wv = d => { const x = d - (t - ripT) * 3.2; return t - ripT < 3.4 ? Math.exp(-x * x / 2.4) : 0; };
       if (h.terrain === 'meadow') props[k].children.forEach(c => { if (c.userData.sway !== undefined) { c.rotation.z = Math.sin(t * 1.3 - c.userData.hd * .7) * .22 + .12 + Math.sin(t * 2.1 + c.userData.sway) * .06 + wv(c.userData.hd) * .75; c.rotation.x = Math.sin(t * .9 - c.userData.hd * .5 + c.userData.sway) * .12; } });
       else if (h.terrain === 'forest' && treeGrow[k] === undefined && props[k].children[0].visible && h.clear == null) props[k].children[0].children.forEach((c, j) => { c.rotation.z = Math.sin(t * 1.1 + j * 1.9 + h.q) * .02 + wv(props[k].userData.hd) * .14; });
+    }
+
+    // charter carving and refinery
+    { const ch = s.charter, car = ch.carving; lintel.visible = s.hall.level >= 2;
+      let word = ch.kind ? CHARTERS[ch.kind].label : '', reveal = ch.kind ? 1 : 0, phase = 0;
+      if (car) { const p = car.t / car.dur; phase = 1;
+        if (car.from && p < .3) { word = CHARTERS[car.from].label; reveal = 1 - p / .3; phase = 2; }
+        else { word = CHARTERS[car.to].label; reveal = car.from ? (p - .3) / .7 : p; } }
+      const sg = word + Math.round(reveal * 90); if (sg !== lintelSig) { lintelSig = sg; lintel.userData.redraw(word, reveal); }
+      chisel.visible = !!car && lintel.visible;
+      if (car) { const x = hp.x + (reveal - .5) * .62 , tap = Math.max(0, Math.sin(t * 13)); chisel.position.set(x, TOP + 1.2 + tap * .02, hp.z + .4); chisel.rotation.set(-.4 + tap * .25, 0, phase === 2 ? -.5 : .15); }
+      const on = s.refinery.on; if (on && !shopOn && synced) { shopT = t; onEvent('build'); } if (on && !shopOn && !synced) shopT = t - 9; shopOn = on;
+      shop.visible = pallet.visible = on; if (on) {
+        shop.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - shopT) / .9))) * .95);
+        const g = s.refinery.good, res = g && CHARTERS[g].res, working = !!g && !ch.carving && s.stock[res] >= CHARTERS[g].need && s.refinery.pallet[res] < PALLET_CAP && !s.paused;
+        for (const k in signs) signs[k].visible = k === g;
+        spin += ((working ? 3.2 : 0) - spin) * Math.min(1, dt * 3); wheel.rotation.x += spin * dt;
+        shop.rotation.z = working ? Math.sin(t * 9) * .006 : 0;
+        const n = res ? s.refinery.pallet[res] : 0, gs = g + n;
+        if (gs !== palShown) { palShown = gs; goods.clear();
+          for (let i = 0; i < Math.min(n, 12); i++) { const m = res && goodsMesh[res](); if (!m) break; const lay = Math.floor(i / 4), j = i % 4;
+            m.position.set((j % 2 - .5) * (res === 'timber' ? .0 : .2), .1 + lay * (res === 'timber' ? .05 : .11), (Math.floor(j / 2) - .5) * (res === 'timber' ? .0 : .17) + (res === 'timber' ? (j - 1.5) * .1 : 0)); goods.add(shadowed(m)); } }
+        const pt = g ? CHARTERS[g].good.toUpperCase() + ' ' + n : ''; palLabel.visible = !!g; if (pt !== palTxt) { palTxt = pt; palLabel.userData.redraw(pt); }
+      }
     }
     // surplus stacks beside the storehouse
     const sp = hexPos(0, 1), spx = { grain: -.55, timber: 0, stone: .55 };

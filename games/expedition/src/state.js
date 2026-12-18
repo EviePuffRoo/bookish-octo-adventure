@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 3;
+export const VERSION = 4;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -20,6 +20,14 @@ export const HALL = {
   3: { cap: 7, storage: 200, radius: 3, cost: { timber: 60, stone: 50, grain: 40 } } };
 export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3, REGROW_T = 75;
 
+// P2 export: charter carved into the Hall at L2, refinery turns raw stock into goods on a pallet.
+export const CHARTERS = {
+  granary: { res: 'grain', good: 'bread', need: 2, label: 'GRANARY' },
+  timberwright: { res: 'timber', good: 'joinery', need: 3, label: 'TIMBERWRIGHT' },
+  mason: { res: 'stone', good: 'dressed stone', need: 3, label: 'MASON' } };
+export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, PALLET_CAP = 20;
+const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, pallet: { grain: 0, timber: 0, stone: 0 } } });
+
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 export const key = (q, r) => q + ',' + r;
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
@@ -33,7 +41,7 @@ export function newState() {
     [...row].forEach((c, i) => hexes.push({ q: q0 + i, r, terrain: TERRAIN[c], building: null, level: 0 }));
   }
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes,
-    villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
@@ -47,6 +55,7 @@ export function deserialize(str) {
       const orig = newState().hexes;
       for (const h of s.hexes) { const o = orig.find(x => x.q === h.q && x.r === h.r); if (o && o.terrain === 'forest' && h.terrain === 'plain') h.regrow = 0; }
     }
+    if (s.version < 4) Object.assign(s, freshExport());
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -65,6 +74,7 @@ export function canBuild(s, q, r, kind) {
 }
 export function canClear(s, q, r) { const h = hexAt(s, q, r); return !!h && h.terrain === 'forest' && !h.building && h.clear == null && inReach(s, h); }
 export function canRaze(s, q, r) { const h = hexAt(s, q, r); return !!h && !!h.building && h.razing == null; }
+export const canCarve = (s, kind) => s.hall.level >= 2 && !!CHARTERS[kind] && !s.charter.carving && s.charter.kind !== kind;
 export const canUpgrade = s => s.hall.level < 3;
 export const isWorkable = h => !!h && !!RES_OF[h.terrain];
 export function neighboursSame(s, h) {
@@ -78,7 +88,8 @@ export const adjPct = (s, kind, h) => {
 };
 export function yieldTime(s, h) {
   const base = h.building && BUILDINGS[h.building]?.on === h.terrain ? 3 : 5;
-  return base / (1 + adjPct(s, h.building, h) / 100);
+  const bonus = s.charter && s.charter.kind && CHARTERS[s.charter.kind].res === RES_OF[h.terrain] ? 1 + CHARTER_BONUS : 1;
+  return base / (1 + adjPct(s, h.building, h) / 100) / bonus;
 }
 const stepToward = (a, b) => {
   let best = null, bd = 1e9;
@@ -108,6 +119,10 @@ export function step(state, action) {
     const nl = s.hall.level + 1;
     if (!canUpgrade(s) || !costOk(s, HALL[nl].cost)) return s;
     pay(s, HALL[nl].cost); s.hall.level = nl; grow(s);
+  } else if (action.type === 'charter') {
+    if (!canCarve(s, action.kind)) return s;
+    const re = !!s.charter.kind, dur = re ? RECARVE_T : CARVE_T; // a Reform planes the old word smooth first; stock is kept
+    s.charter.carving = { to: action.kind, from: s.charter.kind, t: 0, dur }; s.charter.kind = null;
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -119,6 +134,15 @@ export function step(state, action) {
     const slow = s.stock.grain <= 0 ? 0.5 : 1;
     s.upk += dt;
     if (s.upk >= UPKEEP) { s.upk -= UPKEEP; s.stock.grain = Math.max(0, s.stock.grain - s.villagers.length); }
+    const c = s.charter.carving;
+    if (c) { c.t += dt; if (c.t >= c.dur) { s.charter.kind = c.to; s.charter.carving = null; s.refinery.on = true; s.refinery.good = c.to; s.refinery.prog = 0; } }
+    const rf = s.refinery, ch = rf.good && !s.charter.carving && CHARTERS[rf.good];
+    if (rf.on && ch) {
+      if (s.stock[ch.res] >= ch.need && rf.pallet[ch.res] < PALLET_CAP) {
+        rf.prog += dt;
+        if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.pallet[ch.res]++; }
+      } else rf.prog = Math.min(rf.prog, REFINE_T);
+    }
     for (const h of s.hexes) if (h.razing != null) {
       h.razing -= dt;
       if (h.razing <= 0) { pay(s, COSTS[h.building], +1); h.building = null; h.level = 0; delete h.razing; delete h.builtAt; }

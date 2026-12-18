@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+  inReach, canCarve, CHARTERS, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 
@@ -102,7 +102,7 @@ function tap(e) {
   if (pegHits.length) {
     const o = pegHits[0].object.parent.userData.peg;
     if (!o.afford) { world.shakePegs(clock); sfx.deny(); return; }
-    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.action.type === 'clear') sfx.crouch(); refreshPegs(); return;
+    act(o.action); world.pulse(o.q0, o.r0, clock, '#7E8B5E'); if (o.action.type === 'clear' || o.action.type === 'charter') sfx.crouch(); refreshPegs(); return;
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
@@ -125,6 +125,11 @@ function optionsFor(h) {
   const bopt = kind => ({ kind, action: { type: 'build', q: h.q, r: h.r, kind }, afford: canAfford(s, kind),
     lines: [BUILDINGS[kind].label, costText(COSTS[kind]) + (adjPct(s, kind, h) ? ` +${adjPct(s, kind, h)}%` : '')] });
   if (h.q === 0 && h.r === 0) {
+    if (s.hall.level >= 2) for (const [k, c] of Object.entries(CHARTERS)) {
+      const cur = s.charter.kind === k, busy = !!s.charter.carving, dur = s.charter.kind ? RECARVE_T : CARVE_T;
+      opts.push({ kind: k, action: { type: 'charter', kind: k }, afford: canCarve(s, k),
+        lines: [c.label, cur ? 'CARVED' : busy ? 'CARVING' : `${dur}s  +${CHARTER_BONUS * 100}% ${c.res}`] });
+    }
     if (canUpgrade(s)) { const nl = s.hall.level + 1; opts.push({ kind: 'upgrade', action: { type: 'upgrade' }, afford: costOk(s, HALL[nl].cost), lines: ['HALL ' + ['', 'I', 'II', 'III'][nl], (c => `${c.timber}t ${c.stone}s ${c.grain}g`)(HALL[nl].cost)] }); }
   } else if (h.building) {
     if (canRaze(s, h.q, h.r)) opts.push({ kind: 'raze', action: { type: 'raze', q: h.q, r: h.r }, afford: true, lines: ['RAZE', 'refunds all'] });
@@ -141,7 +146,8 @@ function refreshPegs() {
   const spots = [...nb.filter(n => !n.building && (n.q || n.r)), ...nb.filter(n => n.building || (!n.q && !n.r))];
   // favour the south side so tags read toward the camera
   spots.sort((a, b) => (b.r + b.q * .01) - (a.r + a.q * .01));
-  world.showPegs(opts.map((o, i) => { const sp = spots[i % spots.length]; return { ...o, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
+  const hallSpots = { granary: [-1, 1], timberwright: [1, 0], mason: [0, -1], upgrade: [-1, 0] }; // tags 3 wide: keep them apart
+  world.showPegs(opts.map((o, i) => { const hs = h.q === 0 && h.r === 0 && hallSpots[o.kind], sp = hs ? { q: hs[0], r: hs[1] } : spots[i % spots.length]; return { ...o, q: sp.q, r: sp.r, q0: h.q, r0: h.r }; }), clock);
 }
 
 // First-session onboarding lives in the world: a breathing ring shows the next obvious move, and vanishes once the player does it.
@@ -162,7 +168,7 @@ function hintFor(s) {
 }
 let nextGust = INTRO + 9, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
-const sigOf = () => JSON.stringify(state.stock) + state.hall.level + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
+const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on].join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
