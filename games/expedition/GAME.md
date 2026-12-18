@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M3
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -123,6 +123,12 @@ the one they need.
 - [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted. **Resolved (human): regrowth 75s; add a mute: a small hand bell on the plinth NE corner, tap to muffle/ring, tap target ≥44px, state saved.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (M3): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 3. Plinth, hexes,
+  palette, fonts match Look & UI; no banned defaults. "Hall II" label overlaps Hall;
+  map small, much sand. Ledger buttons tiny, read as overlay; sundial ~45px. No idle
+  motion, villager movement or tap response in frames; crane-up shot mostly sand/sky.
+  No supply/export decision yet. Fixes: visible life + tap feedback, ledger ≥44px,
+  move Hall label; human: close P1? (Hook arrives with P2 Export).
 - 2026-12-18 (M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 3. Carved plinth,
   sundial, ledger and fonts match Look & UI; no banned defaults. Strata thin; flat
   sand floor, empty sky band. No idle motion or tap response in frames. Map fills
