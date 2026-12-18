@@ -1,5 +1,5 @@
 # Echo Colonies  (working title)
-Status: building M1
+Status: playtested
 Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-d161-4dc6-88dd-95a1a70f915d)
 
 ## Concept  (owner: /pitch)
@@ -77,4 +77,8 @@ Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-
 - [Producer, scope] The project is big. M1 must be the export verb alone (tiny colony, one or two neighbours, visible change) and be fun before any echo reset, frontiers, cosmetics or guilds are added.
 
 ## Playtest Log  (owner: critic, newest first)
+- 2026-12-18, M1. Fidelity 3/4 · UI home 2/3 · Distinct 2/4 (gap) · Feel 2/2 · Hook 2/3 (H/C).
+  Agree: neighbour change doesn't land; top-band + bottom-tabs shell is genre-standard.
+  Differ: (human) no goal or stakes, nothing to do once upgraded, no units/exploration; buildings, resources, territory hard to tell apart. (critic) look matches spec; Feel = no visible motion in shots; Hook unverified (its run never exported).
+  Fixes: [builder] make an export visibly change a neighbour within ~10s; [builder] fix blank left strip, panel covering colony, Atkinson fallback, brick-on-brick label; [human] compass/title timing (M2 per milestones).
 - 
