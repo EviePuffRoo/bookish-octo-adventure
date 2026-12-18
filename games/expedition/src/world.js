@@ -328,7 +328,7 @@ export function createWorld(canvas, state) {
       engrave(g, PNAME[k], 390, h / 2 + 6, f);
     });
     face.rotation.x = -Math.PI / 2; face.position.y = .004; face.material.emissive = new THREE.Color(PAL.ochre); face.material.emissiveIntensity = 0; slabG.add(face);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, .8, PANEL.d + .3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .2; hit.userData.kind = k; grp.add(hit);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, 1.1, PANEL.d + .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .35; hit.userData.kind = k; grp.add(hit);
     shadowed(grp); face.castShadow = false;
     panels[k] = { grp, slabG, face, hit, phase: '', y: 0, tilt: 0, t0: -9, glowK: 0 }; face.userData.redraw('sealed'); panels[k].phase = 'sealed';
   });
@@ -565,7 +565,7 @@ export function createWorld(canvas, state) {
       KINDS.forEach((k, i) => {
         const p = panels[k], phase = !L2 ? 'sealed' : chosen === k ? 'glow' : chosen ? 'sunk' : 'out';
         if (phase !== p.phase) { p.phase = phase; p.face.userData.redraw(phase); }
-        const wantY = phase === 'out' ? .28 : phase === 'glow' ? .34 : 0, wantT = phase === 'out' ? .4 : phase === 'glow' ? .46 : 0;
+        const wantY = phase === 'out' ? .5 : phase === 'glow' ? .56 : 0, wantT = phase === 'out' ? .87 : phase === 'glow' ? .92 : 0;
         const a = (t - panelsT - i * .35) / 1.2; let sx = 0;
         if (L2 && a < 1.05 && wantY > 0) { const e = Math.max(0, Math.min(1, a)); p.y = wantY * easeOutBack(e) - (a < .25 && a > 0 ? .05 * Math.sin(a / .25 * Math.PI) : 0); p.tilt = wantT * easeOut(e); sx = a > 0 ? Math.sin(t * 60) * .025 * (1 - Math.min(1, a)) : 0; }
         else { const kk = Math.min(1, dt * 6); p.y += (wantY - p.y) * kk; p.tilt += (wantT - p.tilt) * kk; }
