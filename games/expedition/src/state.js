@@ -18,7 +18,7 @@ export const HALL = {
   1: { cap: 3, storage: 50, radius: 1, cost: null },
   2: { cap: 5, storage: 100, radius: 2, cost: { timber: 30, stone: 20, grain: 20 } },
   3: { cap: 7, storage: 200, radius: 3, cost: { timber: 60, stone: 50, grain: 40 } } };
-export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3, REGROW_T = 90;
+export const WALK = 0.8, PRE = 0.25, UPKEEP = 30, CLEAR_T = 6, CLEAR_PAY = 5, RAZE_T = 3, REGROW_T = 75;
 
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 export const key = (q, r) => q + ',' + r;
