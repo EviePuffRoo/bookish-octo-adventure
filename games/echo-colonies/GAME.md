@@ -81,4 +81,3 @@ Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-
   Agree: neighbour change doesn't land; top-band + bottom-tabs shell is genre-standard.
   Differ: (human) no goal or stakes, nothing to do once upgraded, no units/exploration; buildings, resources, territory hard to tell apart. (critic) look matches spec; Feel = no visible motion in shots; Hook unverified (its run never exported).
   Fixes: [builder] make an export visibly change a neighbour within ~10s; [builder] fix blank left strip, panel covering colony, Atkinson fallback, brick-on-brick label; [human] compass/title timing (M2 per milestones).
-- 
