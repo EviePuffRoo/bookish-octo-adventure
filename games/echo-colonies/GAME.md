@@ -1,5 +1,6 @@
 # Echo Colonies  (working title)
 Status: building M1
+Playtest link: https://claude.ai/artifact/TAfFEAUBq3LwN383Jjob64 (slug d3e6de5b-d161-4dc6-88dd-95a1a70f915d)
 
 ## Concept  (owner: /pitch)
 - Hook (one sentence a friend would repeat): You found colonies in a new land, and what you choose to export reshapes the civilizations you meet. When a colony peaks you set sail again, and the old one stays in the world as a neighbour you can trade with.
