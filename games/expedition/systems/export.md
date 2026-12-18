@@ -25,20 +25,20 @@
   stock is kept. Rerouting carts is free.
 
 ## UI  (owner: /style)
-- **Charter:** at Hall L2, three pegs (sheaf, log, block) stand by the Hall.
-  Tap one: a chisel carves the word into the Hall lintel over 30s. A Reform
-  first planes the old word smooth.
-- **Refinery:** a workshop by the storehouse; goods stack on an ochre-corded
-  pallet.
-- **Cultures:** tap a plinth, then a stack: a chalk line runs from the Hall,
-  the cart loads item by item, rolls out with wheels bobbing, and returns
-  carrying payment.
-- **Price:** a brass balance with a price tag on each plinth rim. The pan dips
-  as price falls, rises slowly as it recovers.
-- **Orders:** the envoy holds up a cargo miniature with a count tag; a candle
-  beside them burns down over 3 min. Filled: a bow. Lapsed: they walk home.
-- **Drift:** stages rise on the plinth with P1's scaffold-settle; decay sinks
-  them back into the sand.
+Everything new sits where the phone shows it big.
+- **Charter:** three relief panels (sheaf, log, block), ≥64px on screen, sealed
+  in the south rim by the drums, carved "Hall II". At Hall L2 they push out
+  grinding. Tap one: it glows ochre and a chisel carves its word along the
+  rim band (30s); the others sink. Reform planes it first.
+- **Refinery:** its own hex, 1.5× the Hall's height: bake-oven chimney with
+  smoke, saw-pit A-frame or mason's derrick. Each unit: a villager carries
+  it out; a fourth rim drum rolls.
+- **Cultures:** tap plinth, then stack: a chalk line runs out; the cart
+  loads, rolls, returns with payment.
+- **Price:** a brass balance on each plinth rim; the pan dips as price falls.
+- **Orders:** the envoy holds a cargo miniature beside a 3-min candle.
+  Filled: a bow. Lapsed: they leave.
+- **Drift:** stages scaffold-settle up; decay sinks them.
 
 ## State
 `charter`, `refinery`, `carts[{id, to, cargo, qty, t}]`,
