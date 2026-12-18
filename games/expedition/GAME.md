@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: pitch
+Status: styled
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -80,7 +80,7 @@ the one they need.
 - Phone budget: mid-range Android at 60 fps. Pixel ratio capped at 2, instanced
   hex tiles, ≤ 150 draw calls, models ≤ 5k triangles at low LOD, textures ≤ 1024px.
   Shadows only from one directional light.
-- Assets: CC0 only for now (e.g. Poly Haven, ambientCG, Quaternius, Kenney), each
+- Assets: CC0 only for now (fonts may be OFL, human-approved) (e.g. Poly Haven, ambientCG, Quaternius, Kenney), each
   logged in `assets/CREDITS.md`. Terrain is generated in code with realistic
   textures; buildings and units are glTF (.glb) models, easy to swap later.
 - State is one versioned plain-JSON object. Logic is pure
