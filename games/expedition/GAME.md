@@ -50,7 +50,7 @@ the one they need.
 - Classic `<script>` tags in `src/*.js`, one file per system, all under the one
   global `EXP`. Runs by opening index.html. No modules, no build step.
 - State is one versioned plain-JSON object. Logic is pure
-  `step(state, action) → state`, so a server can replay it later for Compacts
+  `step(state, action) → state`, so a server can replay it later for Syndicates
   (guilds). Saved in localStorage for now, with export/import as a text string.
 - Portrait phone (412×915) is the reference screen. Tap targets ≥ 44px.
 
@@ -64,10 +64,11 @@ the one they need.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
 - **P6 Layers**: underground, sea, air and space as new map layers and folds.
-- **P7 Compacts**: optional co-op guilds for bigger content. Needs a server.
+- **P7 Syndicates**: optional co-op guilds for bigger content. Needs a server.
 
 ## Open Questions  (only the human resolves)
-- Real title, and the name for guilds ("Compacts" is a placeholder).
+- Real title (human is still deciding).
+- ~~Guild name?~~ **Decided (human): Syndicates.**
 - ~~Idle progress?~~ **Decided (human): no. The game only advances while you play.**
 - ~~Map shape?~~ **Decided (human): hex-based.**
 - ~~Conflict style?~~ **Decided (human): hybrid. Fights resolve automatically by default; the player can choose to take command and fight any battle on a tactical hex board.**
