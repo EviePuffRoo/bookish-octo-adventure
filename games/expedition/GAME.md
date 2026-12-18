@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: redesign P2 export UI (charter + refinery) → /style expedition export
+Status: styled (P2 export UI redesign approved) → /build expedition export
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
