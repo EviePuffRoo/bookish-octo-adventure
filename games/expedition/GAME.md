@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested M1c (P2 export)
+Status: building M1d (P2 export)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -99,6 +99,7 @@ the one they need.
   - [x] M1 charter pegs + carving at Hall L2 (30s, +25%); refinery workshop + pallet; save/load for the new state.
   - [x] M1b P2 M1 playtest fixes: (1) charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; (2) move the Hall label off the Hall, ledger buttons ≥44px, shrink BELL/REST labels; (3) tighten framing so the map fills more of portrait.
   - [x] M1c P2 M1b playtest fixes: (1) charter and refinery as distinct, readable objects, each with a labelled tap response; move the Hall label off the Hall roof; (2) map fills more of portrait; BELL, REST and ledger labels carved into the stone, not sticker-like; (3) the opening frame shows the full stock counters, uncropped.
+  - [x] M1d P2 M1c playtest fixes: (1) charter and refinery as distinct, labelled objects, each with a visible tap response; (2) move the Hall label off the Hall roof; enlarge the tiny cost text ("30t 20s 20g"); (3) visible idle motion in the opening and early frames (villagers walking, wind in grass).
   - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.

@@ -174,13 +174,13 @@ function hintFor(s) {
   }
   return null;
 }
-let nextGust = INTRO + 9, introRip = false;
+let nextGust = INTRO + 4, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on].join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
-  if (!introRip && clock > INTRO - 1.0) { introRip = true; world.ripple(clock); sfx.gust(); }
+  if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 12 + Math.random() * 8; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
   const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); }
