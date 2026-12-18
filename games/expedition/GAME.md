@@ -68,8 +68,8 @@ the one they need.
 
 ## Open Questions  (only the human resolves)
 - Real title, and the name for guilds ("Compacts" is a placeholder).
-- Do seasons pass while you're away (idle progress), or only while you play?
-- Map shape: hexes (like Catan), freeform regions (like Total War) or something else?
+- ~~Idle progress?~~ **Decided (human): no. The game only advances while you play.**
+- ~~Map shape?~~ **Decided (human): hex-based.**
 - Conflict: abstract (resolved by numbers) or tactical battles?
 
 ## Change Requests  (anyone appends; only the human resolves)
