@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P2 M4 (P2 fixes, juice, sound) → /playtest expedition
+Status: playtested P2 M4
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -136,6 +136,11 @@ the one they need.
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (P2 M4): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Tighter opening with
+  carved title. Hall plaque recessed but low-contrast; LEDGER/REST/BELL still plain text,
+  ledger a blank rectangle. Frames 2-3 near-identical, no tap response. No cart, envoy,
+  candle, balance or drift in stills; SEALED drum empty; refinery tiny at left edge. SEALED
+  drum cropped in frame 1; RIVER/HILLS labels ~10px, overlapping plinths.
 - 2026-12-18 (P2 M3): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. SHEAF/LOG/BLOCK panels
   readable, but no cart, envoy order, price balance or drift shows in stills. RIVER/HILLS
   plinths ~70px, labels ~10px; refinery small, tag unreadable; SEALED drum empty. Frames 2-3
