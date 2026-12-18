@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 
@@ -17,11 +17,11 @@ world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (s
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
-const cam = { x: 0, z: CENTER_Z + 1.4, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
+const cam = { x: 0, z: CENTER_Z + .4, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
   const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
   cam.dist = Math.max(PLINTH.w / 2 * .93 / (t * Math.min(a, 1)), 9.6 / t);
-  cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
+  cam.dist *= 1.17; cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
 function onResize() { world.resize(); fitDist(); }
 addEventListener('resize', onResize); onResize();
@@ -34,7 +34,7 @@ function applyCam(c) {
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
 const from = { x: 0, y: -1.0, z: PLINTH.z1 + .6, pitch: 3, dist: cam.dist * .9, sun: 4 };
-let selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
+let cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // input
@@ -78,7 +78,7 @@ function doImport() {
   if (!str) { status = 'Nothing loaded'; return; }
   const s = deserialize(str);
   if (!s) { status = 'That save was not readable'; return; }
-  state = s; setMuted(!!s.muted, true); selected = null; world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
+  state = s; setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
 }
 
 function tap(e) {
@@ -93,11 +93,23 @@ function tap(e) {
     }
     ledger = false; return;
   }
-  if (screenDist(LEDGER_POS, e) < TAP_R) { world.pulseAt(LEDGER_POS.x, LEDGER_POS.z, clock, '#C8963E', 1.1, .3); sfx.page(); ledger = true; selected = null; world.pegs.clear(); status = 'Saved on this device'; save(); return; }
+  if (screenDist(LEDGER_POS, e) < TAP_R) { world.pulseAt(LEDGER_POS.x, LEDGER_POS.z, clock, '#C8963E', 1.1, .3); sfx.page(); ledger = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); status = 'Saved on this device'; save(); return; }
   if (screenDist(BELL_POS, e) < TAP_R) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  { const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0];
+    if (th) { const o = th.object.parent.userData.opt, C = world.CULT[cultureSel];
+      if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock); sfx.deny(); return; }
+      act({ type: 'ship', cid: cultureSel, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock); sfx.crouch(); cultureSel = null; refreshCargo(); return; }
+    const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
+    if (ch) { const k = ch.object.userData.culture, C = world.CULT[k]; selected = null; world.pegs.clear(); cultureSel = cultureSel === k ? null : k;
+      world.tradeTap(cultureSel ? CULTURES[k].label + ' PAYS ' + CULTURES[k].pays.join(' OR ').toUpperCase() : CULTURES[k].label, C.x, C.z, clock); sfx.select(); refreshCargo(); return; }
+    const wh = ray.intersectObject(world.wsHit, false)[0];
+    if (wh) { const D = world.DEPOT; cultureSel = null; refreshCargo();
+      if (state.carts.length >= MAX_CARTS) { world.tradeTap('ALL ' + MAX_CARTS + ' CARTS BUILT', D.x, D.z, clock); sfx.select(); return; }
+      if (!canWaystation(state)) { world.tradeTap('NEEDS ' + costText(WAYSTATION), D.x, D.z, clock); sfx.deny(); return; }
+      act({ type: 'waystation' }); world.tradeTap('WAYSTATION: CART ' + state.carts.length, D.x, D.z, clock); sfx.build(); return; } }
   { const ph = ray.intersectObjects(world.panelMeshes, false)[0];
     if (ph) { const kind = ph.object.userData.kind, c = CHARTERS[kind], ch = state.charter, car = ch.carving;
       if (state.hall.level < 2) { world.panelTap(kind, 'SEALED: HALL II FIRST', clock); sfx.deny(); return; }
@@ -122,12 +134,21 @@ function tap(e) {
     return;
   }
   const p = groundHit(); if (!p) return;
+  if (cultureSel) { cultureSel = null; refreshCargo(); }
   world.pulseAt(p.x, p.z, clock, '#D9CBB0', .5, .32);
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
   if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); }
   refreshPegs();
 }
 
+const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE' };
+function refreshCargo() {
+  if (!cultureSel) { world.showCargo(null, [], clock); return; }
+  const s = state, free = !!idleCart(s), list = CARGOS.filter(c => c !== 'goods' || s.refinery.on).map(c => { const n = Math.min(CART_CAP, cargoAvail(s, c));
+    return { cargo: c, afford: canShip(s, cultureSel, c), why: !free ? 'NO CART FREE' : 'NONE TO SEND',
+      lines: [c === 'goods' ? CHARTERS[s.refinery.good].good.toUpperCase() : CNAME[c], 'x' + n + (c === 'goods' ? ' = ' + n * 3 : '')] }; });
+  world.showCargo(cultureSel, list, clock);
+}
 // build/act menu: option pegs stand on neighbouring hexes
 function optionsFor(h) {
   const s = state, opts = [];
@@ -173,14 +194,14 @@ function hintFor(s) {
 }
 let nextGust = INTRO + 4, introRip = false;
 let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
-const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on].join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
+const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 12 + Math.random() * 8; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
-  const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); }
+  const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); if (cultureSel) refreshCargo(); }
   duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   const u = easeInOut(clamp(clock / INTRO, 0, 1));

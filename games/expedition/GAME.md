@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M1f (P2 refinery + panel fixes) → /playtest expedition
+Status: building P2 M2 (cultures, carts, Waystations)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -102,7 +102,7 @@ the one they need.
   - [x] M1d P2 M1c playtest fixes: (1) charter and refinery as distinct, labelled objects, each with a visible tap response; (2) move the Hall label off the Hall roof; enlarge the tiny cost text ("30t 20s 20g"); (3) visible idle motion in the opening and early frames (villagers walking, wind in grass).
   - [x] M1e rebuild charter + refinery per export.md UI (redesign): three relief panels ≥64px sealed in the south rim by the drums, carved "Hall II", grind out at Hall L2, tap glows ochre and chisels the word along the rim band (30s), others sink; Reform planes it first. Refinery on its own hex, 1.5× Hall height (bake-oven chimney with smoke / saw-pit A-frame / mason's derrick); each unit carried out by a villager and a fourth rim drum rolls. Remove the old pegs, lintel carving and pallet.
   - [x] M1f P2 M1e playtest fixes: (1) refinery as a tall, distinct object on its own hex per export.md (1.5× Hall height), with a visible tap response; (2) the three charter panels each show their own export glyph and name (bake-oven, saw-pit, derrick), not "Hall II" on all three.
-  - [ ] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
+  - [x] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [ ] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [ ] M4 M3 playtest fixes; juice and sound for the new pieces.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
@@ -132,6 +132,7 @@ the one they need.
 - [critic] M2 floor is flat ochre sand and the top band is empty → acceptable? **Resolved (human): sand is fine.**
 - [builder] first-tile.md gives no regrowth time or condition detail; M3 regrows a cleared forest after 90s if the hex has no building and no villager standing on it → confirm or give a number. No mute control exists (UI home has no spot for one); sound is quiet synthesised WebAudio → decide whether a mute is wanted. **Resolved (human): regrowth 75s; add a mute: a small hand bell on the plinth NE corner, tap to muffle/ring, tap target ≥44px, state saved.**
 - [Producer] M1e charter panels measure ~110px wide at 412px but only ~15px tall: the low camera foreshortens them flat on the rim, so they read small (widening clips the outer two off-screen). → tilt the three panels up toward the camera like the sloped stock-counter slab, keeping width and spacing. **Resolved (human): build now as an M1e fix.**
+- [builder] P2 M2: the UI doc says "tap plinth, then stack"; there is no stack object to tap, so tapping a culture opens four cargo tags (grain, timber, stone, goods x10) beside its plinth and tapping a tag sends the cart. Cultures stand on freestanding plinths past a forecourt extension of the main plinth (plank bridges across the sand) so the phone frame can show them; the camera is ~17% further out and the map is correspondingly smaller. River pays whichever of grain/timber you hold less of. Waystation is one tappable pad on the forecourt (12 timber, 6 stone, 2 sheds, max 3 carts). Drift tracks already count shipped units but have no stages yet (M3). → confirm or redirect.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-18 (P2 M1e): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall II panels now

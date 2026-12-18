@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 5;
+export const VERSION = 6;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -28,6 +28,13 @@ export const CHARTERS = {
   mason: { res: 'stone', good: 'dressed stone', need: 3, label: 'MASON' } };
 export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, GOODS_CAP = 20;
 const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, goods: 0, made: 0 } });
+// P2 M2: two cultures on their own plinths; carts carry stock out and payment back; Waystations add carts (max 3).
+export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, hills: { label: 'HILLS', pays: ['stone'] } };
+export const CART_CAP = 10, CART_T = 12, MAX_CARTS = 3, WAYSTATION = { timber: 12, stone: 6 }, ROUTE_KEEP = 200;
+export const CARGOS = ['grain', 'timber', 'stone', 'goods'];
+const TRACK = { grain: 'food', timber: 'wood', stone: 'stone' };
+const mkCart = id => ({ id, to: null, cargo: null, qty: 0, t: 0, ph: 'idle', pay: null });
+const freshTrade = () => ({ carts: [mkCart(0)], routes: [], cultures: Object.keys(CULTURES).map(id => ({ id, tracks: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null })) });
 const isSite = h => h.q === SITE.q && h.r === SITE.r;
 const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h.level = 0; for (const k of ['clear', 'razing', 'regrow', 'builtAt']) delete h[k]; };
 
@@ -45,7 +52,7 @@ export function newState() {
   }
   hexes.filter(isSite).forEach(makeSite);
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes,
-    ...freshExport(), villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), ...freshTrade(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
@@ -66,6 +73,7 @@ export function deserialize(str) {
       const site = s.hexes.find(isSite); if (site) makeSite(site);
       for (const v of s.villagers) if (isSite(v.at) || (v.next && isSite(v.next)) || (v.target && isSite(v.target))) Object.assign(v, { at: { q: 0, r: 0 }, next: null, target: null, task: 'idle', t: 0 });
     }
+    if (s.version < 6) Object.assign(s, freshTrade());
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -85,6 +93,12 @@ export function canBuild(s, q, r, kind) {
 export function canClear(s, q, r) { const h = hexAt(s, q, r); return !!h && h.terrain === 'forest' && !h.building && h.clear == null && inReach(s, h); }
 export function canRaze(s, q, r) { const h = hexAt(s, q, r); return !!h && !!h.building && h.razing == null; }
 export const canCarve = (s, kind) => s.hall.level >= 2 && !!CHARTERS[kind] && !s.charter.carving && s.charter.kind !== kind;
+export const cargoAvail = (s, c) => c === 'goods' ? (s.refinery.on ? s.refinery.goods : 0) : s.stock[c] || 0;
+export const cargoRes = (s, c) => c === 'goods' ? (s.charter.kind ? CHARTERS[s.charter.kind].res : s.refinery.good && CHARTERS[s.refinery.good].res) : c;
+export const idleCart = s => s.carts.find(c => c.ph === 'idle');
+export const canShip = (s, cid, c) => !!CULTURES[cid] && CARGOS.includes(c) && !!idleCart(s) && cargoAvail(s, c) > 0;
+export const canWaystation = s => s.carts.length < MAX_CARTS && costOk(s, WAYSTATION);
+export const payRes = (s, cid) => { const p = CULTURES[cid].pays; return p.length === 1 ? p[0] : (s.stock.timber < s.stock.grain ? 'timber' : 'grain'); }; // river pays whichever you hold less of
 export const canUpgrade = s => s.hall.level < 3;
 export const isWorkable = h => !!h && !h.site && !!RES_OF[h.terrain];
 export function neighboursSame(s, h) {
@@ -133,6 +147,14 @@ export function step(state, action) {
     if (!canCarve(s, action.kind)) return s;
     const re = !!s.charter.kind, dur = re ? RECARVE_T : CARVE_T; // a Reform planes the old word smooth first; stock is kept
     s.charter.carving = { to: action.kind, from: s.charter.kind, t: 0, dur }; s.charter.kind = null;
+  } else if (action.type === 'ship') {
+    if (!canShip(s, action.cid, action.cargo)) return s;
+    const c = idleCart(s), n = Math.min(CART_CAP, cargoAvail(s, action.cargo));
+    if (action.cargo === 'goods') s.refinery.goods -= n; else s.stock[action.cargo] -= n;
+    Object.assign(c, { to: action.cid, cargo: action.cargo, qty: n, t: 0, ph: 'out', pay: { res: payRes(s, action.cid), n: n * (action.cargo === 'goods' ? 3 : 1) }, res: cargoRes(s, action.cargo), t0: s.time });
+  } else if (action.type === 'waystation') {
+    if (!canWaystation(s)) return s;
+    pay(s, WAYSTATION); s.carts.push(mkCart(s.carts.length));
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -152,6 +174,14 @@ export function step(state, action) {
         rf.prog += dt;
         if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, REFINE_T);
+    }
+    for (const c of s.carts) if (c.ph !== 'idle') {
+      c.t += dt;
+      if (c.t >= CART_T && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty; }
+      else if (c.t >= CART_T) {
+        add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift();
+        Object.assign(c, mkCart(c.id));
+      }
     }
     for (const h of s.hexes) if (h.razing != null) {
       h.razing -= dt;
