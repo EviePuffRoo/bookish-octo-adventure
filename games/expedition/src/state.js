@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 6;
+export const VERSION = 7;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -33,8 +33,17 @@ export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, 
 export const CART_CAP = 10, CART_T = 12, MAX_CARTS = 3, WAYSTATION = { timber: 12, stone: 6 }, ROUTE_KEEP = 200;
 export const CARGOS = ['grain', 'timber', 'stone', 'goods'];
 const TRACK = { grain: 'food', timber: 'wood', stone: 'stone' };
+// P2 M3: prices (multiplier per cargo, floor 40%, +10%/min), envoy orders (every 60s, lapse after 3 min), drift tracks (stages at 25/50/100, -1/min)
+export const PRICE_CUT = 0.1, PRICE_FLOOR = 0.4, PRICE_REC = 0.1 / 60, ORDER_EVERY = 60, ORDER_LIFE = 180, ORDER_BONUS = 0.5, ORDER_DONE_T = 2.5, DRIFT_AT = [25, 50, 100], DRIFT_DECAY = 1 / 60;
+export const STAGES = { food: ['orchards', 'bakeries', 'market town'], wood: ['carpenters', 'shipwrights'], stone: ['towers', 'walls'] };
+export const priceOf = (cu, cargo) => (cu && cu.price && cu.price[cargo] != null) ? cu.price[cargo] : 1;
+export const unitValue = (cargo, n) => n * (cargo === 'goods' ? 3 : 1);
+export const payFor = (s, cid, cargo, n) => Math.max(1, Math.round(unitValue(cargo, n) * priceOf(s.cultures.find(c => c.id === cid), cargo)));
+export const stageOf = (track, v) => Math.min(STAGES[track].length, DRIFT_AT.filter(a => v >= a).length);
+const nextRng = s => { s.rng = (s.rng * 16807) % 2147483647; return s.rng / 2147483647; };
+const mkCulture = id => ({ id, tracks: { food: 0, wood: 0, stone: 0 }, stages: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null, ot: 0, bow: null });
 const mkCart = id => ({ id, to: null, cargo: null, qty: 0, t: 0, ph: 'idle', pay: null });
-const freshTrade = () => ({ carts: [mkCart(0)], routes: [], cultures: Object.keys(CULTURES).map(id => ({ id, tracks: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null })) });
+const freshTrade = () => ({ carts: [mkCart(0)], routes: [], rng: 48271, cultures: Object.keys(CULTURES).map(mkCulture) });
 const isSite = h => h.q === SITE.q && h.r === SITE.r;
 const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h.level = 0; for (const k of ['clear', 'razing', 'regrow', 'builtAt']) delete h[k]; };
 
@@ -74,6 +83,7 @@ export function deserialize(str) {
       for (const v of s.villagers) if (isSite(v.at) || (v.next && isSite(v.next)) || (v.target && isSite(v.target))) Object.assign(v, { at: { q: 0, r: 0 }, next: null, target: null, task: 'idle', t: 0 });
     }
     if (s.version < 6) Object.assign(s, freshTrade());
+    if (s.version < 7) { s.rng = 48271; for (const c of s.cultures) Object.assign(c, { stages: { food: stageOf('food', c.tracks.food), wood: stageOf('wood', c.tracks.wood), stone: stageOf('stone', c.tracks.stone) }, price: {}, order: null, ot: 0, bow: null }); }
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -151,7 +161,8 @@ export function step(state, action) {
     if (!canShip(s, action.cid, action.cargo)) return s;
     const c = idleCart(s), n = Math.min(CART_CAP, cargoAvail(s, action.cargo));
     if (action.cargo === 'goods') s.refinery.goods -= n; else s.stock[action.cargo] -= n;
-    Object.assign(c, { to: action.cid, cargo: action.cargo, qty: n, t: 0, ph: 'out', pay: { res: payRes(s, action.cid), n: n * (action.cargo === 'goods' ? 3 : 1) }, res: cargoRes(s, action.cargo), t0: s.time });
+    const cu = s.cultures.find(x => x.id === action.cid), pm = priceOf(cu, action.cargo); cu.price[action.cargo] = Math.max(PRICE_FLOOR, Math.round((pm - PRICE_CUT) * 100) / 100);
+    Object.assign(c, { to: action.cid, cargo: action.cargo, qty: n, t: 0, ph: 'out', pay: { res: payRes(s, action.cid), n: Math.max(1, Math.round(unitValue(action.cargo, n) * pm)), bonus: 0 }, res: cargoRes(s, action.cargo), t0: s.time });
   } else if (action.type === 'waystation') {
     if (!canWaystation(s)) return s;
     pay(s, WAYSTATION); s.carts.push(mkCart(s.carts.length));
@@ -175,9 +186,19 @@ export function step(state, action) {
         if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, REFINE_T);
     }
+    for (const cu of s.cultures) {
+      for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
+      for (const t of ['food', 'wood', 'stone']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
+      cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone;
+      const o = cu.order;
+      if (o) { if (o.done) { o.done -= dt; if (o.done <= 0) cu.order = null; } else { o.t += dt; if (o.t >= ORDER_LIFE) { cu.order = null; cu.bow = { kind: 'lapsed', t: s.time }; } } }
+      cu.ot += dt;
+      if (cu.ot >= ORDER_EVERY) { cu.ot -= ORDER_EVERY; if (!cu.order) { const opts = s.refinery.on ? CARGOS : CARGOS.filter(x => x !== 'goods'); cu.order = { cargo: opts[Math.floor(nextRng(s) * opts.length)], qty: 5 + Math.floor(nextRng(s) * 11), got: 0, t: 0, done: 0 }; } }
+    }
     for (const c of s.carts) if (c.ph !== 'idle') {
       c.t += dt;
-      if (c.t >= CART_T && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty; }
+      if (c.t >= CART_T && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty;
+        if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { const b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } } }
       else if (c.t >= CART_T) {
         add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift();
         Object.assign(c, mkCart(c.id));

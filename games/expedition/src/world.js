@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, CART_T, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation } from './state.js';
+import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, CART_T, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -406,7 +406,7 @@ export function createWorld(canvas, state) {
     else { for (const [x, z, s2] of [[-.55, -.15, 1.1], [.35, .1, .8], [.75, -.4, .95]]) { const m2 = new THREE.Mesh(new THREE.ConeGeometry(.55 * s2, .9 * s2, 5), M.stone); m2.position.set(x, .45 * s2, z); m2.rotation.y = x; g.add(m2); }
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, .0); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
-    const v = makeVillager(); v.position.set(k === 'river' ? -.2 : .35, 0, .75); g.add(v); g.userData.v = v;
+    const v = makeVillager(); v.position.set(0, 0, .3); g.add(v); g.userData.v = v;
     const lab = stoneLabel(1.9, .6); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, 1.05); lab.userData.redraw(CULTURES[k].label); g.add(lab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .5, C.r + .5, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
@@ -491,8 +491,79 @@ export function createWorld(canvas, state) {
       if (used && !R.used) { R.used = true; R.k0 = 1; }
       const want = used ? 1 : 0; R.k0 += (want - R.k0) * Math.min(1, dt * (want > R.k0 ? 1.8 : 4)); if (Math.abs(want - R.k0) < .003) R.k0 = want;
       R.m.geometry.setDrawRange(0, Math.floor(R.N * R.k0) * 6); R.m.material.opacity = busy ? .95 : .4; R.m.visible = R.k0 > .01; }
+    syncDrift(s, dt, t);
     // cargo tag pop-in
     cargoG.children.forEach(g => { const a = Math.min(1, (t - g.userData.t0) / .3); g.scale.setScalar(Math.max(.001, easeOutBack(a))); });
+  }
+
+
+  // ---- P2 M3: brass balances, envoys with a 3-min candle, drift stages that scaffold up and sink back ----
+  const brass = mat('#b8893a', .35); brass.metalness = .7;
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#ffcf6a', fog: false });
+  const tree = (x, z, sc = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); g.add(cyl(.02, .03, .2, M.wood, 0, .1, 0, 5), cone(.12, .26, M.lichen, 0, .3, 0, 7, 0)); return g; };
+  const ITEMS = {
+    orchards: () => { const g = new THREE.Group(); g.add(tree(-.1, 0), tree(.1, .06, .85), tree(0, -.12, .95)); return g; },
+    bakeries: () => { const g = new THREE.Group(); g.add(box(.3, .2, .24, M.wall, 0, .1, 0), cone(.26, .16, M.thatch, 0, .28, 0, 4, Math.PI / 4), cyl(.03, .035, .2, M.stone, .09, .34, -.04, 6)); return g; },
+    'market town': () => { const g = new THREE.Group(); g.add(box(.46, .1, .3, M.pale, 0, .05, 0)); for (const x of [-.14, 0, .14]) g.add(box(.1, .14, .1, M.wall, x, .17, 0), cone(.09, .07, x ? M.ochre : M.lichen, x, .27, 0, 4, Math.PI / 4)); return g; },
+    carpenters: () => { const g = new THREE.Group(); g.add(box(.3, .2, .22, M.wood, 0, .1, 0), box(.34, .05, .26, M.dark, 0, .22, 0)); for (let i = 0; i < 3; i++) g.add(box(.2, .03, .06, M.thatch, .26, .03 + i * .035, 0)); return g; },
+    shipwrights: () => { const g = new THREE.Group(); g.add(box(.5, .05, .16, M.dark, 0, .04, 0)); for (let i = -2; i <= 2; i++) g.add(box(.02, .16 - Math.abs(i) * .02, .14, M.wood, i * .09, .13, 0)); g.add(cyl(.012, .012, .42, M.wood, 0, .34, 0, 4), box(.2, .22, .01, M.pale, .04, .4, 0)); return g; },
+    towers: () => { const g = new THREE.Group(); g.add(cyl(.1, .13, .5, M.stone, 0, .25, 0, 8), cyl(.13, .13, .06, M.stone, 0, .53, 0, 8), cone(.13, .16, M.ochre, 0, .64, 0, 8, 0)); return g; },
+    walls: () => { const g = new THREE.Group(); g.add(box(.6, .22, .09, M.stone, 0, .11, 0)); for (let i = -2; i <= 2; i++) g.add(box(.07, .06, .1, M.stone, i * .13, .25, 0)); return g; } };
+  const scaffoldMat = mat('#8a6a43', .9);
+  const mkScaffold = () => { const g = new THREE.Group(); for (const [x, z] of [[-.2, -.12], [.2, -.12], [-.2, .12], [.2, .12]]) g.add(cyl(.012, .012, .5, scaffoldMat, x, .25, z, 4)); g.add(box(.42, .015, .015, scaffoldMat, 0, .2, .12), box(.42, .015, .015, scaffoldMat, 0, .4, .12)); return g; };
+  const SLOT_DEG = { food: [200, 222, 244], wood: [268, 292], stone: [316, 338] };
+  const extras = {};
+  for (const k in CULT) {
+    const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
+    // brass balance on the plinth rim
+    const bal = new THREE.Group(); bal.position.set(side * .62, 0, .5); bal.scale.setScalar(1.15);
+    bal.add(cyl(.05, .07, .06, brass, 0, .03, 0, 8), cyl(.018, .018, .62, brass, 0, .33, 0, 6), cone(.04, .06, brass, 0, .66, 0, 6, 0));
+    const beam = new THREE.Group(); beam.position.y = .6; beam.add(box(.74, .028, .028, brass, 0, 0, 0));
+    const pans = [-1, 1].map(sx => { const pg = new THREE.Group(); pg.position.set(sx * .36, -.02, 0); for (const a of [-1, 1]) { const ch = cyl(.004, .004, .26, brass, a * .08, -.13, 0, 3); ch.rotation.z = -a * .3; pg.add(ch); }
+      pg.add(cyl(.12, .09, .025, brass, 0, -.27, 0, 14)); beam.add(pg); return pg; });
+    const heap = box(.12, .08, .12, M.thatch, 0, -.22, 0); pans[0].add(heap); pans[1].add(cyl(.05, .05, .07, M.stone, 0, -.23, 0, 8));
+    bal.add(beam); g.add(shadowed(bal)); E.bal = bal; E.beam = beam; E.pans = pans; E.heap = heap; E.tilt = 0;
+    // envoy with a cargo miniature and a candle that burns down over 3 minutes
+    const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev);
+    const candle = new THREE.Group(); candle.position.set(-side * .22, 0, .08); const wax = cyl(.035, .04, .3, M.pale, 0, .15, 0, 8); candle.add(wax, cyl(.06, .06, .02, brass, 0, .01, 0, 8));
+    const flame = cone(.026, .08, flameMat, 0, .34, 0, 6, 0); candle.add(flame); env.add(candle);
+    const mini = new THREE.Mesh(new THREE.BoxGeometry(.2, .15, .2), M.thatch); mini.position.set(0, 1.05, 0); env.add(mini);
+    const cvn = document.createElement('canvas'); cvn.width = 192; cvn.height = 96; const ctex = new THREE.CanvasTexture(cvn); ctex.colorSpace = THREE.SRGBColorSpace;
+    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(.8, .4, 1); qtag.position.set(0, 1.45, 0); qtag.renderOrder = 10; env.add(qtag);
+    env.position.set(-side * .8, 0, .6); env.visible = false; g.add(shadowed(env));
+    Object.assign(E, { env, ev, wax, flame, mini, qtag, cvn, ctex, vis: 0, osig: '', home: env.position.clone(), side });
+    // drift stage slots
+    for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
+      grp.position.set(Math.cos(a) * 1.02, 0, Math.sin(a) * 1.02); grp.rotation.y = -a + Math.PI / 2; body.scale.setScalar(1.9); sc.scale.setScalar(1.9); grp.add(shadowed(body), sc); grp.visible = false;
+      g.add(grp); E.items.push({ tr, i, name, grp, body, sc, v: 0, lastTarget: false }); });
+    extras[k] = E;
+  }
+  function syncDrift(s, dt, t) {
+    for (const cu of s.cultures) { const E = extras[cu.id]; if (!E) continue;
+      // balance: the pan dips as the lowest price falls
+      const lo = Math.min(1, ...Object.values(cu.price)), want = (1 - lo) * .75; E.tilt += (want - E.tilt) * Math.min(1, dt * 3);
+      E.beam.rotation.z = -E.side * 0 + E.tilt; E.pans.forEach(pg => { pg.rotation.z = -E.tilt; });
+      E.heap.visible = true;
+      // envoy
+      const o = cu.order, osig = o ? o.cargo + o.qty + ':' + o.got + (o.done ? 'd' : '') : '';
+      if (osig !== E.osig) { const fresh = !E.osig && o; E.osig = osig;
+        if (o) { E.mini.material = cargoMat(o.cargo); const g = E.cvn.getContext('2d'); g.clearRect(0, 0, 192, 96); g.fillStyle = 'rgba(217,203,176,.95)'; g.beginPath(); g.roundRect(4, 4, 184, 88, 18); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 4; g.stroke();
+          g.fillStyle = PAL.loam; g.font = `700 54px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.min(o.got, o.qty) + '/' + o.qty, 96, 50); E.ctex.needsUpdate = true; }
+        if (fresh && synced) onEvent('crouch'); }
+      const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
+      E.env.visible = E.vis > .02; const arrive = easeInOut(E.vis);
+      E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.25 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
+      const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
+      ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
+      const life = o && !o.done ? Math.max(.08, 1 - o.t / ORDER_LIFE) : o ? .08 : 0; E.wax.scale.y = life; E.wax.position.y = .15 * life; E.flame.position.y = .3 * life + .04; E.flame.visible = !!o && !o.done;
+      E.flame.scale.set(1 + Math.sin(t * 17) * .12, 1 + Math.sin(t * 13 + 1) * .2, 1); E.mini.rotation.y = t * .8; E.mini.position.y = 1.05 + Math.sin(t * 2) * .03;
+      // drift stages
+      for (const it of E.items) { const target = cu.stages[it.tr] > it.i;
+        if (target !== it.lastTarget) { if (synced) onEvent(target ? 'build' : 'raze'); if (synced) pulseAt(E.bal.parent.position.x + it.grp.position.x, E.bal.parent.position.z + it.grp.position.z, t, target ? '#7E8B5E' : '#4F5F6B', .6, .1); it.lastTarget = target; }
+        const rate = target ? .55 : .8; it.v = Math.max(0, Math.min(1, it.v + (target ? 1 : -1) * dt * rate)); if (!synced && target) it.v = 1;
+        it.grp.visible = it.v > .01; const e = target ? easeOutBack(it.v) : easeInOut(it.v);
+        it.body.scale.setScalar(1.9 * Math.max(.001, e)); it.grp.position.y = -(1 - Math.min(1, it.v)) * .22;
+        it.sc.visible = it.v < .98 && it.v > .01; it.sc.scale.set(1.9, 1.9 * Math.min(1, it.v * 1.6), 1.9); } }
   }
 
   // selection ring
