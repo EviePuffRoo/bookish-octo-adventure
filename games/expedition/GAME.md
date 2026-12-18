@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M1
+Status: playtested
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -115,4 +115,9 @@ the one they need.
 - [builder] first-tile.md gives no starting stock; M1 starts with 10 grain, 12 timber, 0 stone so the first farm is reachable → confirm or give numbers. **Resolved (human): keep 10 grain, 12 timber, 0 stone.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (M1): Fid 3, UI 4, Dist 4, Feel 3, Hook 2, Phone 2. Warm palette and
+  plinth-carved counters work; no banned defaults. Plinth thin, no strata/bevels;
+  serif fallback font. Counters ~20px, labels clipped. ~300px empty sky, plinth cut
+  off at bottom. No visible gather/build response. Fixes: 44px+ legible counters;
+  frame map to fill portrait; strata, bevels, PBR (M2) and visible action feedback.
 - 
