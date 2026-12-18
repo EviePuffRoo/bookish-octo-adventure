@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building M1e (P2 charter + refinery redesign) → /playtest expedition
+Status: playtested (P2 M1e)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -133,6 +133,11 @@ the one they need.
 - [Producer] M1e charter panels measure ~110px wide at 412px but only ~15px tall: the low camera foreshortens them flat on the rim, so they read small (widening clips the outer two off-screen). → tilt the three panels up toward the camera like the sloped stock-counter slab, keeping width and spacing. **Resolved (human): build now as an M1e fix.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-18 (P2 M1e): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall II panels now
+  readable but all three identical, so still no export choice. Refinery is a tiny edge hex;
+  1.5x-Hall chimney not visible; no supply/export shown, 4th SEALED drum empty. No wind or
+  tap response. LEDGER/REST/BELL plain text. Opening frame half sand/sky, 12px cost text,
+  bare strip below panels.
 - 2026-12-18 (P2 M1d): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Hall label off the
   roof, cost text larger but still small. Charter and refinery still unreadable as distinct
   objects (4th round); only sign of P2 is the pegged ring. No export choice, no visible supply.
