@@ -136,6 +136,11 @@ the one they need.
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P2 M4, re-run with mid-game save): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3.
+  Carts, chalk routes, culture plinths and refinery now visible; carts move between frames.
+  Envoy tag, candle, price balance and drift stages not readable; cargo tags only "0/10 TI".
+  No visible tap response. Frame 1 crops the drums; RIVER/HILLS labels tiny, overlap plinths;
+  BELL collides with SURVEY banner. LEDGER blank; LEDGER/BELL/REST plain text.
 - 2026-12-18 (P2 M4): Fid 4, UI 4, Dist 4, Feel 3, Hook 2, Phone 4. Tighter opening with
   carved title. Hall plaque recessed but low-contrast; LEDGER/REST/BELL still plain text,
   ledger a blank rectangle. Frames 2-3 near-identical, no tap response. No cart, envoy,
