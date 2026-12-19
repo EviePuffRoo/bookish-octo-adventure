@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P3 M1b
+Status: building P3 M2 (store, founding, settlements)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -116,7 +116,7 @@ the one they need.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
   - [x] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
   - [x] M1b P3 M1 playtest fixes: (1) a second fold seal on the top rim beside the sundial, visible and tappable (≥44px) at the default camera; (2) the region view fills portrait, tiles tap-sized (≥64px), idle motion (wind, smoke, walkers on roads); (3) visit view: cargo tags not clipped by the plinth edge, HOME arrow clear of the BAKE-OVEN label. Keep the opening shot as designed (starts at the last culture).
-  - [ ] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play.
+  - [ ] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play. Plus M1b playtest fixes: store drums in the three south-rim sockets; a carved charter mark (sheaf/log/block) on each settlement tile so export identity shows at region scale; region camera closer so the hexes fill more of portrait; visit toast clear of the HOME arrow, BAKE-OVEN label uncut.
   - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform.
   - [ ] M4 playtest fixes; juice and sound for the fold and region.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
