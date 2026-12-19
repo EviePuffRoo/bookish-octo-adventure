@@ -30,6 +30,9 @@ export function save() {
 
 // Extra playtest frames (studio/shot.mjs runs this after 5-tap): fold to the region.
 export async function extra(page, shot, motion = async () => {}) {
+  // P4a: start a stance Reform on the river (Patron -> Trade) so a frame shows the Reform ring.
+  await page.evaluate(() => window.__game.act({ type: 'stance', cid: 'river', to: 'trade' }));
+  await page.waitForTimeout(1500); await shot('5b-stance');
   // Leave the river visit with the carved HOME arrow (bottom-left), then fold.
   const { width: W, height: H } = page.viewportSize(), HX = W < 600 ? .25 : .15;
   if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * HX, H * 0.88); else await page.mouse.click(W * HX, H * 0.88);

@@ -479,7 +479,7 @@ export function createWorld(canvas, state) {
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(.95, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .95, .02, .5); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.02, .02, .7); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -587,7 +587,7 @@ export function createWorld(canvas, state) {
       u.v.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * .02; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
     // waystation label and sheds
     const st = { n: s.carts.length, full: s.carts.length >= MAX_CARTS, ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
-    { const sc = .98 * (1 - .45 * visitE); wsLabel.scale.setScalar(sc); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .27 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
+    { const sc = .98 * (1 - .5 * visitE); wsLabel.scale.setScalar(sc * (1 - .12 * visitE)); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .85 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
       const hw = 2.3 * sc, lim = .9, P = x => V3(x, .9, DEPOT.z).project(camera).x; let dx = 0; const edgeR = P(DEPOT.x + hw), edgeL = P(DEPOT.x - hw);
       if (edgeR > lim) dx = -(edgeR - lim) / Math.max(.01, edgeR - P(DEPOT.x + hw - 1));
       else if (edgeL < -lim) dx = (-lim - edgeL) / Math.max(.01, P(DEPOT.x - hw + 1) - edgeL);
@@ -718,7 +718,7 @@ export function createWorld(canvas, state) {
   { const g = stoneCv.getContext('2d'); g.fillStyle = '#d6c8a9'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(60,44,30,.7)'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 244, 0, Math.PI * 2); g.stroke(); g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(256, 259, 238, 0, Math.PI * 2); g.stroke();
     STANCES.forEach((k, i) => { const phi = (i + .5) * Math.PI * 2 / 5; g.save(); g.translate(256 + Math.sin(phi) * 138, 256 + Math.cos(phi) * 138); g.rotate(-phi); drawGlyph(g, k, 0, 0, 150, !STANCE_LIVE.includes(k)); g.restore(); }); stoneTex.needsUpdate = true; }
   const sideTex = STANCES.map(k => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,44,30,.6)'; g.lineWidth = 4; g.strokeRect(5, 5, 118, 118); drawGlyph(g, k, 64, 64, 92, !STANCE_LIVE.includes(k)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
-  const STONE_R = .26, STONE_H = .34, STONE_AT = { x: -.02, z: .74 };
+  const STONE_R = .26, STONE_H = .34, STONE_AT = { x: 0, z: .3 }, STONE_SC = 1.5;
   const laurelMat = mat('#6f8250', .8), medalMat = mat(PAL.ochre, .5); medalMat.metalness = .3;
   const stones = {};
   for (const k in CULT) { const cv = cultureViews[k].g, root = new THREE.Group(); root.position.set(STONE_AT.x, 0, STONE_AT.z); cv.add(root);
@@ -727,29 +727,32 @@ export function createWorld(canvas, state) {
     const cap = new THREE.Mesh(new THREE.CircleGeometry(STONE_R * .98, 32), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: .95 })); cap.rotation.x = -Math.PI / 2; cap.position.y = STONE_H / 2 + .004; drum.add(cap);
     const ap = STONE_R * Math.cos(Math.PI / 5); STANCES.forEach((_, i) => { const phi = (i + .5) * Math.PI * 2 / 5, f = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshStandardMaterial({ map: sideTex[i], roughness: .95 })); f.position.set(Math.sin(phi) * (ap + .004), -.02, Math.cos(phi) * (ap + .004)); f.rotation.y = phi; drum.add(f); });
     const base = cyl(STONE_R * 1.12, STONE_R * 1.2, .05, M.stone, 0, .025, 0, 14); root.add(shadowed(base)); drum.position.y = .05 + STONE_H / 2;
-    const mark = box(.14, .03, .08, M.ochre, 0, .065, STONE_R * 1.3); root.add(mark); // the notch the chosen face turns to
-    const prog = new THREE.Mesh(new THREE.RingGeometry(STONE_R * 1.3, STONE_R * 1.45, 32, 1, 0, .01), new THREE.MeshBasicMaterial({ color: PAL.ochre, side: THREE.DoubleSide, transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); prog.rotation.x = -Math.PI / 2; prog.position.y = .03; prog.visible = false; prog.renderOrder = 3; root.add(prog);
-    const hit = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .3; hit.userData.stone = k; root.add(hit);
+    const mark = box(.16, .03, .1, M.ochre, 0, .065, STONE_R * 1.3); root.add(mark); // the notch the chosen face turns to
+    const prog = new THREE.Mesh(new THREE.RingGeometry(STONE_R * 1.75, STONE_R * 2.05, 32, 1, 0, .01), new THREE.MeshBasicMaterial({ color: PAL.ochre, side: THREE.DoubleSide, transparent: true, opacity: .9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); prog.rotation.x = -Math.PI / 2; prog.position.y = .03; prog.visible = false; prog.renderOrder = 3; root.add(prog);
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .8, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .3; hit.scale.setScalar(1.25); hit.userData.stone = k; root.add(hit);
     // Patron: a laurel band on the plinth rim and one medallion per perk
-    const band = new THREE.Group(), BA0 = Math.PI - .5, BAL = Math.PI + 1, tg = new THREE.TorusGeometry(1.2, .028, 5, 40, BAL); tg.rotateZ(BA0); tg.rotateX(Math.PI / 2); const tor = new THREE.Mesh(tg, laurelMat); band.add(tor); // back arc only: the front rim carries the label
-    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(.045, .15, 4), laurelMat, 36), dm = new THREE.Object3D();
+    const band = new THREE.Group(), BA0 = Math.PI - .5, BAL = Math.PI + 1, tg = new THREE.TorusGeometry(1.2, .06, 5, 40, BAL); tg.rotateZ(BA0); tg.rotateX(Math.PI / 2); const tor = new THREE.Mesh(tg, laurelMat); band.add(tor); // back arc only: the front rim carries the label
+    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(.08, .28, 4), laurelMat, 36), dm = new THREE.Object3D();
     for (let i = 0; i < 36; i++) { const a = BA0 + i / 35 * BAL; dm.position.set(Math.cos(a) * 1.2, .035, Math.sin(a) * 1.2); dm.rotation.set(Math.PI / 2, 0, 0); dm.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -a + (i % 2 ? .5 : -.5)); dm.updateMatrix(); leaves.setMatrixAt(i, dm.matrix); }
     band.add(leaves); band.position.y = .03; band.visible = false; cv.add(band);
     const medals = [190, 350, 270].map(d => { const m = shadowed(cyl(.11, .11, .04, medalMat, Math.cos(d * Math.PI / 180) * 1.17, .05, Math.sin(d * Math.PI / 180) * 1.17, 14)); m.visible = false; cv.add(m); return m; });
-    stones[k] = { root, drum, prog, hit, band, medals, face: 0, turns: 0, from: 0, to: 0, t0: -9, vis: 0, pct: -1, bandV: 0, medalT: [-9, -9, -9], medalN: 0, seen: false, lastStance: null }; }
+    const wreath = new THREE.Group(), wg = new THREE.TorusGeometry(STONE_R * 1.4, .03, 5, 36); wg.rotateX(Math.PI / 2); wreath.add(new THREE.Mesh(wg, laurelMat));
+    const wl = new THREE.InstancedMesh(new THREE.ConeGeometry(.05, .16, 4), laurelMat, 24); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; dm.position.set(Math.cos(a) * STONE_R * 1.4, .02, Math.sin(a) * STONE_R * 1.4); dm.rotation.set(Math.PI / 2, 0, 0); dm.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -a + (i % 2 ? .6 : -.6)); dm.updateMatrix(); wl.setMatrixAt(i, dm.matrix); }
+    wreath.add(wl); wreath.position.y = .06; wreath.visible = false; root.add(wreath);
+    stones[k] = { wreath, root, drum, prog, hit, band, medals, face: 0, turns: 0, from: 0, to: 0, t0: -9, vis: 0, pct: -1, bandV: 0, medalT: [-9, -9, -9], medalN: 0, seen: false, lastStance: null }; }
   const stoneFace = st => (st.turns % 5 + 5) % 5;
   function syncStances(s, dt, t, ui = {}) {
     const e = ui.visit ? ui.visit.e : 0;
     for (const cu of s.cultures) { const S2 = stones[cu.id]; if (!S2) continue; const on = !!s.folded && ui.visit && ui.visit.id === cu.id && e > .6;
-      S2.vis += ((on ? 1 : 0) - S2.vis) * Math.min(1, dt * 7); S2.root.visible = S2.vis > .02; S2.root.scale.setScalar(Math.max(.001, S2.vis > .98 ? 1 : easeOutBack(Math.min(1, S2.vis))));
+      S2.vis += ((on ? 1 : 0) - S2.vis) * Math.min(1, dt * 7); S2.root.visible = S2.vis > .02; S2.root.scale.setScalar(STONE_SC * Math.max(.001, S2.vis > .98 ? 1 : easeOutBack(Math.min(1, S2.vis))));
       const pv = ui.preview && ui.preview.cid === cu.id ? ui.preview.face : null, want = pv != null ? pv : STANCES.indexOf(cu.reform ? cu.reform.to : stanceOf(cu));
       if (!S2.seen) { S2.seen = true; S2.turns = want; S2.from = S2.to = -(S2.turns + .5) * Math.PI * 2 / 5; S2.t0 = -9; }
-      if (want !== stoneFace(S2)) { S2.from = S2.cur != null ? S2.cur : S2.to; S2.turns += (want - stoneFace(S2) + 5) % 5; S2.to = -(S2.turns + .5) * Math.PI * 2 / 5; S2.t0 = t; if (synced && S2.vis > .5) onEvent('stone'); }
+      if (want !== stoneFace(S2)) { S2.from = S2.cur != null ? S2.cur : S2.to; S2.turns += (want - stoneFace(S2) + 5) % 5; S2.to = -(S2.turns + .5) * Math.PI * 2 / 5; S2.t0 = t; if (synced && S2.vis > .5) { onEvent('stone'); const cvp = cultureViews[cu.id].g.position; pulseAt(cvp.x + STONE_AT.x * CULT_S, cvp.z + STONE_AT.z * CULT_S, t, '#C8963E', 1.6, .5); } }
       const u = Math.min(1, (t - S2.t0) / .8); S2.cur = S2.from + (S2.to - S2.from) * (u < 1 ? easeOutBack(u) : 1);
-      const grind = cu.reform ? 1 : 0; S2.drum.rotation.y = S2.cur + (grind ? Math.sin(t * 9) * .012 : 0); S2.drum.position.y = .05 + STONE_H / 2 - grind * .05 + (1 - Math.min(1, u)) * Math.sin(u * Math.PI) * .03;
-      const pct = cu.reform ? Math.round(cu.reform.t / STANCE_REFORM_T * 50) : -1; if (pct !== S2.pct) { S2.pct = pct; S2.prog.visible = pct >= 0; if (pct >= 0) { S2.prog.geometry.dispose(); S2.prog.geometry = new THREE.RingGeometry(STONE_R * 1.3, STONE_R * 1.45, 40, 1, 0, Math.max(.02, pct / 50 * Math.PI * 2)); } }
+      const grind = cu.reform ? 1 : 0; S2.drum.rotation.y = S2.cur + (grind ? Math.sin(t * 9) * .012 : 0); S2.drum.position.y = .05 + STONE_H / 2 - grind * .05 + (1 - Math.min(1, u)) * Math.sin(u * Math.PI) * .12;
+      const pct = cu.reform ? Math.round(cu.reform.t / STANCE_REFORM_T * 50) : -1; if (pct !== S2.pct) { S2.pct = pct; S2.prog.visible = pct >= 0; if (pct >= 0) { S2.prog.geometry.dispose(); S2.prog.geometry = new THREE.RingGeometry(STONE_R * 1.75, STONE_R * 2.05, 40, 1, 0, Math.max(.02, pct / 50 * Math.PI * 2)); } }
       // laurel band + medallions
-      const patron = stanceOf(cu) === 'patron'; S2.bandV += ((patron ? 1 : 0) - S2.bandV) * Math.min(1, dt * 3); S2.band.visible = S2.bandV > .03; S2.band.scale.setScalar(Math.max(.001, .9 + .1 * S2.bandV)); S2.band.scale.y = Math.max(.001, S2.bandV);
+      const patron = stanceOf(cu) === 'patron'; S2.bandV += ((patron ? 1 : 0) - S2.bandV) * Math.min(1, dt * 3); S2.wreath.visible = S2.bandV > .03; S2.wreath.scale.setScalar(Math.max(.001, S2.bandV)); S2.band.visible = S2.bandV > .03; S2.band.scale.setScalar(Math.max(.001, .9 + .1 * S2.bandV)); S2.band.scale.y = Math.max(.001, S2.bandV);
       const pk = cu.perks || []; S2.medals.forEach((m, i) => { const has = patron && i < pk.length; if (has && !m.visible) { m.visible = true; S2.medalT[i] = synced ? t : t - 9; if (synced) { pulseAt(cultureViews[cu.id].g.position.x + m.position.x * CULT_S, cultureViews[cu.id].g.position.z + m.position.z * CULT_S, t, '#C8963E', .8, .2); onEvent('stage'); } } if (!has) m.visible = false; m.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - S2.medalT[i]) / .5)))); }); } }
   const stoneHits = () => Object.values(stones).filter(x => x.root.visible && x.vis > .5).map(x => x.hit);
 
