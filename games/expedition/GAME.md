@@ -68,9 +68,11 @@ the one they need.
   camera. No game-over (Pillar 4).
 - **Feel:** everything eases; villagers crouch before walking and settle after.
   Gathering yields carried items (sheaf, log, stone), never particle bursts.
-- **Signature moment, every session:** the camera starts level with the carved
-  title, then cranes up over the plinth edge as the sun rises, and a wind ripple
-  runs through the grass from the Hall outward (2.4s).
+- **Signature moment, every session:** the camera starts at the culture your
+  last cart reached (river at first) and glides home along its chalk line as
+  the sun rises, cresting the plinth over the title; a wind ripple runs out
+  from the Hall. The sand holds cart ruts from `routes` (deeper with trips)
+  and dust-sheeted plinths far off: tiles to come (P3).
 
 ## Tech  (owner: Producer)
 - Real 3D in **three.js r187** (vendored in `lib/three/`, with GLTFLoader).
@@ -107,6 +109,7 @@ the one they need.
   - [x] M4 M3 playtest fixes; juice and sound for the new pieces. M3 playtest fixes: (1) the P2 loop shows in still frames: a visible cart on the chalk line, the envoy order tag and candle, the price balance and drift stages; culture plinths larger with labels ≥14px; refinery tall and readable; (2) idle motion and tap feedback that show in stills (wind in grass, walking villagers, carried items). Plus (human): (3) tighten the opening crane shot so it starts with less empty sand and sky; (4) carve the Hall cost plaque ("Hall II" cost) into the plinth stone instead of stuck-on text.
   - [x] M4b P2 M4 playtest fixes: (1) reframe the opening shot so the stock counters are uncropped; culture plinths and their labels larger; (2) envoy order tag and candle, price balance and drift stages readable in-world; a visible tap response; (3) carve LEDGER, BELL and REST into the stone, give the ledger an icon, move the bell clear of the SURVEY banner.
   - [ ] M5 cultures visit view per export.md UI (redesign): tap a culture plinth and the camera glides over the sand (1.2s, eased, lifts and settles) until it fills the phone; there four cargo stacks to ship, the envoy with cargo miniature, carved order tablet and tall 3-min candle, a brass balance with price % carved below, drift stages scaffolding up; text ≥14px, targets ≥64px; a carved rim arrow glides home. Update playtest/midgame.mjs if needed so the playtest frames include a visit.
+  - [ ] M6 opening shot per Look & UI signature moment (redesign): start at the last-visited culture, glide home along its chalk line, crest the plinth over the title; cart ruts in the sand from `routes`, deepening with trips; dust-sheeted plinths in the far sand.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
