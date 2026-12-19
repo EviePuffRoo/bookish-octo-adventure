@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P2 M4b
+Status: restyling P2 cultures (visit view, pending approval)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger

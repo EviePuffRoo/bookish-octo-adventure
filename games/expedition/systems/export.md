@@ -25,20 +25,20 @@
   stock is kept. Rerouting carts is free.
 
 ## UI  (owner: /style)
-Everything new sits where the phone shows it big.
-- **Charter:** three relief panels (sheaf, log, block), ≥64px on screen, sealed
-  in the south rim by the drums, carved "Hall II". At Hall L2 they push out
-  grinding. Tap one: it glows ochre and a chisel carves its word along the
-  rim band (30s); the others sink. Reform planes it first.
-- **Refinery:** its own hex, 1.5× the Hall's height: bake-oven chimney with
-  smoke, saw-pit A-frame or mason's derrick. Each unit: a villager carries
-  it out; a fourth rim drum rolls.
-- **Cultures:** tap plinth, then stack: a chalk line runs out; the cart
-  loads, rolls, returns with payment.
-- **Price:** a brass balance on each plinth rim; the pan dips as price falls.
-- **Orders:** the envoy holds a cargo miniature beside a 3-min candle.
-  Filled: a bow. Lapsed: they leave.
-- **Drift:** stages scaffold-settle up; decay sinks them.
+- **Charter:** three relief panels (sheaf, log, block), ≥64px, sealed in the
+  south rim by the drums. At Hall L2 they grind out. Tap one: it glows ochre,
+  a chisel carves its word along the rim band (30s), the others sink. Reform
+  planes it first.
+- **Refinery:** its own hex, 1.5× Hall height (bake-oven / saw-pit / derrick).
+  Each unit is carried out; a fourth rim drum rolls.
+- **Cultures (visit view):** at home both plinths sit small at the top edge,
+  carts and chalk lines visible. Tap one: the camera glides over the sand
+  (1.2s, eased, lifts and settles) until it fills the phone. There (text
+  ≥14px, targets ≥64px): four cargo stacks to ship; the envoy with a cargo
+  miniature, a carved tablet ("TIMBER 3/10") and a tall 3-min candle (filled:
+  bow; lapsed: leaves); a brass balance whose pan dips as price falls, price %
+  carved below; drift stages scaffold up, decay sinks them. A carved rim
+  arrow glides home.
 
 ## State
 `charter`, `refinery`, `carts[{id, to, cargo, qty, t}]`,
