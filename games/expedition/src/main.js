@@ -37,8 +37,12 @@ function applyCam(c) {
 }
 
 // signature moment: start level with the carved title, crane up as the sun rises
-const INTRO = 3.6;
-const from = { x: 0, y: .5, z: PLINTH.z1 - 3.6, pitch: 22, dist: cam.dist * .8, sun: 4 };
+const INTRO = 5.4;
+const from = { sun: 4 }, lastCult = (state.routes && state.routes.length ? state.routes[state.routes.length - 1].to : null) || 'river';
+const introRig = u => { // glide home along the last culture's chalk line, then crest the plinth over the title
+  const a = easeInOut(clamp(u / .72, 0, 1)), b = easeInOut(clamp((u - .5) / .5, 0, 1)), p = world.routePoint(lastCult, 1 - a), lift = Math.sin(clamp(u / .72, 0, 1) * Math.PI) * .25;
+  const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 26 + a * 4, dist: cam.dist * .42 };
+  return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
 let visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -229,8 +233,7 @@ function frame(now) {
   vu = clamp(vu + (visit ? 1 : -1) * dt / 1.2, 0, 1);
   if (visit && vu >= 1 && cultureSel !== visit) { cultureSel = visit; refreshCargo(); }
   const u = easeInOut(clamp(clock / INTRO, 0, 1));
-  let c = clock >= INTRO ? cam : { x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u, z: from.z + (cam.z - from.z) * u,
-    pitch: from.pitch + (cam.pitch - from.pitch) * u, dist: from.dist + (cam.dist - from.dist) * u };
+  let c = clock >= INTRO ? cam : introRig(clock / INTRO);
   if (vu > 0 && visitId) { const V = visitRig(visitId), e = easeInOut(vu), L = Math.sin(vu * Math.PI);
     c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2.5, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 6, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .22 }; }
   applyCam(c);
