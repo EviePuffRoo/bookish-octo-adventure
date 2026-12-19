@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M1 (fold + region) → playtest
+Status: playtested P3 M1
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -149,6 +149,11 @@ the one they need.
 - [builder] P3 M1: the fold seal sits on the plinth's front face, which is below the bottom of the phone frame at the default tilted camera, so its crack and glow only show in the opening crane shot (tap radius is 50px but nothing visible to tap). Pinch-out and mouse wheel past full zoom-out also fold, so the move still works. → confirm, or give the seal a second home on the top rim (e.g. beside the sundial). Also: `settlements[]` and `active` are not split out yet (state keeps one settlement at the top level plus `scale`, `region{tiles,roads,store}`, `active:0`); the split lands with M2 when a second settlement exists. Region store drums are M2. Region view tap on an empty tile only hops its sheet and says UNFOUNDED.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P3 M1): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Fold reads as a real
+  pull-out; 19-hex region, carved banner and roads from routes show; dust-sheeted domes a
+  strong look. Fold seal not visible in any phone frame. Region has no idle motion, fills
+  ~60% of height, tiles not tap-sized; supply/export identity not shown at region scale.
+  Frame 1 opens on sand with silos; visit cargo tags clipped, HOME crowds BAKE-OVEN.
 - 2026-12-19 (P2 M6b): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Drums, tags and toast now
   read inlaid; opening and visit camera ease; carts, balance, order tag and candle show
   supply. Visit view overcrowded: big carts and villagers cover the TIMBER/BREAD tags, a cart
