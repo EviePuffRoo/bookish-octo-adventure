@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 9;
+export const VERSION = 10;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -72,7 +72,7 @@ function regionTiles() {
   }
   return out;
 }
-const freshRegion = () => ({ tiles: regionTiles(), roads: [], store: { goods: 0, timber: 0, stone: 0 }, xfer: 0 });
+const freshRegion = () => ({ tiles: regionTiles(), roads: [], built: [], store: { goods: 0, timber: 0, stone: 0 }, xfer: 0 });
 export const roadPathTo = cid => { const to = CULT_AT[cid], path = [{ q: 0, r: 0 }]; while (dist(path[path.length - 1], to) > 0) path.push(stepToward(path[path.length - 1], to)); return path; };
 function syncRoads(s) { if (s.active !== 0) return; s.region.roads = Object.keys(CULTURES).map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length) })); }
 const mkVillager = id => ({ id, at: { q: 0, r: 0 }, next: null, target: null, task: 'idle',
@@ -93,20 +93,44 @@ export function newState() {
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
-const GLOBAL = ['version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused'];
+const GLOBAL = ['version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
-const onAnyRoad = (q, r) => Object.keys(CULT_AT).some(c => roadPathTo(c).some(h => h.q === q && h.r === r));
-export const canFound = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r); return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !onAnyRoad(q, r) && foundedCount(s) < MAX_FOUNDED; };
+export const onAnyRoad = (q, r) => Object.keys(CULT_AT).some(c => roadPathTo(c).some(h => (h.q || h.r) && h.q === q && h.r === r));
+// P3 M3: roads. Culture roads come from routes; built roads cost stone from the store and can be lifted for a full refund. Founding and store links need a road.
+export const ROAD_COST = { stone: 10 };
+export const isBuilt = (s, q, r) => s.region.built.some(h => h.q === q && h.r === r);
+export const isRoadHex = (s, q, r) => onAnyRoad(q, r) || isBuilt(s, q, r);
+const nbrsOf = (q, r) => DIRS.map(([a, b]) => ({ q: q + a, r: r + b }));
+export function linkedRoads(s) { // road hexes reachable from the home tile over roads
+  const out = new Set(), todo = nbrsOf(0, 0).filter(h => isRoadHex(s, h.q, h.r));
+  while (todo.length) { const h = todo.pop(), k = key(h.q, h.r); if (out.has(k)) continue; out.add(k); for (const n of nbrsOf(h.q, h.r)) if (isRoadHex(s, n.q, n.r)) todo.push(n); }
+  return out;
+}
+export const linkOf = (s, q, r, L = linkedRoads(s)) => nbrsOf(q, r).find(h => L.has(key(h.q, h.r))) || null;
+export const isLinked = (s, sid) => { if (sid === 0) return true; const t = s.region.tiles.find(x => x.sid === sid); return !!t && !!linkOf(s, t.q, t.r); };
+export const roadOk = s => (s.region.store.stone || 0) >= ROAD_COST.stone;
+export const canRoad = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r);
+  return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && (dist({ q, r }, { q: 0, r: 0 }) === 1 || !!linkOf(s, q, r)); };
+export const canFound = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r); return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && !!linkOf(s, q, r) && foundedCount(s) < MAX_FOUNDED; };
+export const RESEED_T = 60;
+export const adjOf = (s, sid) => { const o = settlementOf(s, sid); return (o && o.adj) || { ref: 0, yld: 0 }; };
+function setAdj(s) {
+  const T = s.region.tiles.filter(t => t.sid != null && !(settlementOf(s, t.sid) || {}).dormant);
+  for (const t of T) { const o = settlementOf(s, t.sid), k = o && o.charter && o.charter.kind; let ref = 0, yld = 0;
+    if (k) for (const n of T) if (n !== t && dist(n, t) === 1) { const nk = settlementOf(s, n.sid).charter.kind; if (nk) { if (nk === k) yld = ADJ_PCT; else ref = ADJ_PCT; } }
+    o.adj = { ref, yld }; }
+}
+export const ADJ_PCT = 0.1;
 export const foundOk = s => Object.entries(FOUND).every(([k, v]) => (s.region.store[k] || 0) >= v);
 function swapTo(s, sid) {
   if (sid === s.active || !s.settlements[sid]) return;
-  const old = snap(s), n = s.settlements[sid]; n.cultures = old.cultures; // cultures travel with you
+  const old = snap(s), n = s.settlements[sid]; // cultures are one shared state at the top level
   s.settlements[s.active] = old; s.settlements[sid] = null; for (const k of Object.keys(old)) delete s[k]; Object.assign(s, n); s.active = sid;
 }
 function seedSettlement(s, tl) {
-  const hexes = baseHexes(), H0 = { q: 0, r: 0 }, kind = s.charter.kind || (s.settlements[0] && s.settlements[0].charter.kind) || 'granary', terr = tl.kind;
+  const hexes = baseHexes(), H0 = { q: 0, r: 0 }, home = settlementOf(s, 0), kind = (home && home.charter.kind) || 'granary', terr = tl.kind;
   for (const h of hexes) if (!h.site && dist(h, H0) >= 2 && (h.q * 3 + h.r * 5) % 2 === 0) {
     if (terr === 'forest' && (h.terrain === 'meadow' || h.terrain === 'rock')) h.terrain = 'forest';
     else if (terr === 'uplands' && h.terrain === 'forest') h.terrain = 'rock';
@@ -118,11 +142,11 @@ function seedSettlement(s, tl) {
   const works = hexes.filter(h => h.building && isWorkable(h)), vs = [0, 1, 2].map(mkVillager);
   vs.forEach((v, i) => { const w = works[i % Math.max(1, works.length)]; if (w) { v.target = { q: w.q, r: w.r }; v.task = 'walk'; } });
   return { time: 0, upk: 0, hall: { q: 0, r: 0, level: 1 }, hexes, charter: { kind, carving: null }, refinery: { on: true, good: kind, prog: 0, goods: 0, made: 0 }, carts: [mkCart(0)], routes: [], rng: 48271,
-    cultures: JSON.parse(JSON.stringify(s.cultures)), villagers: vs, stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, terr };
+    villagers: vs, stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, terr };
 }
 function sweepStore(s) {
-  const st = s.region.store, all = [s, ...s.settlements.filter(Boolean)];
-  for (const o of all) { const rf = o.refinery; if (rf && rf.on && rf.goods > KEEP_GOODS) { st.goods = (st.goods || 0) + rf.goods - KEEP_GOODS; rf.goods = KEEP_GOODS; }
+  const st = s.region.store, all = s.region.tiles.filter(t => t.sid != null && isLinked(s, t.sid)).map(t => settlementOf(s, t.sid));
+  for (const o of all) { if (!o || o.dormant) continue; const rf = o.refinery; if (rf && rf.on && rf.goods > KEEP_GOODS) { st.goods = (st.goods || 0) + rf.goods - KEEP_GOODS; rf.goods = KEEP_GOODS; }
     for (const k of ['timber', 'stone']) if (o.surplus && o.surplus[k] > 0) { st[k] = (st[k] || 0) + o.surplus[k]; o.surplus[k] = 0; } }
 }
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
@@ -147,6 +171,7 @@ export function deserialize(str) {
     if (s.version < 7) { s.rng = 48271; for (const c of s.cultures) Object.assign(c, { stages: { food: stageOf('food', c.tracks.food), wood: stageOf('wood', c.tracks.wood), stone: stageOf('stone', c.tracks.stone) }, price: {}, order: null, ot: 0, bow: null }); }
     if (s.version < 8) { s.scale = 'tile'; s.active = 0; s.region = freshRegion(); }
     if (s.version < 9) { s.settlements = [null]; s.region.store = { goods: 0, timber: 0, stone: 0 }; s.region.xfer = 0; }
+    if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
     return s;
@@ -187,7 +212,7 @@ export const adjPct = (s, kind, h) => {
 export function yieldTime(s, h) {
   const base = h.building && BUILDINGS[h.building]?.on === h.terrain ? 3 : 5;
   const bonus = s.charter && s.charter.kind && CHARTERS[s.charter.kind].res === RES_OF[h.terrain] ? 1 + CHARTER_BONUS : 1;
-  return base / (1 + adjPct(s, h.building, h) / 100) / bonus;
+  return base / (1 + adjPct(s, h.building, h) / 100) / bonus / (1 + (s.adj ? s.adj.yld : 0));
 }
 const stepToward = (a, b) => {
   let best = null, bd = 1e9;
@@ -237,13 +262,27 @@ export function step(state, action) {
     if (s.scale !== 'region') return s;
     s.scale = 'tile';
   } else if (action.type === 'enter') { // dive into a settlement tile (sid 0 = home)
-    if (s.scale !== 'region' || !(action.sid === s.active || s.settlements[action.sid])) return s;
+    if (s.scale !== 'region' || !(action.sid === s.active || (s.settlements[action.sid] && !s.settlements[action.sid].dormant))) return s;
     swapTo(s, action.sid); s.scale = 'tile';
   } else if (action.type === 'found') {
     if (!canFound(s, action.q, action.r) || !foundOk(s)) return s;
     const tl = s.region.tiles.find(x => x.q === action.q && x.r === action.r), sid = s.settlements.length;
     for (const [k, c] of Object.entries(FOUND)) s.region.store[k] -= c;
     s.settlements.push(seedSettlement(s, tl)); tl.sid = sid;
+  } else if (action.type === 'road') {
+    if (!canRoad(s, action.q, action.r) || !roadOk(s)) return s;
+    s.region.store.stone -= ROAD_COST.stone; s.region.built.push({ q: action.q, r: action.r });
+  } else if (action.type === 'lift') {
+    if (s.scale !== 'region' || !isBuilt(s, action.q, action.r)) return s;
+    s.region.built = s.region.built.filter(h => !(h.q === action.q && h.r === action.r)); s.region.store.stone += ROAD_COST.stone;
+  } else if (action.type === 'reseed') { // Reform: the settlement is emptied into the store and re-seeded from your charter (60s)
+    const sid = action.sid, tl = s.region.tiles.find(t => t.sid === sid);
+    if (!(sid > 0) || !tl || tl.reseed != null) return s;
+    if (sid === s.active) { if (s.scale !== 'tile') return s; swapTo(s, 0); s.scale = 'region'; syncRoads(s); }
+    if (s.scale !== 'region') return s;
+    const o = s.settlements[sid], st = s.region.store; if (!o) return s;
+    st.timber += o.stock.timber + o.surplus.timber; st.stone += o.stock.stone + o.surplus.stone; st.goods += o.refinery.goods;
+    Object.assign(o, { dormant: true, stock: { grain: 0, timber: 0, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, adj: { ref: 0, yld: 0 } }); o.refinery.goods = 0; tl.reseed = RESEED_T;
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -252,7 +291,9 @@ export function step(state, action) {
     if (s.paused) return s;
     const dt = Math.min(action.dt, 0.25);
     if (s.settlements) {
-      s.settlements = s.settlements.map(o => { if (!o) return o; const r = step({ ...o, paused: s.paused }, { type: 'tick', dt }); delete r.paused; return r; });
+      if (s.region) { setAdj(s);
+        for (const t of s.region.tiles) if (t.reseed != null) { t.reseed -= dt; if (t.reseed <= 0) { delete t.reseed; s.settlements[t.sid] = seedSettlement(s, t); } } }
+      s.settlements = s.settlements.map(o => { if (!o || o.dormant) return o; const r = step({ ...o, cultures: s.cultures, inner: true, paused: s.paused }, { type: 'tick', dt }); s.cultures = r.cultures; delete r.paused; delete r.cultures; delete r.inner; return r; });
       if (s.region) { s.region.xfer += dt; if (s.region.xfer >= XFER_T) { s.region.xfer -= XFER_T; sweepStore(s); } } }
     s.time += dt;
     const slow = s.stock.grain <= 0 ? 0.5 : 1;
@@ -263,11 +304,11 @@ export function step(state, action) {
     const rf = s.refinery, ch = rf.good && !s.charter.carving && CHARTERS[rf.good];
     if (rf.on && ch) {
       if (s.stock[ch.res] >= ch.need && rf.goods < GOODS_CAP) {
-        rf.prog += dt;
+        rf.prog += dt * (1 + (s.adj ? s.adj.ref : 0));
         if (rf.prog >= REFINE_T) { rf.prog -= REFINE_T; s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, REFINE_T);
     }
-    for (const cu of s.cultures) {
+    if (!s.inner) for (const cu of s.cultures) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       for (const t of ['food', 'wood', 'stone']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone;

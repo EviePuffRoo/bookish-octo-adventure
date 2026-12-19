@@ -249,11 +249,21 @@ export function createWorld(canvas, state) {
   Object.assign(sealFace.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); sealFace.receiveShadow = false; sealFace.renderOrder = 2;
   sealFace.position.z = .066; sealG.add(sealFace); sealFace.userData.redraw(false); let sealRipe = false, sealTapT = -9;
   // second seal: lying on the plinth's top rim beside the sundial, so it shows at the default camera
-  const SEAL2_POS = new THREE.Vector3(2.15, .2, 7.15), seal2 = new THREE.Group(); seal2.position.copy(SEAL2_POS); seal2.scale.setScalar(1.45); scene.add(seal2);
+  const SEAL2_POS = new THREE.Vector3(2.35, .2, 7.15), seal2 = new THREE.Group(); seal2.position.copy(SEAL2_POS); seal2.scale.setScalar(1.45); scene.add(seal2);
   { const body = new THREE.Mesh(new THREE.CylinderGeometry(.5, .56, .12, 20), sealMat); body.position.y = .06; body.castShadow = body.receiveShadow = true; seal2.add(body); }
   const seal2Face = textPlane(256, 256, .86, .86, drawSeal); Object.assign(seal2Face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   seal2Face.receiveShadow = false; seal2Face.renderOrder = 2; seal2Face.rotation.x = -Math.PI / 2; seal2Face.position.y = .125; seal2.add(seal2Face); seal2Face.userData.redraw(false);
-  const northPlate = textPlane(1024, 128, 7.4, .92, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
+  // third seal (inside a founded settlement only): a lichen seal with a turning arrow beside the fold seal: tap twice to re-seed
+  const SEAL3_POS = new THREE.Vector3(-2.35, .2, 7.15), seal3 = new THREE.Group(); seal3.position.copy(SEAL3_POS); seal3.scale.setScalar(1.45); seal3.visible = false; scene.add(seal3);
+  const seal3Mat = new THREE.MeshStandardMaterial({ color: '#7E8B5E', roughness: .6, emissive: new THREE.Color(PAL.lichen), emissiveIntensity: .15 });
+  { const body = new THREE.Mesh(new THREE.CylinderGeometry(.5, .56, .12, 20), seal3Mat); body.position.y = .06; body.castShadow = body.receiveShadow = true; seal3.add(body); }
+  const seal3Face = textPlane(256, 256, .86, .86, (g, w, h) => { g.clearRect(0, 0, w, h); const arc = (dx, c, lw) => { g.strokeStyle = g.fillStyle = c; g.lineWidth = lw; g.lineCap = 'round';
+      for (const a0 of [.3, Math.PI + .3]) { g.beginPath(); g.arc(w / 2 + dx, h / 2 + dx, 70, a0, a0 + 2.3); g.stroke(); const a1 = a0 + 2.3, x = w / 2 + dx + Math.cos(a1) * 70, y = h / 2 + dx + Math.sin(a1) * 70;
+        g.beginPath(); g.moveTo(x + Math.cos(a1 + 1.57) * 26, y + Math.sin(a1 + 1.57) * 26); g.lineTo(x + Math.cos(a1) * 24, y + Math.sin(a1) * 24); g.lineTo(x - Math.cos(a1 + 1.57) * 4, y - Math.sin(a1 + 1.57) * 4); g.closePath(); g.fill(); } };
+    g.strokeStyle = 'rgba(30,45,20,.75)'; g.lineWidth = 6; g.beginPath(); g.arc(w / 2, h / 2, 108, 0, 7); g.stroke(); arc(5, 'rgba(235,245,215,.7)', 16); arc(0, 'rgba(30,45,20,.85)', 16); });
+  Object.assign(seal3Face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); seal3Face.receiveShadow = false; seal3Face.renderOrder = 2; seal3Face.rotation.x = -Math.PI / 2; seal3Face.position.y = .125; seal3.add(seal3Face); seal3Face.userData.redraw();
+  const seal3Lab = stoneLabel(2.1, .72); seal3Lab.rotation.x = -Math.PI / 2; seal3Lab.position.set(SEAL3_POS.x, .014, 6.0); seal3Lab.userData.redraw('RE-SEED'); seal3Lab.visible = false; scene.add(seal3Lab); let seal3Tap = -9;
+  const northPlate = textPlane(1024, 128, 6.8, .845, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
 
@@ -339,7 +349,7 @@ export function createWorld(canvas, state) {
   const hallFlag = makeFlag(); hallFlag.position.set(0, 1.5, 0); hallFlag.scale.setScalar(1.3);
   const hallM = makeHall(); hallM.add(hallFlag); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
   // foundation stone shows the next level's cost
-  const found = textPlane(640, 240, 3.0, 1.125, (g, w, h, s) => {
+  const found = textPlane(640, 240, 3.3, 1.2375, (g, w, h, s) => {
     g.clearRect(0, 0, w, h); // cut into the plinth: a sunk panel with a lit lower lip, no plate
     g.fillStyle = 'rgba(91,70,50,.16)'; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 14); g.fill();
     g.strokeStyle = 'rgba(70,50,34,.7)'; g.lineWidth = 5; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 14); g.stroke();
@@ -353,7 +363,7 @@ export function createWorld(canvas, state) {
   });
   Object.assign(found.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   found.receiveShadow = false; found.renderOrder = 2;
-  found.rotation.x = -Math.PI / 2; found.position.set(0, .014, 7.25); scene.add(found); let foundSig = '';
+  found.rotation.x = -Math.PI / 2; found.position.set(0, .014, 8.2); scene.add(found); let foundSig = '';
 
   // charter: three relief panels sealed in the south rim below the drums (carved "Hall II"); at Hall L2 they grind out.
   // Tapping one glows it ochre and a chisel cuts its word along the rim band; the others sink. A Reform planes the old word first.
@@ -394,12 +404,14 @@ export function createWorld(canvas, state) {
   });
   const band = textPlane(2048, Math.round(2048 * BAND.d / BAND.w), BAND.w, BAND.d, (g, w, h, word, reveal) => {
     g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
-    g.fillStyle = 'rgba(91,70,50,.22)'; g.fillRect(24, h / 2 - 2, 90, 4); g.fillRect(w - 114, h / 2 - 2, 90, 4);
+    { const r = h * .2; g.fillStyle = 'rgba(80,60,40,.26)'; g.beginPath(); g.roundRect(26, 20, w - 52, h - 40, r); g.fill(); // a sunk groove with a lit lower lip
+      g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 7; g.beginPath(); g.roundRect(26, 20, w - 52, h - 40, r); g.stroke();
+      g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(30, 27, w - 52, h - 40, r); g.stroke(); }
     if (!word || reveal <= 0) return;
     let f = h * .62; const sp = f * .22, ch = [...word], wd = ch.map(c => { g.font = `${f}px ${FONT_CARVED}`; return g.measureText(c).width + sp; }), tot = wd.reduce((a, b) => a + b, 0) - sp;
     g.save(); g.beginPath(); g.rect(0, 0, w / 2 - tot / 2 + tot * reveal, h); g.clip();
     let x = w / 2 - tot / 2; ch.forEach((c, i) => { g.textAlign = 'left'; g.font = `${f}px ${FONT_CARVED}`; g.textBaseline = 'middle';
-      g.fillStyle = 'rgba(255,248,230,.7)'; g.fillText(c, x + f * .03, h / 2 + f * .05); g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(c, x, h / 2 + f * .03); x += wd[i]; });
+      g.fillStyle = 'rgba(255,248,230,.8)'; g.fillText(c, x + f * .04, h / 2 + f * .07); g.fillStyle = 'rgba(70,50,34,.95)'; g.fillText(c, x, h / 2 + f * .03); g.fillStyle = 'rgba(30,20,12,.55)'; g.fillText(c, x - f * .012, h / 2 + f * .012); x += wd[i]; });
     g.restore();
   });
   band.rotation.x = -Math.PI / 2; band.position.set(0, .012, BAND.z); scene.add(band); band.userData.redraw('', 0);
@@ -473,12 +485,12 @@ export function createWorld(canvas, state) {
   }
   Object.keys(CULT).forEach(makeCulture);
   // waystation pad on the forecourt: tap to add a cart (max 3), sheds appear as carts are added
-  const wsLabel = textPlane(768, 256, 3.0, 1.0, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-    engrave(g, 'WAYSTATION', w / 2, 74, 84); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + MAX_CARTS : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
-    g.font = `700 78px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 178); });
+  const wsLabel = textPlane(768, 256, 4.6, 1.533, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+    engrave(g, 'WAYSTATION', w / 2, 72, 100); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + MAX_CARTS : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
+    g.font = `700 84px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 184, w - 40); });
   wsLabel.rotation.x = -Math.PI / 2; wsLabel.position.set(DEPOT.x, .014, DEPOT.z + .12); scene.add(wsLabel); let wsSig = '';
   const wsHit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 2.0), new THREE.MeshBasicMaterial({ visible: false })); wsHit.position.set(DEPOT.x, .5, DEPOT.z - .1); wsHit.userData.waystation = true; scene.add(wsHit);
-  const sheds = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 2.1, 0, -7.45);
+  const sheds = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 3.5, 0, -7.45);
     g.add(box(.9, .1, .7, M.stone, 0, .05, 0), box(.1, .6, .1, M.wood, -.38, .4, -.28), box(.1, .6, .1, M.wood, .38, .4, -.28), box(.1, .6, .1, M.wood, -.38, .4, .28), box(.1, .6, .1, M.wood, .38, .4, .28), cone(.75, .32, M.thatch, 0, .86, 0, 4, Math.PI / 4));
     g.visible = false; scene.add(shadowed(g)); return { g, t0: -9 }; });
   // chalk routes: a dashed ribbon per culture, revealed along its length when a cart is sent
@@ -728,7 +740,7 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = inlay(1.8, .92); bellLabel.position.set(BELL_POS.x + .42, 0, BELL_POS.z + 1.28); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = inlay(2.0, .95); bellLabel.position.set(BELL_POS.x - .05, 0, PLINTH.z0 + .5); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);
@@ -1013,6 +1025,7 @@ export function createWorld(canvas, state) {
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device', !!ui.ledger); }
     foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); seal2Face.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
     { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; const sk = 1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0); sealG.scale.setScalar(sk); seal2.scale.setScalar(1.45 * sk); }
+    { const on = !!ui.reseedable, tp = t - seal3Tap, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; seal3.visible = seal3Lab.visible = on; seal3.scale.setScalar(1.45 * (1 + hop * .16)); seal3Face.rotation.z = (ui.reseedArmed ? t * 1.6 : 0) + hop * 1.2; seal3Mat.emissiveIntensity = ui.reseedArmed ? .5 + .3 * Math.sin(t * 6) : .15 + hop * .5; }
     visitE = ui.visit ? ui.visit.e : 0; syncTrade(s, dt, t);
     ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
@@ -1056,6 +1069,6 @@ export function createWorld(canvas, state) {
     rimG.position.y = -a * 5; rimG.visible = a < 1; scene.scale.setScalar(k); scene.position.y = 0;
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
-  const sealTap = t => { sealTapT = t; };
-  return { realScene, SEAL_POS, SEAL2_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
+  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

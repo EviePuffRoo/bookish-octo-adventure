@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 import { createRegion } from './region.js';
@@ -31,13 +31,20 @@ function visitRig(k) {
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
 const rcam = { x: 0, z: 0, y: .2, pitch: 74, dist: 100, min: 60, max: 125 };
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 12.0 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 11.4 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
-function startFold() {
-  if (foldP > 0 || state.scale !== 'tile' || !canFold(state) || visit || ledger || vu > 0) return false;
-  act({ type: 'fold' }); foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.dawn(); save(); return true;
+// the centre tile swaps between settlements behind a dissolve: the live tile fades out, the state swaps, the new one fades in
+let dis = 0, disDir = 0, disFn = null;
+const swapDissolve = fn => { disFn = fn; disDir = 1; };
+function startFold(after) {
+  if (foldP > 0 || state.scale !== 'tile' || !canFold(state) || visit || ledger || vu > 0 || disDir) return false;
+  const swap = () => { act({ type: 'fold' }); if (after) after(); save(); };
+  if (state.active !== 0) pendingSwap = swap; else swap();
+  foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.dawn(); save(); return true;
 }
-function endFold(sid = 0) { if (foldP < .999 || foldTo !== 1) return; region.select(null, 0); act({ type: 'enter', sid }); selected = null; world.pegs.clear(); foldTo = 0; sfx.dusk(); save(); }
+let pendingSwap = null;
+function endFold(sid = 0) { if (foldP < .999 || foldTo !== 1 || disDir) return; region.select(null, 0); selected = null; world.pegs.clear(); foldTo = 0; sfx.dusk();
+  if (sid !== state.active) swapDissolve(() => { act({ type: 'enter', sid }); selected = null; world.pegs.clear(); save(); }); else { act({ type: 'enter', sid }); save(); } }
 function onResize() { world.resize(); fitDist(); fitRegion(); }
 addEventListener('resize', onResize); onResize();
 function applyCam(c) {
@@ -123,18 +130,21 @@ function visitTap(e) {
 }
 function regionTap(e) {
   if (!settled() || foldP < 1) return;
-  if (region.tablet.visible && ray.intersectObject(region.tablet, false).length) { const tl = region.selected;
-    if (tl && canFound(state, tl.q, tl.r) && foundOk(state)) { act({ type: 'found', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.say('FOUNDED', tl, clock); sfx.build(); save(); }
+  if (region.tablet.visible && ray.intersectObject(region.tablet, false).length) { const tl = region.selected, hit = ray.intersectObject(region.tablet, false)[0], row = hit.uv ? (1 - hit.uv.y) * 440 : 0;
+    if (region.tabMode === 'lift') { act({ type: 'lift', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.say('LIFTED', tl, clock); region.select(null, clock); sfx.crouch(); save(); return; }
+    if (row > 300) { if (canRoad(state, tl.q, tl.r) && roadOk(state)) { act({ type: 'road', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.pulse(tl.q, tl.r, clock + .25); region.say('ROAD LAID', tl, clock); region.select(null, clock); sfx.build(); save(); }
+      else { region.pulse(tl.q, tl.r, clock); region.say('NEEDS ' + ROAD_COST.stone + ' STONE', tl, clock); sfx.deny(); } return; }
+    if (canFound(state, tl.q, tl.r) && foundOk(state)) { act({ type: 'found', q: tl.q, r: tl.r }); region.foundFx(tl, clock); region.say('FOUNDED', tl, clock); region.select(null, clock); sfx.build(); save(); }
     else { region.pulse(tl.q, tl.r, clock); sfx.deny(); } return; }
   if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(0); return; }
   const h = ray.intersectObjects(region.hits, false)[0];
   if (!h) { region.select(null, clock); return; }
   const tl = state.region.tiles.find(t => t.q === h.object.userData.tile.q && t.r === h.object.userData.tile.r);
   region.tapTile(tl, clock); region.pulse(tl.q, tl.r, clock); sfx.select();
-  if (tl.sid != null && tl.sid > 0) { region.select(null, clock); endFold(tl.sid); return; }
+  if (tl.sid != null && tl.sid > 0) { region.select(null, clock); if (tl.reseed != null) region.say('RE-SEEDING ' + Math.ceil(tl.reseed) + 's', tl, clock); else endFold(tl.sid); return; }
   if (tl.kind === 'river' || tl.kind === 'hills') { region.select(null, clock); region.say(CULTURES[tl.kind].label, tl, clock); return; }
-  if (canFound(state, tl.q, tl.r)) { region.select(tl, clock); return; }
-  region.select(null, clock); region.say(foundedCount(state) >= MAX_FOUNDED ? 'REGION FULL' : 'ON THE ROAD', tl, clock);
+  if (isBuilt(state, tl.q, tl.r) || canFound(state, tl.q, tl.r) || canRoad(state, tl.q, tl.r)) { region.select(tl, clock); return; }
+  region.select(null, clock); region.say(onAnyRoad(tl.q, tl.r) ? 'ON THE ROAD' : foundedCount(state) >= MAX_FOUNDED ? 'REGION FULL' : 'NEEDS A ROAD', tl, clock);
 }
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
@@ -174,6 +184,9 @@ function tap(e) {
       if (car) { world.panelTap(kind, car.to === kind ? 'CARVING ' + c.label + ' ' + Math.round(car.t / car.dur * 100) + '%' : 'CHISEL BUSY', clock); sfx.select(); return; }
       if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
       act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
+  if (state.active !== 0 && screenDist(world.SEAL3_POS, e) < TAP_R && screenDist(world.SEAL3_POS, e) < screenDist(world.SEAL2_POS, e)) { world.reseedTap(clock);
+    if (clock < reseedArm) { const sid = state.active; reseedArm = 0; world.pulseAt(world.SEAL3_POS.x, world.SEAL3_POS.z, clock, '#7E8B5E', 1.4, .3); sfx.crouch(); startFold(() => { act({ type: 'reseed', sid }); }); return; }
+    reseedArm = clock + 3.5; world.floater('TAP AGAIN: RE-SEED ' + RESEED_T + 's', new THREE.Vector3(world.SEAL3_POS.x, 1.6, world.SEAL3_POS.z - 1.2), clock, undefined, true); sfx.select(); return; }
   if (screenDist(world.SEAL_POS, e) < TAP_R || screenDist(world.SEAL2_POS, e) < TAP_R) { world.sealTap(clock);
     if (canFold(state)) { startFold(); return; }
     world.floater('NEEDS ' + matureNeeds(state)[0], new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.deny(); return; }
@@ -253,7 +266,7 @@ function hintFor(s) {
   }
   return null;
 }
-let nextGust = INTRO + 1.5, introRip = false;
+let nextGust = INTRO + 1.5, introRip = false, reseedArm = 0;
 let clock = startView || foldP === 1 ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 let visitId = null;
@@ -273,6 +286,9 @@ function frame(now) {
   let c = clock >= INTRO ? cam : introRig(clock / INTRO);
   if (vu > 0 && visitId) { const V = visitRig(visitId), e = easeInOut(vu), L = Math.sin(vu * Math.PI);
     c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2.5, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 6, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .22 }; }
+  if (pendingSwap && foldP > .45) { swapDissolve(pendingSwap); pendingSwap = null; }
+  if (disDir) { dis = clamp(dis + disDir * dt / .4, 0, 1); if (disDir > 0 && dis >= 1) { disFn && disFn(); disFn = null; disDir = -1; } else if (disDir < 0 && dis <= 0) disDir = 0; }
+  region.setDust(easeInOut(dis));
   if (foldP !== foldTo) foldP = clamp(foldP + Math.sign(foldTo - foldP) * dt / (foldTo > foldP ? FOLD_T : UNFOLD_T), 0, 1) , foldP = Math.abs(foldTo - foldP) < .0005 ? foldTo : foldP;
   if (inRegion()) { const ef = easeInOut(foldP), L = Math.sin(foldP * Math.PI);
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
@@ -284,11 +300,11 @@ function frame(now) {
     if (th) world.setToastAnchor(th.x, .3, th.z, 210 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: canFold(state), status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
