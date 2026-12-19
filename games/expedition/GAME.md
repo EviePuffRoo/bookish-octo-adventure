@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P4a M1b → playtest
+Status: playtested P4a M1b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -162,6 +162,11 @@ the one they need.
 - [builder] P3 M4: the stone trickle includes the home settlement (every road-linked settlement, home counts) and takes 1 stone from its own stock every 10s, independent of the 10s surplus sweep. The Waystation plaque now leans upright toward the camera (the flat one was hidden by the plinth rim). Region camera pitch is 62 (was 74) so the map fills more of portrait. Store drum labels show the count only (no /need) so the letters could grow. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P4a M1b): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Plaques, stance stone
+  and cargo tags read inlaid; stone changes glyph on a stance change. Stance choice and perk hard
+  to read: glyphs small, nothing says what Trade or Patron does. Visit view crowded: stone under
+  PRICE and TIMBER, WAYSTATION over the road; frame 1 WAYSTATION covers RIVER. Idle motion small
+  (2.5% mid, 3.9% region).
 - 2026-12-19 (P4a M1): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Supply, carts, prices and
   region read; toast and stack lift show; region motion 4.4%, settlement 2.5%. The stance
   choice, the point of this milestone, does not read: no stance stone or Reform seen (Producer:
