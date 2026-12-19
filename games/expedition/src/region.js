@@ -199,6 +199,16 @@ export function createRegion(world, state) {
   const say = (txt, tl, t) => { let tx = sayCache[txt]; if (!tx) { const c = document.createElement('canvas'); c.width = 640; c.height = 128; const g = c.getContext('2d');
       slabCard(g, 6, 6, 628, 116, 26, false); engrave(g, txt, 320, 66, 70); tx = sayCache[txt] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true })), p = rpos(tl.q, tl.r); sp.renderOrder = 11; sp.position.set(p.x, TOPR + 2, p.z); reg.add(sp); fx.push({ m: sp, t0: t, kind: 'say', p }); };
+  // stone trickle: each time the store gains trickle stone, a short train of stone chips rides a road to home then across to the stone drum
+  const chips = [], chipGeo = new THREE.BoxGeometry(.9, .6, .9), glowMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, opacity: .5, depthWrite: false, fog: false }); let trkSeen = null;
+  const TRK_T = 3.6;
+  function launchTrickle(t) { const keys = Object.keys(roads), pick = keys.length ? roads[keys[Math.floor(Math.random() * keys.length)]] : null, dr = drumG.stone.g.position;
+    for (let i = 0; i < 4; i++) { const m = new THREE.Group(); m.add(new THREE.Mesh(chipGeo, M.stone), new THREE.Mesh(new THREE.SphereGeometry(.85, 10, 8), glowMat)); m.children[0].castShadow = true; m.renderOrder = 8; m.visible = false; table.add(m); chips.push({ m, t0: t + i * .35, curve: pick && pick.curve, k: i }); } }
+  function moveChips(t) { for (let i = chips.length - 1; i >= 0; i--) { const c = chips[i], a = (t - c.t0) / TRK_T; if (a < 0) continue; if (a >= 1) { table.remove(c.m); chips.splice(i, 1); drumG.stone.bump = t; continue; }
+      const dr = drumG.stone.g.position, e = easeInOut(a), seg = c.curve ? .5 : 0; let x, y, z;
+      if (e < seg) { const p = c.curve.getPoint(1 - e / seg); x = p.x; z = p.z; y = p.y + .5; }
+      else { const u = (e - seg) / (1 - seg), h = c.curve ? c.curve.getPoint(0) : V3(0, TOPR, 0), uu = u * u * (3 - 2 * u); x = h.x + (dr.x - h.x) * uu; z = h.z + (dr.z - h.z) * uu; y = TOPR + .5 + Math.sin(u * Math.PI) * 1.4; }
+      c.m.visible = true; c.m.position.set(x, y, z); c.m.scale.setScalar(.9 + .25 * Math.sin(a * Math.PI) + Math.sin(t * 14 + c.k) * .06); glowMat.opacity = .45; } }
   let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
     reg.visible = f > .005; if (!reg.visible) return;
@@ -218,9 +228,10 @@ export function createRegion(world, state) {
     for (const S of smokes) S.sm.forEach((m, i) => { const a = ((t * .28 + i / S.sm.length) % 1); m.visible = true; m.position.set(S.x + a * .5 + Math.sin(a * 6 + i) * .05, S.y + a * 1.1, S.z); m.scale.setScalar(.5 + a * 1.4); m.material.opacity = Math.min(1, a * 5) * (1 - a) * .55; });
     for (const k in roads) for (const w of roads[k].ws) { const ph = (w.u0 + t * w.spd) % 2, u = ph < 1 ? ph : 2 - ph, p = roads[k].curve.getPoint(Math.min(.98, Math.max(.02, u))), q = roads[k].curve.getPoint(Math.min(.99, u + .01));
       w.v.visible = settled; w.v.position.set(p.x, p.y, p.z); w.v.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (ph < 1 ? 0 : Math.PI); w.v.position.y += Math.abs(Math.sin(t * 7 + w.u0 * 9)) * .05; w.v.userData.tool.rotation.z = -.2 + Math.sin(t * 7 + w.u0 * 9) * .25; }
+    { const n = s.region.trkN || 0; if (trkSeen === null) trkSeen = n; if (n > trkSeen && f > .9) launchTrickle(t); trkSeen = n; moveChips(t); }
     // store drums
     for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + ''); }
-      D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; }
+      D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; const bp = D.bump != null ? t - D.bump : 9; D.g.scale.setScalar(1 + (bp >= 0 && bp < .4 ? Math.sin(bp / .4 * Math.PI) * .08 : 0)); }
     const cur = {}; for (const tl of s.region.tiles) cur[tl.q + ',' + tl.r] = tl;
     // home charter mark on the live tile's frame
     { const hs = settlementOf(s, 0), hk = hs && hs.charter.kind; if (hk !== homeKind) { homeKind = hk; if (homeMark) { table.remove(homeMark); homeMark = null; } if (hk) { homeMark = mkStele(hk); homeMark.position.set(0, TOPR, RS * .93); table.add(homeMark); } }

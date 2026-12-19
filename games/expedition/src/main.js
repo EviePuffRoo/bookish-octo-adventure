@@ -30,8 +30,8 @@ function visitRig(k) {
   return { x: C.x, y: .2, z: C.z + 3.7, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 5.0 / t) };
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
-const rcam = { x: 0, z: 1.8, y: .2, pitch: 62, dist: 100, min: 60, max: 125 };
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 11.6 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+const rcam = { x: 0, z: 1.2, y: .2, pitch: 80, dist: 100, min: 60, max: 125 };
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 10.2 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
 // the centre tile swaps between settlements behind a dissolve: the live tile fades out, the state swaps, the new one fades in
 let dis = 0, disDir = 0, disFn = null;

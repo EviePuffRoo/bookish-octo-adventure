@@ -286,10 +286,10 @@ export function createWorld(canvas, state) {
       if (sealed) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - dw / 2 + 24, 178); g.lineTo(cx + dw / 2 - 24, 178); g.stroke(); return; }
       const v = disp[k], base = Math.floor(v), fr = v - base;
       g.save(); g.beginPath(); g.roundRect(cx - dw / 2 + 4, 94, dw - 8, 168, 18); g.clip();
-      g.fillStyle = PAL.loam; g.font = `700 124px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(String(base), cx, 174 - fr * 160); g.fillText(String(base + 1), cx, 174 + 160 - fr * 160);
+      g.fillStyle = PAL.loam; g.font = `700 100px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(base), cx - 8, 158 - fr * 160); g.fillText(String(base + 1), cx - 8, 158 + 160 - fr * 160);
       g.restore();
-      g.font = `700 54px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + (k === 'goods' ? GOODS_CAP : capShown), cx + dw / 2 - 8, 244);
+      g.font = `700 54px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + (k === 'goods' ? GOODS_CAP : capShown), cx + dw / 2 - 10, 246);
     });
   });
   counters.position.z = .02; slab.add(counters);
@@ -479,7 +479,7 @@ export function createWorld(canvas, state) {
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(.95, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .7, 0, .6); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(.95, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .85, .02, .5); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -587,6 +587,11 @@ export function createWorld(canvas, state) {
       u.v.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * .02; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
     // waystation label and sheds
     const st = { n: s.carts.length, full: s.carts.length >= MAX_CARTS, ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
+    { const sc = .98 * (1 - .3 * visitE); wsLabel.scale.setScalar(sc); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z - .12 + .4 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
+      if (visitE > .02) { const hw = 2.3 * sc; const edgeR = V3(DEPOT.x + hw, .9, DEPOT.z).project(camera).x, edgeL = V3(DEPOT.x - hw, .9, DEPOT.z).project(camera).x; let dx = 0;
+        if (edgeR > .93) { const w = V3(DEPOT.x + hw, .9, DEPOT.z), c0 = w.clone().project(camera); const w2 = V3(DEPOT.x + hw - 1, .9, DEPOT.z).project(camera); dx = -(edgeR - .93) / Math.max(.01, c0.x - w2.x); }
+        else if (edgeL < -.93) { const c0 = V3(DEPOT.x - hw, .9, DEPOT.z).project(camera), w2 = V3(DEPOT.x - hw + 1, .9, DEPOT.z).project(camera); dx = (-.93 - edgeL) / Math.max(.01, w2.x - c0.x); }
+        wsLabel.position.x = DEPOT.x + dx * visitE; } }
     sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on && visitE < .5;
       const a = Math.min(1, (t - sh.t0) / .9); sh.g.scale.set(1, Math.max(.001, easeOutBack(a)), 1); });
     // carts
@@ -801,7 +806,7 @@ export function createWorld(canvas, state) {
 
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length); vill.forEach((m, i) => { const on = i < s.villagers.length; if (!on) { m.visible = false; m.userData.gone = true; flags[i].visible = false; } else if (m.userData.gone) { m.userData.gone = false; m.visible = true; } });
-    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; u.lab.position.z = .8 + .5 * e; u.plab.visible = e > .5; }
+    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .22 * e); } u.plab.visible = e > .5; }
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
     let dirty = s.hall.level !== lastS;

@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M4b (P3 M4 playtest fixes)
+Status: building P3 M4b → playtest
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -119,7 +119,7 @@ the one they need.
   - [x] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play. Plus M1b playtest fixes: store drums in the three south-rim sockets; a carved charter mark (sheaf/log/block) on each settlement tile so export identity shows at region scale; region camera closer so the hexes fill more of portrait; visit toast clear of the HOME arrow, BAKE-OVEN label uncut.
   - [x] M3 road building and lifting; adjacency bonuses; re-seed Reform. Plus: founding and store links need a road (per first-fold.md); one shared culture state across all settlements; a dissolve for the centre-tile swap when folding out of a founded settlement. M2 playtest fixes: (1) RIVER/HILLS region labels not cut off by tiles; visible idle motion (wind, walkers on roads); region fills more of portrait; roads read thicker; a visible response when a tile is founded; (2) carve the toast and GRANARY plaque into the stone; enlarge BELL, cost text and WAYSTATION in the settlement view.
   - [x] M4 playtest fixes; juice and sound for the fold and region. Plus: stone trickle (each road-linked settlement sends 1 stone from its stock to the store every 10s). M3 playtest fixes: (1) region fills more of portrait, thicker roads, a founding response visible ~0.4s after the tap (frame 8a-founding); (2) visit view: the toast clear of HOME and the cargo tags; WAYSTATION, BELL and cost text larger; (3) RIVER/HILLS plaques and the store drum labels (GOODS/TIMBER/STONE) larger and readable. Real fold and region sounds; dissolve polish.
-  - [ ] M4b P3 M4 playtest fixes: (1) settlement view: RIVER/HILLS plaques clear of the WAYSTATION sign; grain counter uncut; (2) visit view: WAYSTATION card not clipped at the right edge; PRICE text clear of the cart; (3) region: camera so the hexes fill more of portrait; a visible stone-trickle pulse along the roads to the store.
+  - [x] M4b P3 M4 playtest fixes: (1) settlement view: RIVER/HILLS plaques clear of the WAYSTATION sign; grain counter uncut; (2) visit view: WAYSTATION card not clipped at the right edge; PRICE text clear of the cart; (3) region: camera so the hexes fill more of portrait; a visible stone-trickle pulse along the roads to the store.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
 - **P6 Layers**: underground, sea, air and space as new map layers and folds.

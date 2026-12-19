@@ -36,6 +36,7 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');
   await motion('7-region');
+  await page.evaluate(() => { window.__game.state.region.trkN = (window.__game.state.region.trkN || 0) + 1; }); await page.waitForTimeout(1500); await shot('7b-trickle');
   // P3 M3: fill the store, found settlements by the roads, lay a road to a third, frame the region, then dive in and pull out.
   await page.evaluate(() => { const g = window.__game; g.state.region.store = { goods: 80, timber: 140, stone: 40 }; const t = g.state.region.tiles; const ok = () => t.filter(x => x.sid == null && g.canFound(x.q, x.r));
     const f = ok()[0]; g.act({ type: 'found', q: f.q, r: f.r }); const p = ok().find(x => Math.max(Math.abs(x.q - f.q), Math.abs(x.r - f.r), Math.abs(x.q + x.r - f.q - f.r)) === 1) || ok()[0]; g.act({ type: 'found', q: p.q, r: p.r });
