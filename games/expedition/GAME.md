@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M3 → playtest
+Status: playtested P3 M3
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -151,6 +151,11 @@ the one they need.
 - [builder] P3 M3: roads: tap an empty tile beside a road for a tablet with FOUND and ROAD (10 stone from the store); tap a built road for LIFT (full refund). Founding needs a tile next to a road; a settlement only sends goods and surplus to the store while its tile touches a road linked to home (spurs are drawn). Store stone only comes from settlement surplus (stock at cap), so roads are slow to afford early; consider a stone trickle or a lower cost. Adjacency is a flat +10% (not per neighbour): different charters = refinery rate, same charter = raw yield, shown as an ochre "+10%" strip. Re-seed: a lichen seal beside the fold seal inside a founded settlement, tap twice; it folds out, empties stock into the store and re-seeds from the home charter for 60s (tile is sheeted meanwhile). The centre-tile swap is hidden behind a limestone dust haze. Cultures are now one shared top-level state (save v10). → confirm or redirect. **Resolved (human): approved, plus a stone trickle: every road-linked settlement sends 1 stone from its own stock to the store every 10s (goes into M4). Flat adjacency and home-charter re-seed approved.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P3 M3): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Fold, roads and
+  charter-seeded tiles show supply at region scale; road/found tablets in-world. Region frames
+  look static; founding response not visible in stills. Region ~65% of height with sand bands;
+  RIVER/HILLS plaques small; three store drums read unlabelled. Visit toast crowds HOME and
+  cargo tags; WAYSTATION, BELL and cost text still small.
 - 2026-12-19 (P3 M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Store drums in the rim
   sockets; founded tiles show a charter mark and a small settlement, so export identity reads
   at region scale. Roads thin. No idle motion in stills; founding shows no visible response.
