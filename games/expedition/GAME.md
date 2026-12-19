@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: pitched P4a Stances → /style expedition stances
+Status: styling P4a stances (pending approval)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
