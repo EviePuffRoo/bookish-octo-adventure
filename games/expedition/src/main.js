@@ -33,7 +33,7 @@ function applyCam(c) {
 
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
-const from = { x: 0, y: .5, z: PLINTH.z1 - 3.6, pitch: 22, dist: cam.dist * .5, sun: 4 };
+const from = { x: 0, y: .5, z: PLINTH.z1 - 3.6, pitch: 22, dist: cam.dist * .8, sun: 4 };
 let cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -127,7 +127,7 @@ function tap(e) {
   }
   const vh = ray.intersectObjects(world.vill.map(v => v.userData.hit), false);
   if (vh.length) {
-    const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock); world.pulseAt(world.vill[id].position.x, world.vill[id].position.z, clock, '#D9CBB0', .45);
+    const id = world.vill.findIndex(v => v.userData.hit === vh[0].object); world.hopVillager(id, clock); const vp = world.vill[id].position, vv = state.villagers[id]; world.pulseAt(vp.x, vp.z, clock, '#C8963E', 1.1, vp.y + .05); world.pulseAt(vp.x, vp.z, clock + .12, '#D9CBB0', .8, vp.y + .05); world.floater(vv.task === 'work' ? 'WORKING' : vv.target ? 'ON THE WAY' : 'READY', new THREE.Vector3(vp.x, vp.y + 1.5, vp.z), clock);
     if (selected && ['meadow', 'forest', 'rock'].includes(hexAt(state, selected.q, selected.r).terrain)) {
       act({ type: 'assign', id, q: selected.q, r: selected.r }); world.pulse(selected.q, selected.r, clock); sfx.crouch();
     }
@@ -135,7 +135,7 @@ function tap(e) {
   }
   const p = groundHit(); if (!p) return;
   if (cultureSel) { cultureSel = null; refreshCargo(); }
-  world.pulseAt(p.x, p.z, clock, '#D9CBB0', .5, .32);
+  world.pulseAt(p.x, p.z, clock, '#C8963E', 1.0, .32); world.pulseAt(p.x, p.z, clock + .12, '#D9CBB0', .7, .32);
   const h = pixelToHex(p.x, p.z), hex = hexAt(state, h.q, h.r);
   if (!hex || (selected && selected.q === h.q && selected.r === h.r)) selected = null; else { selected = { q: h.q, r: h.r }; world.pulse(h.q, h.r, clock, '#D9CBB0'); sfx.select(); world.floater(({ meadow: 'MEADOW', forest: 'FOREST', rock: 'ROCK', plain: hex.building ? 'BUILT' : 'PLAIN' })[hex.terrain] || '', new THREE.Vector3(p.x, 1.4, p.z), clock); }
   refreshPegs();

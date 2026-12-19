@@ -19,7 +19,7 @@ export const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 // plinth layout (world units). Map sits at z in [-5.5, 5.5]; the south rim carries the UI.
 export const PLINTH = { w: 11.6, z0: -6.9, z1: 13.6, cap: 0.4 };
 export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI / 180 };
-export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.0), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.0), BELL_POS = new THREE.Vector3(4.6, 0.2, -5.3);
+export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.0), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.0), BELL_POS = new THREE.Vector3(4.55, 0.2, -4.35);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
 export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
@@ -61,9 +61,13 @@ const engrave = (g, txt, x, y, size, fam = FONT_CARVED) => {
   g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(txt, x, y);
   g.fillStyle = 'rgba(40,28,18,.55)'; g.fillText(txt, x - size * .012, y - size * .018);
 };
-function stoneLabel(pw, ph) {
-  const m = textPlane(512, Math.round(512 * ph / pw), pw, ph, (g, w, h, txt) => { g.clearRect(0, 0, w, h); let f = h * .8; g.font = `${f}px ${FONT_CARVED}`;
-    while (g.measureText(txt).width > w * .94 && f > 20) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
+function stoneLabel(pw, ph) { // a sunk tablet cut into the stone with the word chiselled inside it
+  const m = textPlane(512, Math.round(512 * ph / pw), pw, ph, (g, w, h, txt) => { g.clearRect(0, 0, w, h);
+    const r = h * .22; g.fillStyle = 'rgba(80,60,40,.3)'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.fill();
+    g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.stroke();
+    g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(10, 12, w - 12, h - 12, r); g.stroke();
+    let f = h * .66; g.font = `${f}px ${FONT_CARVED}`;
+    while (g.measureText(txt).width > w * .84 && f > 20) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
   Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.receiveShadow = false; m.renderOrder = 2; return m;
 }
@@ -392,7 +396,7 @@ export function createWorld(canvas, state) {
   wall.scale.set(wallR, 1, wallR);
 
   // ---- P2 M2: forecourt, two culture plinths, waystation, carts and chalk routes ----
-  const FC = { z0: -7.05, z1: -8.0 }, CULT_S = 1.4, CULT = { river: { x: -3.9, z: -10.45, r: 1.25 * CULT_S }, hills: { x: 3.9, z: -10.45, r: 1.25 * CULT_S } }, ORIGIN = V3(0, 0, -.85), DEPOT = { x: 0, z: -7.4 };
+  const FC = { z0: -7.05, z1: -8.0 }, CULT_S = 1.75, CULT = { river: { x: -3.45, z: -10.75, r: 1.25 * CULT_S }, hills: { x: 3.45, z: -10.75, r: 1.25 * CULT_S } }, ORIGIN = V3(0, 0, -.85), DEPOT = { x: 0, z: -7.4 };
   { const w = PW - .5, d = FC.z0 - FC.z1, cz = (FC.z0 + FC.z1) / 2;
     const c = bevBox(w, PLINTH.cap, d, .09, capMat); c.position.set(0, -PLINTH.cap / 2, cz); scene.add(c);
     let y0 = -PLINTH.cap; strataH.forEach((h, i) => { const l = bevBox(w - .06 * (i % 2), h, d + .15 - (i % 2) * .06, .05, strataMats[i]); l.position.set(0, y0 - h / 2, cz - .07); scene.add(l); y0 -= h; });
@@ -412,7 +416,7 @@ export function createWorld(canvas, state) {
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, .0); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(0, 0, .3); g.add(v); g.userData.v = v;
-    const lab = stoneLabel(1.7, .54); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .72); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
+    const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -522,7 +526,7 @@ export function createWorld(canvas, state) {
   for (const k in CULT) {
     const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
     // brass balance on the plinth rim
-    const bal = new THREE.Group(); bal.position.set(side * .62, 0, .45); bal.scale.setScalar(1.5);
+    const bal = new THREE.Group(); bal.position.set(side * .78, 0, .38); bal.scale.setScalar(1.9);
     bal.add(cyl(.05, .07, .06, brass, 0, .03, 0, 8), cyl(.018, .018, .62, brass, 0, .33, 0, 6), cone(.04, .06, brass, 0, .66, 0, 6, 0));
     const beam = new THREE.Group(); beam.position.y = .6; beam.add(box(.74, .028, .028, brass, 0, 0, 0));
     const pans = [-1, 1].map(sx => { const pg = new THREE.Group(); pg.position.set(sx * .36, -.02, 0); for (const a of [-1, 1]) { const ch = cyl(.004, .004, .26, brass, a * .08, -.13, 0, 3); ch.rotation.z = -a * .3; pg.add(ch); }
@@ -531,12 +535,12 @@ export function createWorld(canvas, state) {
     bal.add(beam); g.add(shadowed(bal)); E.bal = bal; E.beam = beam; E.pans = pans; E.heap = heap; E.tilt = 0;
     // envoy with a cargo miniature and a candle that burns down over 3 minutes
     const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev);
-    const candle = new THREE.Group(); candle.position.set(-side * .38, 0, .14); const wax = cyl(.06, .07, .5, M.pale, 0, .25, 0, 8); candle.add(wax, cyl(.14, .14, .03, brass, 0, .015, 0, 10));
-    const flame = cone(.05, .15, flameMat, 0, .58, 0, 6, 0); candle.add(flame); env.add(candle);
+    const candle = new THREE.Group(); candle.position.set(-side * .5, 0, .3); candle.scale.setScalar(1.3); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
+    const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); env.add(candle);
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
-    const cvn = document.createElement('canvas'); cvn.width = 320; cvn.height = 112; const ctex = new THREE.CanvasTexture(cvn); ctex.colorSpace = THREE.SRGBColorSpace;
-    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(1.5, .525, 1); qtag.position.set(0, 1.75, 0); qtag.renderOrder = 10; env.add(qtag);
-    env.position.set(-side * .75, 0, .45); env.visible = false; g.add(shadowed(env));
+    const cvn = document.createElement('canvas'); cvn.width = 320; cvn.height = 176; const ctex = new THREE.CanvasTexture(cvn); ctex.colorSpace = THREE.SRGBColorSpace;
+    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(1.35, .74, 1); qtag.position.set(0, 1.6, 0); qtag.renderOrder = 10; env.add(qtag);
+    env.position.set(-side * .8, 0, .5); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, qtag, cvn, ctex, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
     for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
@@ -554,16 +558,17 @@ export function createWorld(canvas, state) {
       // envoy
       const o = cu.order, osig = o ? o.cargo + o.qty + ':' + o.got + (o.done ? 'd' : '') : '';
       if (osig !== E.osig) { const fresh = !E.osig && o; E.osig = osig;
-        if (o) { E.mini.material = cargoMat(o.cargo); const g = E.cvn.getContext('2d'); g.clearRect(0, 0, 320, 112); g.fillStyle = o.done ? 'rgba(160,178,120,.97)' : 'rgba(217,203,176,.97)'; g.beginPath(); g.roundRect(4, 4, 312, 104, 22); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
-          g.fillStyle = PAL.loam; g.font = `700 74px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.done ? 'FILLED' : Math.min(o.got, o.qty) + '/' + o.qty + ' ' + ({ grain: 'GR', timber: 'TI', stone: 'ST', goods: 'GD' })[o.cargo], 160, 58); E.ctex.needsUpdate = true; }
+        if (o) { E.mini.material = cargoMat(o.cargo); const g = E.cvn.getContext('2d'); g.clearRect(0, 0, 320, 176); g.fillStyle = o.done ? 'rgba(160,178,120,.98)' : 'rgba(217,203,176,.98)'; g.beginPath(); g.roundRect(4, 4, 312, 168, 24); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 6; g.stroke();
+          g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `64px ${FONT_CARVED}`; g.fillText(o.done ? 'FILLED' : (o.cargo === 'goods' ? 'GOODS' : o.cargo.toUpperCase()), 160, 48);
+          g.font = `700 92px ${FONT_NUM}`; g.fillText(o.done ? 'THANKS' : Math.min(o.got, o.qty) + '/' + o.qty, 160, 122); E.ctex.needsUpdate = true; }
         if (fresh && synced) onEvent('order');
         if (o && o.done && !E.wasDone && synced) onEvent('filled'); if (!o && E.hadOrder && !E.wasDone && synced) onEvent('lapse'); E.wasDone = !!(o && o.done); E.hadOrder = !!o; }
       const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
       E.env.visible = E.vis > .02; const arrive = easeInOut(E.vis);
-      E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.25 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
+      E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.45 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
       const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
       ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
-      const life = o && !o.done ? Math.max(.08, 1 - o.t / ORDER_LIFE) : o ? .08 : 0; E.wax.scale.y = life; E.wax.position.y = .25 * life; E.flame.position.y = .5 * life + .08; E.flame.visible = !!o && !o.done;
+      const life = o && !o.done ? Math.max(.08, 1 - o.t / ORDER_LIFE) : o ? .08 : 0; E.wax.scale.y = life; E.wax.position.y = .3 * life; E.flame.position.y = .6 * life + .12; E.flame.visible = !!o && !o.done;
       E.flame.scale.set(1 + Math.sin(t * 17) * .12, 1 + Math.sin(t * 13 + 1) * .2, 1); E.mini.rotation.y = t * .8; E.mini.position.y = 1.2 + Math.sin(t * 2) * .04;
       // drift stages
       for (const it of E.items) { const target = cu.stages[it.tr] > it.i;
@@ -619,8 +624,8 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = stoneLabel(2.0, .7);
-  bellLabel.rotation.x = -Math.PI / 2; bellLabel.position.set(BELL_POS.x + .1, .03, BELL_POS.z + 1.45); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = stoneLabel(1.7, .7);
+  bellLabel.rotation.x = -Math.PI / 2; bellLabel.position.set(BELL_POS.x + .45, .03, BELL_POS.z + 1.3); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);
@@ -636,7 +641,12 @@ export function createWorld(canvas, state) {
   function drawPage(status, open) {
     const g = pageCanvas.getContext('2d'), w = PAGE.w, h = PAGE.h;
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
-    if (!open) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 3; g.strokeRect(40, 40, w - 80, h - 80); pageTex.needsUpdate = true; return; }
+    if (!open) { g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 6; g.strokeRect(34, 34, w - 68, h - 68);
+      g.strokeStyle = 'rgba(91,70,50,.45)'; g.lineWidth = 5; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(80, 330 + i * 52); g.lineTo(w - 80, 330 + i * 52); g.stroke(); }
+      g.beginPath(); g.moveTo(w / 2, 90); g.lineTo(w / 2, 300); g.stroke();
+      g.fillStyle = PAL.ochre; g.strokeStyle = PAL.loam; g.lineWidth = 8; g.beginPath(); g.arc(w / 2, 175, 96, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = PAL.loam; g.beginPath(); g.rect(w / 2 - 20, 105, 40, 62); g.fill(); g.beginPath(); g.moveTo(w / 2 - 56, 165); g.lineTo(w / 2 + 56, 165); g.lineTo(w / 2, 232); g.closePath(); g.fill();
+      pageTex.needsUpdate = true; return; }
     carve(g, 'LEDGER', w / 2, 80, 96);
     g.font = `400 36px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(status, w / 2, 150);
     for (const [name, [x, y, bw, bh]] of Object.entries(PAGE.buttons)) {

@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P2 M4
+Status: built P2 M4b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -105,6 +105,7 @@ the one they need.
   - [x] M2 two culture plinths; chalk line + cart run (12s each way, ≤10 units), payment back; Waystations (max 3 carts); `routes` history.
   - [x] M3 prices (brass balance), envoy orders (3-min candle), drift tracks with rising/sinking stages, Reforms (60s re-carve).
   - [x] M4 M3 playtest fixes; juice and sound for the new pieces. M3 playtest fixes: (1) the P2 loop shows in still frames: a visible cart on the chalk line, the envoy order tag and candle, the price balance and drift stages; culture plinths larger with labels ≥14px; refinery tall and readable; (2) idle motion and tap feedback that show in stills (wind in grass, walking villagers, carried items). Plus (human): (3) tighten the opening crane shot so it starts with less empty sand and sky; (4) carve the Hall cost plaque ("Hall II" cost) into the plinth stone instead of stuck-on text.
+  - [x] M4b P2 M4 playtest fixes: (1) reframe the opening shot so the stock counters are uncropped; culture plinths and their labels larger; (2) envoy order tag and candle, price balance and drift stages readable in-world; a visible tap response; (3) carve LEDGER, BELL and REST into the stone, give the ledger an icon, move the bell clear of the SURVEY banner.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
