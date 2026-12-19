@@ -144,6 +144,12 @@ function seedSettlement(s, tl) {
   return { time: 0, upk: 0, hall: { q: 0, r: 0, level: 1 }, hexes, charter: { kind, carving: null }, refinery: { on: true, good: kind, prog: 0, goods: 0, made: 0 }, carts: [mkCart(0)], routes: [], rng: 48271,
     villagers: vs, stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, terr };
 }
+// M4 stone trickle: every road-linked settlement sends 1 stone from its own stock to the store each TRICKLE_T seconds
+const TRICKLE_T = 10;
+function trickle(s) {
+  for (const t of [{ sid: 0 }, ...s.region.tiles.filter(t => t.sid != null && t.sid > 0)]) { if (!isLinked(s, t.sid)) continue; const o = settlementOf(s, t.sid);
+    if (!o || o.dormant || !o.stock || o.stock.stone < 1) continue; o.stock.stone -= 1; s.region.store.stone = (s.region.store.stone || 0) + 1; s.region.trkN = (s.region.trkN || 0) + 1; }
+}
 function sweepStore(s) {
   const st = s.region.store, all = s.region.tiles.filter(t => t.sid != null && isLinked(s, t.sid)).map(t => settlementOf(s, t.sid));
   for (const o of all) { if (!o || o.dormant) continue; const rf = o.refinery; if (rf && rf.on && rf.goods > KEEP_GOODS) { st.goods = (st.goods || 0) + rf.goods - KEEP_GOODS; rf.goods = KEEP_GOODS; }
@@ -294,7 +300,8 @@ export function step(state, action) {
       if (s.region) { setAdj(s);
         for (const t of s.region.tiles) if (t.reseed != null) { t.reseed -= dt; if (t.reseed <= 0) { delete t.reseed; s.settlements[t.sid] = seedSettlement(s, t); } } }
       s.settlements = s.settlements.map(o => { if (!o || o.dormant) return o; const r = step({ ...o, cultures: s.cultures, inner: true, paused: s.paused }, { type: 'tick', dt }); s.cultures = r.cultures; delete r.paused; delete r.cultures; delete r.inner; return r; });
-      if (s.region) { s.region.xfer += dt; if (s.region.xfer >= XFER_T) { s.region.xfer -= XFER_T; sweepStore(s); } } }
+      if (s.region) { s.region.xfer += dt; if (s.region.xfer >= XFER_T) { s.region.xfer -= XFER_T; sweepStore(s); }
+        s.region.trk = (s.region.trk || 0) + dt; if (s.region.trk >= TRICKLE_T) { s.region.trk -= TRICKLE_T; trickle(s); } } }
     s.time += dt;
     const slow = s.stock.grain <= 0 ? 0.5 : 1;
     s.upk += dt;

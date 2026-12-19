@@ -486,9 +486,9 @@ export function createWorld(canvas, state) {
   Object.keys(CULT).forEach(makeCulture);
   // waystation pad on the forecourt: tap to add a cart (max 3), sheds appear as carts are added
   const wsLabel = textPlane(768, 256, 4.6, 1.533, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-    engrave(g, 'WAYSTATION', w / 2, 72, 100); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + MAX_CARTS : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
-    g.font = `700 84px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 184, w - 40); });
-  wsLabel.rotation.x = -Math.PI / 2; wsLabel.position.set(DEPOT.x, .014, DEPOT.z + .12); scene.add(wsLabel); let wsSig = '';
+    engrave(g, 'WAYSTATION', w / 2, 76, 112); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + MAX_CARTS : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
+    g.font = `700 100px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 184, w - 40); });
+  wsLabel.rotation.x = -.95; wsLabel.scale.setScalar(.98); wsLabel.position.set(DEPOT.x, .62, DEPOT.z - .12); scene.add(wsLabel); let wsSig = '';
   const wsHit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 2.0), new THREE.MeshBasicMaterial({ visible: false })); wsHit.position.set(DEPOT.x, .5, DEPOT.z - .1); wsHit.userData.waystation = true; scene.add(wsHit);
   const sheds = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 3.5, 0, -7.45);
     g.add(box(.9, .1, .7, M.stone, 0, .05, 0), box(.1, .6, .1, M.wood, -.38, .4, -.28), box(.1, .6, .1, M.wood, .38, .4, -.28), box(.1, .6, .1, M.wood, -.38, .4, .28), box(.1, .6, .1, M.wood, .38, .4, .28), cone(.75, .32, M.thatch, 0, .86, 0, 4, Math.PI / 4));
@@ -740,7 +740,7 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = inlay(2.0, .95); bellLabel.position.set(BELL_POS.x - .05, 0, PLINTH.z0 + .5); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = inlay(2.5, 1.15); bellLabel.position.set(BELL_POS.x - .15, 0, PLINTH.z0 + .75); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);

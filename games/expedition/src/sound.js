@@ -63,5 +63,15 @@ export const sfx = {
   stage() { tone(196, .4, 'triangle', .2, 0, 120); noise(.12, 800, .8, .14); [440, 554, 659].forEach((f, i) => tone(f, .5, 'sine', .08, .25 + i * .09)); },
   sink() { tone(260, .5, 'triangle', .1, 0, 130); noise(.3, 500, .6, .1); },
   made() { tone(140, .12, 'triangle', .16, 0, 90); noise(.05, 1400, 1, .06); },
+  // P3 M4: the fold and the region. Stone drums sink, the plinth settles into its socket; a long grind with a rising hum, then a deep thud and a chord.
+  foldOut() { noise(2.2, 200, .7, .2); noise(1.8, 700, 1.4, .07, .3); tone(55, 2.2, 'triangle', .22, 0, 90); tone(165, 2, 'sine', .06, .2, 330);
+    tone(70, .5, 'triangle', .38, 2.15, 38); noise(.25, 400, .8, .2, 2.15); [262, 392, 523, 659].forEach((f, i) => tone(f, 1.4, 'sine', .08, 2.25 + i * .08)); },
+  foldIn() { noise(1.5, 260, .7, .16); tone(90, 1.5, 'triangle', .2, 0, 45); tone(330, 1.2, 'sine', .06, .1, 165); tone(60, .4, 'triangle', .3, 1.45, 38); },
+  dust() { noise(.5, 1500, .4, .12); noise(.7, 500, .5, .1, .1); },
+  found() { tone(120, .2, 'triangle', .3, 0, 65); noise(.12, 900, .8, .2); noise(.5, 1600, .5, .08, .1); [330, 392, 523].forEach((f, i) => tone(f, .9, 'sine', .1, .2 + i * .1)); },
+  road() { noise(.3, 1100, .6, .14); noise(.25, 700, .8, .1, .18); tone(180, .12, 'triangle', .14, .06, 120); tone(240, .1, 'triangle', .1, .22, 160); },
+  lift() { noise(.25, 650, .7, .12); tone(300, .2, 'triangle', .1, 0, 200); },
+  tablet() { tone(190, .22, 'triangle', .12, 0, 260); noise(.15, 500, .8, .08); },
+  trickle() { tone(1500, .12, 'sine', .04); tone(1000, .1, 'sine', .03, .06); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };
