@@ -10,7 +10,7 @@ to tell the human the truth briefly.
 
 1. Read `games/<slug>/GAME.md`, the banned-defaults section of `CLAUDE.md`, and
    `studio/LEDGER.md`.
-2. Run `node studio/shot.mjs games/<slug>` (phone size) and view the 3 PNGs it saves. Don't
+2. Run `node studio/shot.mjs games/<slug>` (phone size) and view the PNGs it saves (3 fresh-start frames, plus 4-midgame and 5-tap when the game has a playtest/midgame.mjs save). Don't
    take extra screenshots. Skim game.js only if something looks broken.
 3. Score each 1–5, one short reason each:
    - **Fidelity**: does it look like the Look & UI section says?
