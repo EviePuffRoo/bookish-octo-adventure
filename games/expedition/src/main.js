@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, matureNeeds } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
+import { createRegion } from './region.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -11,7 +12,7 @@ let state = null;
 try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
 const act = a => { state = step(state, a); };
-const world = createWorld(canvas, state);
+const world = createWorld(canvas, state), region = createRegion(world, state);
 const { camera, renderer } = world;
 world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
@@ -28,7 +29,16 @@ function visitRig(k) {
   const C = world.CULT[k], a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
   return { x: C.x, y: .2, z: C.z + 3.9, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 4.6 / t) };
 }
-function onResize() { world.resize(); fitDist(); }
+// region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
+const rcam = { x: 0, z: 1.2, y: .2, pitch: 60, dist: 100, min: 60, max: 125 };
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 13.4 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
+function startFold() {
+  if (foldP > 0 || state.scale !== 'tile' || !isMature(state) || visit || ledger || vu > 0) return false;
+  act({ type: 'fold' }); foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); sfx.dawn(); save(); return true;
+}
+function endFold() { if (foldP < .999 || foldTo !== 1) return; act({ type: 'unfold' }); foldTo = 0; sfx.dusk(); save(); }
+function onResize() { world.resize(); fitDist(); fitRegion(); }
 addEventListener('resize', onResize); onResize();
 function applyCam(c) {
   const p = c.pitch * Math.PI / 180;
@@ -52,19 +62,24 @@ const ptrs = new Map(); let drag = null, pinch0 = null;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setNdc(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function groundHit() { const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), v = new THREE.Vector3(); return ray.ray.intersectPlane(pl, v); }
+const settled = () => foldP === foldTo, inRegion = () => foldP > .001;
 canvas.addEventListener('pointerdown', e => {
   initAudio();
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist }; if (drag) drag.moved = true; }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: inRegion() ? rcam.dist : cam.dist }; if (drag) drag.moved = true; }
 });
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (ptrs.size === 2 && pinch0 && !visit) { const [a, b] = [...ptrs.values()]; cam.dist = clamp(pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y), cam.minD, cam.maxD); return; }
+  if (ptrs.size === 2 && pinch0 && !visit) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
+    if (inRegion()) { if (settled()) { rcam.dist = clamp(raw, rcam.min * .8, rcam.max); if (raw < rcam.min * .8) { endFold(); pinch0 = null; drag = null; } } }
+    else { cam.dist = clamp(raw, cam.minD, cam.maxD); if (raw > cam.maxD * 1.1 && startFold()) { pinch0 = null; drag = null; } }
+    return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
+    if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -7, 7); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -5, 8); } }
+    else if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 const up = e => {
@@ -73,7 +88,10 @@ const up = e => {
   if (wasTap && clock > INTRO) tap(e); if (ptrs.size === 0) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit) return; cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), cam.minD, cam.maxD); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit) return;
+  if (inRegion()) { if (settled()) { const d = rcam.dist * Math.exp(e.deltaY * 0.001); if (d < rcam.min * .85) endFold(); else rcam.dist = clamp(d, rcam.min, rcam.max); } return; }
+  const d = cam.dist * Math.exp(e.deltaY * 0.001); if (e.deltaY > 0 && cam.dist >= cam.maxD * .999) { overpull += e.deltaY; if (overpull > 240) { overpull = 0; startFold(); } } else overpull = 0;
+  cam.dist = clamp(d, cam.minD, cam.maxD); }, { passive: false });
 
 const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY); };
 const TAP_R = 50; // px, generous so corner props are easy to hit
@@ -103,6 +121,12 @@ function visitTap(e) {
   const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
   if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
 }
+function regionTap(e) {
+  if (!settled() || foldP < 1) return;
+  if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(); return; }
+  const h = ray.intersectObjects(region.hits, false)[0];
+  if (h) { const tl = h.object.userData.tile; region.tapTile(tl, clock); region.pulse(tl.q, tl.r, clock); region.say(tl.kind === 'river' || tl.kind === 'hills' ? CULTURES[tl.kind].label : 'UNFOUNDED', tl, clock); sfx.select(); }
+}
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
 function tap(e) {
@@ -117,6 +141,7 @@ function tap(e) {
     }
     ledger = false; return;
   }
+  if (inRegion()) { regionTap(e); return; }
   if (visit) { visitTap(e); return; }
   if (screenDist(LEDGER_POS, e) < TAP_R) { world.pulseAt(LEDGER_POS.x, LEDGER_POS.z, clock, '#C8963E', 1.1, .3); sfx.page(); ledger = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); status = 'Saved on this device'; save(); return; }
   if (screenDist(BELL_POS, e) < TAP_R) {
@@ -140,6 +165,9 @@ function tap(e) {
       if (car) { world.panelTap(kind, car.to === kind ? 'CARVING ' + c.label + ' ' + Math.round(car.t / car.dur * 100) + '%' : 'CHISEL BUSY', clock); sfx.select(); return; }
       if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
       act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
+  if (screenDist(world.SEAL_POS, e) < TAP_R) { world.sealTap(clock);
+    if (isMature(state)) { startFold(); return; }
+    world.floater('NEEDS ' + matureNeeds(state)[0], new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.deny(); return; }
   { const rf = state.refinery, near = screenDist(world.sitePosV(), e) < 54, hs = pixelToHex(...(g => g ? [g.x, g.z] : [99, 99])(groundHit())), onSite = hexAt(state, hs.q, hs.r)?.site;
     if (near || onSite) { const g = rf.good;
       world.refineryTap(rf.on && g ? 'REFINERY: ' + CHARTERS[g].good.toUpperCase() + ' ' + rf.goods + '/' + GOODS_CAP : 'REFINERY: CARVE A CHARTER', clock); sfx.select(); return; } }
@@ -217,7 +245,7 @@ function hintFor(s) {
   return null;
 }
 let nextGust = INTRO + 1.5, introRip = false;
-let clock = startView ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
+let clock = startView || foldP === 1 ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 let visitId = null;
 function frame(now) {
@@ -236,18 +264,22 @@ function frame(now) {
   let c = clock >= INTRO ? cam : introRig(clock / INTRO);
   if (vu > 0 && visitId) { const V = visitRig(visitId), e = easeInOut(vu), L = Math.sin(vu * Math.PI);
     c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2.5, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 6, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .22 }; }
+  if (foldP !== foldTo) foldP = clamp(foldP + Math.sign(foldTo - foldP) * dt / (foldTo > foldP ? FOLD_T : UNFOLD_T), 0, 1) , foldP = Math.abs(foldTo - foldP) < .0005 ? foldTo : foldP;
+  if (inRegion()) { const ef = easeInOut(foldP), L = Math.sin(foldP * Math.PI);
+    c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
   applyCam(c);
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.84), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
   if (visitId) { ray.setFromCamera(new THREE.Vector2(.3, -.84), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 210 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
+  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 4 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: isMature(state), status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { cam, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

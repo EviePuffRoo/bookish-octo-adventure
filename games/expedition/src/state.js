@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 7;
+export const VERSION = 8;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -51,6 +51,29 @@ export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r),
 export const key = (q, r) => q + ',' + r;
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
+// P3 First Fold: a matured settlement folds into the centre of a 19-hex region; culture routes become roads.
+export const REGION_R = 2, ROAD_AT = [1, 10, 30], CULT_AT = { river: { q: 0, r: -2 }, hills: { q: 2, r: -2 } };
+export const isMature = s => s.hall.level >= 3 && !!s.charter.kind && s.cultures.some(c => Object.values(c.stages).some(v => v >= 2));
+export const matureNeeds = s => [s.hall.level < 3 && 'HALL III', !s.charter.kind && 'A CHARTER', !s.cultures.some(c => Object.values(c.stages).some(v => v >= 2)) && 'A CULTURE AT STAGE 2'].filter(Boolean);
+export const roadLevel = trips => trips >= ROAD_AT[2] ? 3 : trips >= ROAD_AT[1] ? 2 : 1;
+function regionTiles() {
+  const out = [];
+  for (let q = -REGION_R; q <= REGION_R; q++) for (let r = -REGION_R; r <= REGION_R; r++) {
+    const h = { q, r }; if (dist(h, { q: 0, r: 0 }) > REGION_R) continue;
+    let kind = 'plains', sid = null;
+    if (!q && !r) { kind = 'home'; sid = 0; }
+    else if (dist(h, CULT_AT.river) === 0) kind = 'river';
+    else if (dist(h, CULT_AT.hills) === 0) kind = 'hills';
+    else if (dist(h, CULT_AT.river) === 1) kind = 'riverland';
+    else if (dist(h, CULT_AT.hills) === 1) kind = 'uplands';
+    else if ((q * 3 + r * 5 + 40) % 3 === 0) kind = 'forest';
+    out.push({ q, r, kind, sid });
+  }
+  return out;
+}
+const freshRegion = () => ({ tiles: regionTiles(), roads: [], store: {} });
+export const roadPathTo = cid => { const to = CULT_AT[cid], path = [{ q: 0, r: 0 }]; while (dist(path[path.length - 1], to) > 0) path.push(stepToward(path[path.length - 1], to)); return path; };
+function syncRoads(s) { s.region.roads = Object.keys(CULTURES).map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length) })); }
 const mkVillager = id => ({ id, at: { q: 0, r: 0 }, next: null, target: null, task: 'idle',
   t: 0, pre: 0, work: 0, carry: null, carryT: 0 });
 export function newState() {
@@ -61,7 +84,7 @@ export function newState() {
   }
   hexes.filter(isSite).forEach(makeSite);
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes,
-    ...freshExport(), ...freshTrade(), villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
@@ -84,6 +107,8 @@ export function deserialize(str) {
     }
     if (s.version < 6) Object.assign(s, freshTrade());
     if (s.version < 7) { s.rng = 48271; for (const c of s.cultures) Object.assign(c, { stages: { food: stageOf('food', c.tracks.food), wood: stageOf('wood', c.tracks.wood), stone: stageOf('stone', c.tracks.stone) }, price: {}, order: null, ot: 0, bow: null }); }
+    if (s.version < 8) { s.scale = 'tile'; s.active = 0; s.region = freshRegion(); }
+    if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !isMature(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -166,6 +191,12 @@ export function step(state, action) {
   } else if (action.type === 'waystation') {
     if (!canWaystation(s)) return s;
     pay(s, WAYSTATION); s.carts.push(mkCart(s.carts.length));
+  } else if (action.type === 'fold') {
+    if (s.scale !== 'tile' || !isMature(s)) return s;
+    s.scale = 'region'; syncRoads(s);
+  } else if (action.type === 'unfold') {
+    if (s.scale !== 'region') return s;
+    s.scale = 'tile';
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -200,7 +231,7 @@ export function step(state, action) {
       if (c.t >= CART_T && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty;
         if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { const b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } } }
       else if (c.t >= CART_T) {
-        add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift();
+        add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift(); if (s.region.roads.length) syncRoads(s);
         Object.assign(c, mkCart(c.id));
       }
     }

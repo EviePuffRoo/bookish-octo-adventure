@@ -6,7 +6,7 @@ import { newState, step, serialize, HALL } from '../src/state.js';
 export const key = 'expedition.save';
 export function save() {
   let s = newState();
-  s.hall.level = 2;
+  s.hall.level = 2; // raised to III below: the save is mature so the fold seal is cracked and the fold can be played
   s.stock = { grain: 80, timber: 70, stone: 60 };
   const play = a => { s = step(s, a); };
   const tick = secs => { for (let t = 0; t < secs; t += 0.25) play({ type: 'tick', dt: 0.25 }); };
@@ -15,12 +15,24 @@ export function save() {
   play({ type: 'waystation' }); play({ type: 'waystation' });
   // Early trade so drift tracks have risen into their first stages.
   for (let i = 0; i < 3; i++) { s.stock.grain += 30; s.stock.stone += 10; play({ type: 'ship', cid: 'river', cargo: 'grain' }); play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(25); }
-  for (const cu of s.cultures) { cu.tracks.food += 30; cu.tracks.stone += 30; }
+  for (const cu of s.cultures) { cu.tracks.food = 70; cu.tracks.stone = 70; } // stage 2+ on food and stone
   tick(40);                                   // envoys arrive with orders, carts home
   s.stock = { grain: Math.min(s.stock.grain + 40, HALL[2].storage), timber: 60, stone: 40 };
+  s.hall.level = 3; // maturity: Hall III + charter + a culture at stage 2
   // One cart mid-road, two free: shot.mjs's start tap lands on a stack and ships one,
   // so the 5-tap frame still has a cart to send.
   play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(7);
   s.startView = 'river'; // dev hook: the game opens inside the river visit so frames show it
   return serialize(s);
+}
+
+// Extra playtest frames (studio/shot.mjs runs this after 5-tap): fold to the region.
+export async function extra(page, shot) {
+  // Leave the river visit with the carved HOME arrow (bottom-left), then fold.
+  const { width: W, height: H } = page.viewportSize();
+  if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * 0.24, H * 0.925); else await page.mouse.click(W * 0.24, H * 0.925);
+  await page.waitForTimeout(1800);
+  if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
+  await page.waitForTimeout(1200); await shot('6-fold');
+  await page.waitForTimeout(2500); await shot('7-region');
 }

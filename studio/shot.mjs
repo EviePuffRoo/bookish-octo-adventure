@@ -3,6 +3,7 @@
 // Default is a portrait Android-sized phone with touch; --desktop uses 960x600.
 // If games/<slug>/playtest/midgame.mjs exists (exports `key` and `save()` -> localStorage string),
 // a second pass loads that save and adds 4-midgame.png (~3s in) and 5-tap.png (~0.3s after a tap).
+// If it also exports `extra(page, shot)`, that runs last and saves more frames (e.g. 6-fold, 7-region).
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import path from 'node:path';
@@ -37,7 +38,7 @@ await page.waitForTimeout(5000);
 await page.screenshot({ path: path.join(out, '3-mid.png') });
 const fixture = path.join(dir, 'playtest', 'midgame.mjs');
 if (fs.existsSync(fixture)) {
-  const { key, save } = await import(fixture);
+  const { key, save, extra } = await import(fixture);
   // Set before the page's scripts run: the game saves its own state on unload.
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, save()]);
   await page.reload();
@@ -47,6 +48,7 @@ if (fs.existsSync(fixture)) {
   await page.screenshot({ path: path.join(out, '4-midgame.png') });
   await tap(W * 0.5, H * 0.45); await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(out, '5-tap.png') });
+  if (extra) await extra(page, name => page.screenshot({ path: path.join(out, name + '.png') }));
 }
 await browser.close();
 server.close();

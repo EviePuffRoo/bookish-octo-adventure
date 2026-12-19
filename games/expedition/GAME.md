@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M1 (fold + region)
+Status: building P3 M1 (fold + region) → playtest
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -114,7 +114,7 @@ the one they need.
   - [x] M6b M6 playtest fixes: (1) cart ruts run along each cart road (under the chalk line, out to the culture), not off the plinth sides; (2) tap toast clear of the order header, and each tap gets a physical response (a cart departing, a stack lifting); (3) declutter the visit view: separate envoy, candle and balance; PRICE stone not overlapping; (4) (human) carve or inlay the cargo tags, tap toast, title banner and LEDGER/BELL/REST into the stone instead of flat cards; BELL/REST larger.
   - [x] M6c M6b playtest fixes: (1) declutter the visit view: shrink the foreground cart and villager so they stop covering the cargo stacks and tags; no cart over the Waystation; envoy, balance and candle each get their own space; PRICE stone uncramped; (2) the tap toast smaller and placed clear of the stacks; (3) (human) the opening shot starts further back so the map shows sooner (not low and tilted with grain silos filling the sky).
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
-  - [ ] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
+  - [x] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
   - [ ] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play.
   - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform.
   - [ ] M4 playtest fixes; juice and sound for the fold and region.
@@ -146,6 +146,7 @@ the one they need.
 - [Producer] M1e charter panels measure ~110px wide at 412px but only ~15px tall: the low camera foreshortens them flat on the rim, so they read small (widening clips the outer two off-screen). → tilt the three panels up toward the camera like the sloped stock-counter slab, keeping width and spacing. **Resolved (human): build now as an M1e fix.**
 - [builder] P2 M2: the UI doc says "tap plinth, then stack"; there is no stack object to tap, so tapping a culture opens four cargo tags (grain, timber, stone, goods x10) beside its plinth and tapping a tag sends the cart. Cultures stand on freestanding plinths past a forecourt extension of the main plinth (plank bridges across the sand) so the phone frame can show them; the camera is ~17% further out and the map is correspondingly smaller. River pays whichever of grain/timber you hold less of. Waystation is one tappable pad on the forecourt (12 timber, 6 stone, 2 sheds, max 3 carts). Drift tracks already count shipped units but have no stages yet (M3). → confirm or redirect. **Resolved (human): approved as built.**
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
+- [builder] P3 M1: the fold seal sits on the plinth's front face, which is below the bottom of the phone frame at the default tilted camera, so its crack and glow only show in the opening crane shot (tap radius is 50px but nothing visible to tap). Pinch-out and mouse wheel past full zoom-out also fold, so the move still works. → confirm, or give the seal a second home on the top rim (e.g. beside the sundial). Also: `settlements[]` and `active` are not split out yet (state keeps one settlement at the top level plus `scale`, `region{tiles,roads,store}`, `active:0`); the split lands with M2 when a second settlement exists. Region store drums are M2. Region view tap on an empty tile only hops its sheet and says UNFOUNDED.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-19 (P2 M6b): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Drums, tags and toast now

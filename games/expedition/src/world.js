@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, CART_T, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf } from './state.js';
+import { REGION_R, RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, CART_T, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -27,41 +27,41 @@ export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], im
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const col = c => new THREE.Color(c);
 const loader = new THREE.TextureLoader();
-function tex(name, repeat, srgb) {
+export function tex(name, repeat, srgb) {
   const t = loader.load(TEX + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.repeat.set(repeat, repeat); return t;
 }
-const pbr = (id, tint, repeat = 1, rough = 1, diffuse = true) => new THREE.MeshStandardMaterial({
+export const pbr = (id, tint, repeat = 1, rough = 1, diffuse = true) => new THREE.MeshStandardMaterial({
   map: diffuse ? tex(id + '_Diffuse.jpg', repeat, true) : null, normalMap: tex(id + '_nor_gl.jpg', repeat), roughnessMap: tex(id + '_Rough.jpg', repeat),
   color: tint, roughness: rough });
 
-function bevBox(w, h, d, b, material) {
+export function bevBox(w, h, d, b, material) {
   const sh = new THREE.Shape(); const x = (w - 2 * b) / 2, y = (d - 2 * b) / 2;
   sh.moveTo(-x, -y); sh.lineTo(x, -y); sh.lineTo(x, y); sh.lineTo(-x, y); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 1 });
   g.rotateX(-Math.PI / 2); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z);
   const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; return m;
 }
-function textPlane(w, h, pw, ph, draw) {
+export function textPlane(w, h, pw, ph, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: t, roughness: .95 }));
   m.userData.redraw = (...a) => { draw(g, w, h, ...a); t.needsUpdate = true; };
   m.receiveShadow = true; return m;
 }
-const carve = (g, txt, x, y, size, align = 'center', fam = FONT_CARVED) => {
+export const carve = (g, txt, x, y, size, align = 'center', fam = FONT_CARVED) => {
   g.font = `${size}px ${fam}`; g.textAlign = align; g.textBaseline = 'middle';
   g.fillStyle = 'rgba(255,250,235,.75)'; g.fillText(txt, x + size * .035, y + size * .035);
   g.fillStyle = PAL.loam; g.fillText(txt, x, y);
 };
 // incised lettering straight into the stone: no plate, just a dark cut with a lit lower lip
-const engrave = (g, txt, x, y, size, fam = FONT_CARVED, wt = '') => {
+export const engrave = (g, txt, x, y, size, fam = FONT_CARVED, wt = '') => {
   g.font = `${wt}${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = 'rgba(255,248,230,.7)'; g.fillText(txt, x + size * .03, y + size * .045);
   g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(txt, x, y);
   g.fillStyle = 'rgba(40,28,18,.55)'; g.fillText(txt, x - size * .012, y - size * .018);
 };
-function stoneLabel(pw, ph) { // a sunk tablet cut into the stone with the word chiselled inside it
+export function stoneLabel(pw, ph) { // a sunk tablet cut into the stone with the word chiselled inside it
   const m = textPlane(512, Math.round(512 * ph / pw), pw, ph, (g, w, h, txt) => { g.clearRect(0, 0, w, h);
     const r = h * .22; g.fillStyle = 'rgba(80,60,40,.3)'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.fill();
     g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.stroke();
@@ -102,14 +102,14 @@ export function makeTag(lines, afford) {
   sp.scale.set(3.1, 1.55, 1); sp.renderOrder = 10; return sp;
 }
 
-const mat = (c, r = .85) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
-const M = { stone: mat('#a9a392'), wood: mat('#7b5a3a'), thatch: mat('#b8923f'), leaf: mat('#4b6238'), wall: mat('#c8bba0'),
+export const mat = (c, r = .85) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+export const M = { stone: mat('#a9a392'), wood: mat('#7b5a3a'), thatch: mat('#b8923f'), leaf: mat('#4b6238'), wall: mat('#c8bba0'),
   body: mat(PAL.loam), scarf: mat(PAL.ochre), skin: mat('#c79a76'), plot: mat('#6e5a36'), crop: mat('#c9a845'),
   limeBox: mat(PAL.limestone, .95), pale: mat('#e6dcc6', .95), ochre: mat(PAL.ochre), dark: mat('#4a3a2a'), lichen: mat(PAL.lichen), blade: mat('#8da05a') };
-const shadowed = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
-const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
-const cyl = (r0, r1, h, m, x = 0, y = 0, z = 0, seg = 6) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); b.position.set(x, y, z); return b; };
-const cone = (r, h, m, x, y, z, seg = 4, ry = Math.PI / 4) => { const b = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), m); b.position.set(x, y, z); b.rotation.y = ry; return b; };
+export const shadowed = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
+export const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
+export const cyl = (r0, r1, h, m, x = 0, y = 0, z = 0, seg = 6) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); b.position.set(x, y, z); return b; };
+export const cone = (r, h, m, x, y, z, seg = 4, ry = Math.PI / 4) => { const b = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), m); b.position.set(x, y, z); b.rotation.y = ry; return b; };
 
 export function makeFarmMini() {
   const g = new THREE.Group(); g.add(box(1.25, .08, 1.25, M.plot, 0, .04, 0));
@@ -157,7 +157,7 @@ function makeHall() {
   const tower = new THREE.Group(); tower.add(cyl(.28, .34, 1.1, M.wall, -.95, .75, -.2, 8), cone(.36, .4, M.ochre, -.95, 1.5, -.2, 8, 0)); g.add(tower);
   g.userData = { wing, tower }; return shadowed(g);
 }
-function makeVillager() {
+export function makeVillager() {
   const g = new THREE.Group(); g.scale.setScalar(1.35); const body = new THREE.Group(); g.add(body);
   const b = new THREE.Mesh(new THREE.ConeGeometry(.17, .4, 8), M.body); b.position.y = .22; body.add(b);
   const sc = new THREE.Mesh(new THREE.TorusGeometry(.1, .035, 6, 10), M.scarf); sc.rotation.x = Math.PI / 2; sc.position.y = .4; body.add(sc);
@@ -168,7 +168,7 @@ function makeVillager() {
   const hit = new THREE.Mesh(new THREE.SphereGeometry(.9, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .3; g.add(hit);
   g.userData = { body, head, tool, carry, hit }; return shadowed(g);
 }
-function makeFlag() {
+export function makeFlag() {
   const g = new THREE.Group(); g.add(cyl(.02, .02, .8, M.wood, 0, .4, 0, 5));
   const p = new THREE.Mesh(new THREE.PlaneGeometry(.34, .2), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide, roughness: .9 }));
   p.geometry.translate(.17, 0, 0); p.position.set(.02, .68, 0); g.add(p); g.userData.cloth = p; return g;
@@ -179,20 +179,20 @@ export function createWorld(canvas, state) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), BG = '#cbbf9e';
-  scene.background = col(BG); scene.fog = new THREE.Fog(BG, 70, 170);
+  const realScene = new THREE.Scene(), scene = new THREE.Group(), BG = '#cbbf9e'; realScene.add(scene); // scene = the tile world (scaled down at the Fold)
+  realScene.background = col(BG); realScene.fog = new THREE.Fog(BG, 70, 170);
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 300);
-  const hemi = new THREE.HemisphereLight('#efe2c6', PAL.slate, 0.75); scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffd9a0', 2.6); scene.add(sun, sun.target); sun.target.position.set(0, 0, CENTER_Z);
+  const hemi = new THREE.HemisphereLight('#efe2c6', PAL.slate, 0.75); realScene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffd9a0', 2.6); realScene.add(sun, sun.target); sun.target.position.set(0, 0, CENTER_Z); let focusZ = CENTER_Z;
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0006;
   const SUNCOL = col('#ffd9a0'), DUSKCOL = col('#ff9a5a'), tmpC = new THREE.Color();
   let sunElev = SUN_ELEV, dusk = 0;
   const applySun = () => {
     const e = (sunElev + (4 - sunElev) * dusk) * Math.PI / 180, a = 235 * Math.PI / 180;
-    sun.position.set(Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, CENTER_Z + Math.cos(e) * Math.cos(a) * 35);
+    sun.position.set(Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, focusZ + Math.cos(e) * Math.cos(a) * 35);
     sun.color.copy(SUNCOL).lerp(DUSKCOL, dusk); sun.intensity = 2.6 - dusk * 1.5; hemi.intensity = .75 - dusk * .35;
-    scene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk); scene.fog.color.copy(scene.background);
+    realScene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk); realScene.fog.color.copy(realScene.background);
   };
   const setSun = e => { sunElev = e; applySun(); };
   const setDusk = d => { dusk = d; applySun(); }; applySun();
@@ -202,7 +202,7 @@ export function createWorld(canvas, state) {
   const PH = PLINTH.cap + strataH.reduce((a, b) => a + b, 0);
   const floorMat = pbr('sandy_gravel_02', '#b3a37f', 40, 1, false);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), floorMat);
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -PH - .02; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -PH - .02; floor.receiveShadow = true; realScene.add(floor);
   const plinth = new THREE.Group(); plinth.position.z = CENTER_Z; scene.add(plinth);
   const capMat = pbr('rock_wall_08', PAL.limestone, .25, .95, false);
   const cap = bevBox(PW + .3, PLINTH.cap, PD + .3, .09, capMat); cap.position.y = -PLINTH.cap / 2; plinth.add(cap);
@@ -233,6 +233,20 @@ export function createWorld(canvas, state) {
       engrave(g, 'EXPEDITION', w / 2, h / 2 + 6, 110); });
     Object.assign(f.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); f.receiveShadow = false; f.renderOrder = 2;
     f.userData.redraw(); f.position.z = .085; title.add(f); title.position.set(0, -1.05, zFront + .01); scene.add(title); }
+  // fold seal: an ochre wax seal pressed into the plinth's front face under the title. Whole until the settlement matures, then it cracks and glows.
+  const SEAL_POS = new THREE.Vector3(0, -2.2, zFront + .06);
+  const sealG = new THREE.Group(); sealG.position.copy(SEAL_POS); scene.add(sealG);
+  const sealMat = new THREE.MeshStandardMaterial({ color: '#b9852f', roughness: .55, emissive: new THREE.Color(PAL.ochre), emissiveIntensity: 0 });
+  { const body = new THREE.Mesh(new THREE.CylinderGeometry(.5, .56, .12, 20), sealMat); body.rotation.x = Math.PI / 2; body.castShadow = body.receiveShadow = true; sealG.add(body); }
+  const sealFace = textPlane(256, 256, .86, .86, (g, w, h, ripe) => { g.clearRect(0, 0, w, h);
+    const ring = (r, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(w / 2, h / 2, r, 0, 7); g.stroke(); };
+    ring(112, 'rgba(255,238,200,.55)', 6); ring(108, 'rgba(70,45,16,.8)', 5); ring(70, 'rgba(70,45,16,.75)', 5); ring(66, 'rgba(255,238,200,.5)', 3);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.strokeStyle = 'rgba(70,45,16,.7)'; g.lineWidth = 6; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * 74, h / 2 + Math.sin(a) * 74); g.lineTo(w / 2 + Math.cos(a) * 104, h / 2 + Math.sin(a) * 104); g.stroke(); }
+    g.fillStyle = 'rgba(70,45,16,.8)'; g.beginPath(); g.arc(w / 2, h / 2, 22, 0, 7); g.fill();
+    if (ripe) { g.strokeStyle = 'rgba(40,24,8,.95)'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2 - 6, 20); g.lineTo(w / 2 + 14, 80); g.lineTo(w / 2 - 12, 130); g.lineTo(w / 2 + 16, 190); g.lineTo(w / 2 + 2, 238); g.stroke();
+      g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2 - 2, 22); g.lineTo(w / 2 + 18, 80); g.lineTo(w / 2 - 8, 130); g.lineTo(w / 2 + 20, 190); g.lineTo(w / 2 + 6, 238); g.stroke(); } });
+  Object.assign(sealFace.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); sealFace.receiveShadow = false; sealFace.renderOrder = 2;
+  sealFace.position.z = .066; sealG.add(sealFace); sealFace.userData.redraw(false); let sealRipe = false, sealTapT = -9;
   const northPlate = textPlane(1024, 128, 7.4, .92, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
@@ -292,7 +306,7 @@ export function createWorld(canvas, state) {
 
   // props per hex
   const props = {}, buildingAnim = {}, nod = {}, treeFall = {}, treeGrow = {};
-  let onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null;
+  let foldF = 0, onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null;
   state.hexes.forEach(h => {
     const p = hexPos(h.q, h.r), g = new THREE.Group(); g.position.set(p.x, TOP, p.z); scene.add(g);
     seed = 31 + h.q * 13 + h.r * 7;
@@ -573,9 +587,9 @@ export function createWorld(canvas, state) {
         if (wait > 0) pos.addScaledVector(dir.clone().setY(0).normalize(), -.12 * Math.sin(Math.min(1, c.t / .45) * Math.PI));
         v.load.visible = true; v.load.material = cargoMat(c.ph === 'out' ? c.cargo : c.pay.res); const ls = c.ph === 'out' ? easeOutBack(load) : 1; v.load.scale.set(ls, Math.max(.001, ls) * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : Math.max(.4, Math.min(1, c.pay.n / 10))), ls); v.load.position.y = .3 + .08 * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : 1); }
       else v.load.visible = false;
-      v.g.visible = moving || visitE < .02; v.g.position.copy(pos); if (moving) { const fa = Math.atan2(dir.x, dir.z); const df = ((fa - v.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.face += df * Math.min(1, dt * 6); v.wheel += dt * 4; }
+      v.g.visible = (moving || visitE < .02) && !foldF; v.g.position.copy(pos); if (moving) { const fa = Math.atan2(dir.x, dir.z); const df = ((fa - v.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.face += df * Math.min(1, dt * 6); v.wheel += dt * 4; }
       v.g.scale.setScalar(CART_S * (1 - .55 * visitE)); v.g.rotation.y = v.face; v.bed.children.forEach(ch => { if (ch.userData.wheel) ch.rotation.x = v.wheel; }); v.bed.position.y = moving ? Math.abs(Math.sin(v.wheel * 2)) * .012 : 0;
-      v.v.visible = moving; if (moving) { const fx = Math.sin(v.face), fz = Math.cos(v.face); v.v.scale.setScalar(1.7 * (1 - .55 * visitE)); v.v.position.set(pos.x + fx * .82 * CART_S * (1 - .55 * visitE), pos.y, pos.z + fz * .82 * CART_S * (1 - .55 * visitE)); v.v.rotation.y = v.face; v.v.position.y += Math.abs(Math.sin(v.wheel * 2)) * .05; v.v.userData.body.rotation.x = .15; v.v.userData.tool.rotation.z = -.2 - .2 * Math.sin(v.wheel * 2); } });
+      v.v.visible = moving && !foldF; if (moving) { const fx = Math.sin(v.face), fz = Math.cos(v.face); v.v.scale.setScalar(1.7 * (1 - .55 * visitE)); v.v.position.set(pos.x + fx * .82 * CART_S * (1 - .55 * visitE), pos.y, pos.z + fz * .82 * CART_S * (1 - .55 * visitE)); v.v.rotation.y = v.face; v.v.position.y += Math.abs(Math.sin(v.wheel * 2)) * .05; v.v.userData.body.rotation.x = .15; v.v.userData.tool.rotation.z = -.2 - .2 * Math.sin(v.wheel * 2); } });
     // chalk lines: grow when first sent, then stay as a worn route
     for (const k in routes) { const R = routes[k], busy = s.carts.some(c => c.to === k && c.ph !== 'idle'), used = R.used || s.routes.some(r => r.to === k);
       if (used && !R.used) { R.used = true; R.k0 = 1; }
@@ -887,7 +901,7 @@ export function createWorld(canvas, state) {
       for (let i = carriers.length - 1; i >= 0; i--) { const c = carriers[i]; if (!s.paused) c.u += dt * 3.2;
         if (c.u >= pathTot) { const f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), c.m.userData.carry.material); scene.add(shadowed(f));
           fliers.push({ m: f, from: c.m.position.clone().setY(c.m.position.y + .8), to: drumWorld(3), t0: t, goods: true }); scene.remove(c.m); carriers.splice(i, 1); continue; }
-        c.m.visible = c.u > 0 && visitE < .5; if (c.u <= 0) { c.m.position.copy(carrierPath[0]); c.m.position.y = TOP; continue; }
+        c.m.visible = c.u > 0 && visitE < .5 && !foldF; if (c.u <= 0) { c.m.position.copy(carrierPath[0]); c.m.position.y = TOP; continue; }
         let d = c.u, j = 0; while (j < pathLen.length - 1 && d > pathLen[j]) { d -= pathLen[j]; j++; }
         const A = carrierPath[j], B = carrierPath[j + 1], e = d / pathLen[j], x = A.x + (B.x - A.x) * e, z = A.z + (B.z - A.z) * e;
         c.m.position.set(x, groundY(z) + Math.abs(Math.sin(c.u * 4.5)) * .05, z); const fa = Math.atan2(B.x - A.x, B.z - A.z), df = ((fa - c.m.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; c.m.rotation.y += df * Math.min(1, dt * 8);
@@ -955,7 +969,7 @@ export function createWorld(canvas, state) {
     });
     for (let i = fliers.length - 1; i >= 0; i--) {
       const f = fliers[i], a = (t - f.t0) / .8;
-      if (a < 0) { f.m.visible = false; continue; } f.m.visible = true;
+      if (a < 0) { f.m.visible = false; continue; } f.m.visible = !foldF;
       if (a >= 1) { scene.remove(f.m); fliers.splice(i, 1); onEvent('land'); continue; }
       const e = easeInOut(a); f.m.position.lerpVectors(f.from, f.to, e); f.m.position.y += Math.sin(a * Math.PI) * 2.2; f.m.rotation.y = a * 6; f.m.scale.setScalar(1 - a * .5);
     }
@@ -990,6 +1004,8 @@ export function createWorld(canvas, state) {
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
     book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.3 + lo * 6.15); book.rotation.x = lo * 0.49; // tilts toward the camera
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device', !!ui.ledger); }
+    foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
+    { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; sealG.scale.setScalar(1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0)); }
     visitE = ui.visit ? ui.visit.e : 0; syncTrade(s, dt, t);
     ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
@@ -1016,5 +1032,17 @@ export function createWorld(canvas, state) {
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  // ---- P3: the Fold. Static rim furniture (plinth, drums, panels, cultures, roads, sundial...) is reparented so it can sink away; the tile world then scales into the region's centre socket.
+  const KT = .42, rimG = new THREE.Group(); scene.add(rimG);
+  { const keep = new Set([...Object.values(inst), ...Object.values(props), hallM, wall, pad, padLabel, rfRoot, ring, surplusG, hintRing, hintVill, lampLight, rimG, ...flags, ...vill, pegs, cargoG]);
+    for (const c of [...scene.children]) if (!keep.has(c)) rimG.add(c); }
+  let foldShown = -1;
+  function setFold(f) { // 0 tile .. 1 region
+    if (f === foldShown) return; foldShown = f;
+    const a = easeInOut(Math.min(1, f / .35)), k = 1 + (KT - 1) * easeInOut(Math.max(0, Math.min(1, (f - .2) / .8)));
+    rimG.position.y = -a * 5; rimG.visible = a < 1; scene.scale.setScalar(k); scene.position.y = 0;
+  }
+  function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
+  const sealTap = t => { sealTapT = t; };
+  return { realScene, SEAL_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
