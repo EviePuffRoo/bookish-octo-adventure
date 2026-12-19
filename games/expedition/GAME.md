@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P2 M6b → playtest
+Status: playtested P2 M6b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -142,6 +142,11 @@ the one they need.
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P2 M6b): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Drums, tags and toast now
+  read inlaid; opening and visit camera ease; carts, balance, order tag and candle show
+  supply. Visit view overcrowded: big carts and villagers cover the TIMBER/BREAD tags, a cart
+  sits over the Waystation, the toast covers the stacks, PRICE cramped. Frame 1 opens low and
+  tilted on RIVER; grain silos fill the sky, map not yet visible.
 - 2026-12-19 (P2 M6): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Opening now starts at
   RIVER; crane shot a good start. Visit view shows prices, order tag, balance and carts, but
   envoy, candle and balance crowd, PRICE label overlaps. Tap response is a translucent toast
