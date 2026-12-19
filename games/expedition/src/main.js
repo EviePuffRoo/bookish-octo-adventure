@@ -30,8 +30,8 @@ function visitRig(k) {
   return { x: C.x, y: .2, z: C.z + 3.9, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 4.6 / t) };
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
-const rcam = { x: 0, z: 1.2, y: .2, pitch: 60, dist: 100, min: 60, max: 125 };
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 13.4 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+const rcam = { x: 0, z: 0, y: .2, pitch: 64, dist: 100, min: 60, max: 125 };
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 12.8 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
 function startFold() {
   if (foldP > 0 || state.scale !== 'tile' || !isMature(state) || visit || ledger || vu > 0) return false;
@@ -78,7 +78,7 @@ canvas.addEventListener('pointermove', e => {
     return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -7, 7); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -5, 8); } }
+    if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -7, 7); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -12, 12); } }
     else if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
@@ -147,7 +147,7 @@ function tap(e) {
   if (screenDist(BELL_POS, e) < TAP_R) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
-  if (screenDist(SUNDIAL_POS, e) < TAP_R) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  if (screenDist(SUNDIAL_POS, e) < TAP_R && screenDist(SUNDIAL_POS, e) <= screenDist(world.SEAL2_POS, e)) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
   { const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0];
     if (th) { const o = th.object.parent.userData.opt, C = world.CULT[cultureSel];
       if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock); sfx.deny(); return; }
@@ -165,7 +165,7 @@ function tap(e) {
       if (car) { world.panelTap(kind, car.to === kind ? 'CARVING ' + c.label + ' ' + Math.round(car.t / car.dur * 100) + '%' : 'CHISEL BUSY', clock); sfx.select(); return; }
       if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
       act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
-  if (screenDist(world.SEAL_POS, e) < TAP_R) { world.sealTap(clock);
+  if (screenDist(world.SEAL_POS, e) < TAP_R || screenDist(world.SEAL2_POS, e) < TAP_R) { world.sealTap(clock);
     if (isMature(state)) { startFold(); return; }
     world.floater('NEEDS ' + matureNeeds(state)[0], new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.deny(); return; }
   { const rf = state.refinery, near = screenDist(world.sitePosV(), e) < 54, hs = pixelToHex(...(g => g ? [g.x, g.z] : [99, 99])(groundHit())), onSite = hexAt(state, hs.q, hs.r)?.site;
@@ -269,11 +269,11 @@ function frame(now) {
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
   applyCam(c);
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
-    ray.setFromCamera(new THREE.Vector2(nx, -.84), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
+    ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
   if (visitId) { ray.setFromCamera(new THREE.Vector2(.3, -.84), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 210 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
-  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 4 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
+  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: isMature(state), status, muted: state.muted });
   renderer.render(world.scene, camera);

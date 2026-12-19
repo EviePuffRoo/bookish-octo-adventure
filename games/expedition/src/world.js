@@ -238,15 +238,21 @@ export function createWorld(canvas, state) {
   const sealG = new THREE.Group(); sealG.position.copy(SEAL_POS); scene.add(sealG);
   const sealMat = new THREE.MeshStandardMaterial({ color: '#b9852f', roughness: .55, emissive: new THREE.Color(PAL.ochre), emissiveIntensity: 0 });
   { const body = new THREE.Mesh(new THREE.CylinderGeometry(.5, .56, .12, 20), sealMat); body.rotation.x = Math.PI / 2; body.castShadow = body.receiveShadow = true; sealG.add(body); }
-  const sealFace = textPlane(256, 256, .86, .86, (g, w, h, ripe) => { g.clearRect(0, 0, w, h);
+  const drawSeal = (g, w, h, ripe) => { g.clearRect(0, 0, w, h);
     const ring = (r, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(w / 2, h / 2, r, 0, 7); g.stroke(); };
     ring(112, 'rgba(255,238,200,.55)', 6); ring(108, 'rgba(70,45,16,.8)', 5); ring(70, 'rgba(70,45,16,.75)', 5); ring(66, 'rgba(255,238,200,.5)', 3);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.strokeStyle = 'rgba(70,45,16,.7)'; g.lineWidth = 6; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * 74, h / 2 + Math.sin(a) * 74); g.lineTo(w / 2 + Math.cos(a) * 104, h / 2 + Math.sin(a) * 104); g.stroke(); }
     g.fillStyle = 'rgba(70,45,16,.8)'; g.beginPath(); g.arc(w / 2, h / 2, 22, 0, 7); g.fill();
     if (ripe) { g.strokeStyle = 'rgba(40,24,8,.95)'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2 - 6, 20); g.lineTo(w / 2 + 14, 80); g.lineTo(w / 2 - 12, 130); g.lineTo(w / 2 + 16, 190); g.lineTo(w / 2 + 2, 238); g.stroke();
-      g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2 - 2, 22); g.lineTo(w / 2 + 18, 80); g.lineTo(w / 2 - 8, 130); g.lineTo(w / 2 + 20, 190); g.lineTo(w / 2 + 6, 238); g.stroke(); } });
+      g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2 - 2, 22); g.lineTo(w / 2 + 18, 80); g.lineTo(w / 2 - 8, 130); g.lineTo(w / 2 + 20, 190); g.lineTo(w / 2 + 6, 238); g.stroke(); } };
+  const sealFace = textPlane(256, 256, .86, .86, drawSeal);
   Object.assign(sealFace.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); sealFace.receiveShadow = false; sealFace.renderOrder = 2;
   sealFace.position.z = .066; sealG.add(sealFace); sealFace.userData.redraw(false); let sealRipe = false, sealTapT = -9;
+  // second seal: lying on the plinth's top rim beside the sundial, so it shows at the default camera
+  const SEAL2_POS = new THREE.Vector3(2.15, .2, 7.15), seal2 = new THREE.Group(); seal2.position.copy(SEAL2_POS); seal2.scale.setScalar(1.45); scene.add(seal2);
+  { const body = new THREE.Mesh(new THREE.CylinderGeometry(.5, .56, .12, 20), sealMat); body.position.y = .06; body.castShadow = body.receiveShadow = true; seal2.add(body); }
+  const seal2Face = textPlane(256, 256, .86, .86, drawSeal); Object.assign(seal2Face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  seal2Face.receiveShadow = false; seal2Face.renderOrder = 2; seal2Face.rotation.x = -Math.PI / 2; seal2Face.position.y = .125; seal2.add(seal2Face); seal2Face.userData.redraw(false);
   const northPlate = textPlane(1024, 128, 7.4, .92, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
@@ -534,7 +540,7 @@ export function createWorld(canvas, state) {
     const same = cid === cargoCid; cargoCid = cid; cargoG.clear(); if (!cid) return; const C = CULT[cid];
     list.forEach((o, i) => { const [dx, z] = STACK_AT[i], g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
       const pile = makePile(o.cargo, o.n); g.add(pile);
-      const tag = makeTablet(1.5, .74); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
+      const tag = makeTablet(1.5, .74); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = false; o.renderOrder = o.renderOrder >= 2 ? 7 : 6; } }); tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
       const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .4, .35); g.add(hit);
       g.userData = { t0: same ? t - 9 : t + i * .07, opt: o, hit, pile }; cargoG.add(g); });
   }
@@ -1004,8 +1010,8 @@ export function createWorld(canvas, state) {
     ledgerOpen += ((ui.ledger ? 1 : 0) - ledgerOpen) * Math.min(1, dt * 7); const lo = easeInOut(Math.min(1, Math.max(0, ledgerOpen)));
     book.position.lerpVectors(LEDGER_POS, ledgerOpenPos, lo); book.scale.setScalar(1.3 + lo * 6.15); book.rotation.x = lo * 0.49; // tilts toward the camera
     page.visible = lo > .02 || true; const ps = (ui.status || '') + (ui.ledger ? '1' : '0'); if (ps !== pageSig) { pageSig = ps; drawPage(ui.status || 'Saved on this device', !!ui.ledger); }
-    foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
-    { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; sealG.scale.setScalar(1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0)); }
+    foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); seal2Face.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
+    { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; const sk = 1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0); sealG.scale.setScalar(sk); seal2.scale.setScalar(1.45 * sk); }
     visitE = ui.visit ? ui.visit.e : 0; syncTrade(s, dt, t);
     ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
@@ -1044,5 +1050,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; };
-  return { realScene, SEAL_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { realScene, SEAL_POS, SEAL2_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

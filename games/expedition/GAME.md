@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M1b (P3 M1 playtest fixes)
+Status: building P3 M1b (seal, region fill, visit fixes)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -115,7 +115,7 @@ the one they need.
   - [x] M6c M6b playtest fixes: (1) declutter the visit view: shrink the foreground cart and villager so they stop covering the cargo stacks and tags; no cart over the Waystation; envoy, balance and candle each get their own space; PRICE stone uncramped; (2) the tap toast smaller and placed clear of the stacks; (3) (human) the opening shot starts further back so the map shows sooner (not low and tilted with grain silos filling the sky).
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
   - [x] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
-  - [ ] M1b P3 M1 playtest fixes: (1) a second fold seal on the top rim beside the sundial, visible and tappable (≥44px) at the default camera; (2) the region view fills portrait, tiles tap-sized (≥64px), idle motion (wind, smoke, walkers on roads); (3) visit view: cargo tags not clipped by the plinth edge, HOME arrow clear of the BAKE-OVEN label. Keep the opening shot as designed (starts at the last culture).
+  - [x] M1b P3 M1 playtest fixes: (1) a second fold seal on the top rim beside the sundial, visible and tappable (≥44px) at the default camera; (2) the region view fills portrait, tiles tap-sized (≥64px), idle motion (wind, smoke, walkers on roads); (3) visit view: cargo tags not clipped by the plinth edge, HOME arrow clear of the BAKE-OVEN label. Keep the opening shot as designed (starts at the last culture).
   - [ ] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play.
   - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform.
   - [ ] M4 playtest fixes; juice and sound for the fold and region.

@@ -29,8 +29,8 @@ export function save() {
 // Extra playtest frames (studio/shot.mjs runs this after 5-tap): fold to the region.
 export async function extra(page, shot) {
   // Leave the river visit with the carved HOME arrow (bottom-left), then fold.
-  const { width: W, height: H } = page.viewportSize();
-  if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * 0.24, H * 0.925); else await page.mouse.click(W * 0.24, H * 0.925);
+  const { width: W, height: H } = page.viewportSize(), HX = W < 600 ? .25 : .15;
+  if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * HX, H * 0.88); else await page.mouse.click(W * HX, H * 0.88);
   await page.waitForTimeout(1800);
   if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
   await page.waitForTimeout(1200); await shot('6-fold');
