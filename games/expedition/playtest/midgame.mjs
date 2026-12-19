@@ -22,6 +22,8 @@ export function save() {
   // One cart mid-road, two free: shot.mjs's start tap lands on a stack and ships one,
   // so the 5-tap frame still has a cart to send.
   play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(7);
+  s.folded = true; // has folded once, so the stance stones stand on the culture plinths
+  s.cultures[0].stance = 'patron'; s.cultures[0].perks = ['shipwrights']; // river: Patron with a perk medallion; hills stays Trade
   s.startView = 'river'; // dev hook: the game opens inside the river visit so frames show it
   return serialize(s);
 }

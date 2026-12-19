@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 import { createRegion } from './region.js';
@@ -117,14 +117,33 @@ function doImport() {
 }
 
 function goHome() { if (!visit) return; visit = null; cultureSel = null; refreshCargo(); sfx.page(); }
+function stackShip(g, C) { const o = g.userData.opt, P = g.position;
+  world.pulseAt(P.x, P.z, clock, '#C8963E', 1.1, P.y + .1);
+  if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock, true); world.stackTap(o.cargo, false, clock); sfx.deny(); return; }
+  act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock, true); sfx.crouch(); refreshCargo(); world.stackTap(o.cargo, true, clock); }
+// a forgiving tap: the stack nearest the finger (within ~120px) lifts, so a visit tap always shows the stack respond
+function nearestStack(e) { let best = null, bd = 120; const v = new THREE.Vector3();
+  for (const g of world.cargoG.children) { v.copy(g.position).setY(g.position.y + .3).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY); if (d < bd) { bd = d; best = g; } }
+  return best; }
+// stance stone: each tap turns it to the next playable face; after a short rest the Reform begins
+let preview = null; const stanceAsk = { cid: null, t: 0 };
+function stoneTap(cid) {
+  const cu = state.cultures.find(c => c.id === cid), C = world.CULT[cid];
+  if (cu.reform) { world.tradeTap('REFORMING TO ' + cu.reform.to.toUpperCase() + ' ' + Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', C.x, C.z, clock, true); sfx.select(); return; }
+  let f = preview && preview.cid === cid ? preview.face : STANCES.indexOf(stanceOf(cu)); do f = (f + 1) % STANCES.length; while (!STANCE_LIVE.includes(STANCES[f]));
+  preview = { cid, face: f }; stanceAsk.cid = cid; stanceAsk.t = 1.5; sfx.select(); world.pulseAt(C.x - .02 * 1.75, C.z + .74 * 1.75, clock, '#C8963E', 1.0, .5);
+  world.tradeTap(STANCES[f] === stanceOf(cu) ? stanceOf(cu).toUpperCase() + ' HOLDS' : STANCES[f].toUpperCase() + ': ' + STANCE_REFORM_T + 's REFORM', C.x, C.z, clock, true); }
+function stanceTick(dt) { if (!preview) return; stanceAsk.t -= dt; if (stanceAsk.t > 0) return;
+  const to = STANCES[preview.face], cid = preview.cid; preview = null;
+  if (canStance(state, cid, to)) { act({ type: 'stance', cid, to }); sfx.stone(); save(); } }
 function visitTap(e) {
   if (vu < .99 || !visit) return;
   if (ray.intersectObject(world.arrowHit, false).length || screenDist(arrowPos(), e) < 56) { world.pulseAt(arrowPos().x, arrowPos().z, clock, '#C8963E', 1.1, .5); goHome(); return; }
   const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0], C = world.CULT[visit];
-  if (th) { const o = th.object.parent.userData.opt, P = th.object.parent.position;
-    world.pulseAt(P.x, P.z, clock, '#C8963E', 1.1, P.y + .1);
-    if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock, true); world.stackTap(o.cargo, false, clock); sfx.deny(); return; }
-    act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock, true); sfx.crouch(); refreshCargo(); world.stackTap(o.cargo, true, clock); return; }
+  if (th) { stackShip(th.object.parent, C); return; }
+  const sh = state.folded ? ray.intersectObjects(world.stoneHits(), false)[0] : null;
+  if (sh) { stoneTap(visit); return; }
+  { const near = nearestStack(e); if (near) { stackShip(near, C); return; } }
   const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
   if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
 }
@@ -272,7 +291,7 @@ const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.char
 let visitId = null, trkSeen = state.region ? state.region.trkN || 0 : 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
-  act({ type: 'tick', dt }); { const n = state.region ? state.region.trkN || 0 : 0; if (n > trkSeen) { sfx.trickle(); } trkSeen = n; }
+  act({ type: 'tick', dt }); stanceTick(dt); { const n = state.region ? state.region.trkN || 0 : 0; if (n > trkSeen) { sfx.trickle(); } trkSeen = n; }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
@@ -300,7 +319,7 @@ function frame(now) {
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }

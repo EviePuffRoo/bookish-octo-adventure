@@ -72,6 +72,7 @@ export const sfx = {
   road() { noise(.3, 1100, .6, .14); noise(.25, 700, .8, .1, .18); tone(180, .12, 'triangle', .14, .06, 120); tone(240, .1, 'triangle', .1, .22, 160); },
   lift() { noise(.25, 650, .7, .12); tone(300, .2, 'triangle', .1, 0, 200); },
   tablet() { tone(190, .22, 'triangle', .12, 0, 260); noise(.15, 500, .8, .08); },
+  stone() { noise(.22, 380, .8, .16); tone(110, .22, 'triangle', .14, 0, 80); noise(.06, 2400, 2, .06, .2); },
   trickle() { tone(1500, .12, 'sine', .04); tone(1000, .1, 'sine', .03, .06); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

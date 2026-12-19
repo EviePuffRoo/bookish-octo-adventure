@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 10;
+export const VERSION = 11;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -38,10 +38,17 @@ export const PRICE_CUT = 0.1, PRICE_FLOOR = 0.4, PRICE_REC = 0.1 / 60, ORDER_EVE
 export const STAGES = { food: ['orchards', 'bakeries', 'market town'], wood: ['carpenters', 'shipwrights'], stone: ['towers', 'walls'] };
 export const priceOf = (cu, cargo) => (cu && cu.price && cu.price[cargo] != null) ? cu.price[cargo] : 1;
 export const unitValue = (cargo, n) => n * (cargo === 'goods' ? 3 : 1);
-export const payFor = (s, cid, cargo, n) => Math.max(1, Math.round(unitValue(cargo, n) * priceOf(s.cultures.find(c => c.id === cid), cargo)));
+export const payFor = (s, cid, cargo, n) => { const cu = s.cultures.find(c => c.id === cid); return Math.max(1, Math.round(unitValue(cargo, n) * priceOf(cu, cargo) * (stanceOf(cu) === 'patron' ? PATRON_PAY : 1))); };
+// P4a stances: each culture holds one stance after the first fold. Changing it is a Reform (60s, nothing lost). M1 plays Trade and Patron.
+export const STANCES = ['trade', 'teach', 'spy', 'patron', 'garrison'], STANCE_LIVE = ['trade', 'patron'], STANCE_REFORM_T = 60, PATRON_PAY = 0.5, PATRON_DRIFT = 2, PERK_AT = { food: 'market', wood: 'shipwrights', stone: 'walls' };
+export const PERKS = { market: { label: 'MARKET TOWN', note: 'orders +25%' }, shipwrights: { label: 'SHIPWRIGHTS', note: 'carts 2s faster' }, walls: { label: 'WALLS', note: 'garrison +2' } };
+export const stanceOf = cu => (cu && cu.stance) || 'trade';
+export const hasPerk = (cu, p) => !!cu && !!cu.perks && cu.perks.includes(p);
+export const cartT = (s, cid) => CART_T - (hasPerk(s.cultures.find(c => c.id === cid), 'shipwrights') ? 2 : 0);
+export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && stanceOf(cu) !== to && !cu.reform; };
 export const stageOf = (track, v) => Math.min(STAGES[track].length, DRIFT_AT.filter(a => v >= a).length);
 const nextRng = s => { s.rng = (s.rng * 16807) % 2147483647; return s.rng / 2147483647; };
-const mkCulture = id => ({ id, tracks: { food: 0, wood: 0, stone: 0 }, stages: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null, ot: 0, bow: null });
+const mkCulture = id => ({ id, stance: 'trade', reform: null, perks: [], tracks: { food: 0, wood: 0, stone: 0 }, stages: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null, ot: 0, bow: null });
 const mkCart = id => ({ id, to: null, cargo: null, qty: 0, t: 0, ph: 'idle', pay: null });
 const freshTrade = () => ({ carts: [mkCart(0)], routes: [], rng: 48271, cultures: Object.keys(CULTURES).map(mkCulture) });
 const isSite = h => h.q === SITE.q && h.r === SITE.r;
@@ -93,7 +100,7 @@ export function newState() {
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
-const GLOBAL = ['version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures'];
+const GLOBAL = ['folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -177,6 +184,7 @@ export function deserialize(str) {
     if (s.version < 7) { s.rng = 48271; for (const c of s.cultures) Object.assign(c, { stages: { food: stageOf('food', c.tracks.food), wood: stageOf('wood', c.tracks.wood), stone: stageOf('stone', c.tracks.stone) }, price: {}, order: null, ot: 0, bow: null }); }
     if (s.version < 8) { s.scale = 'tile'; s.active = 0; s.region = freshRegion(); }
     if (s.version < 9) { s.settlements = [null]; s.region.store = { goods: 0, timber: 0, stone: 0 }; s.region.xfer = 0; }
+    if (s.version < 11) { s.folded = s.scale === 'region' || !!(s.region && s.region.roads && s.region.roads.length) || s.settlements.length > 1; for (const c of s.cultures) Object.assign(c, { stance: 'trade', reform: null, perks: [] }); }
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
@@ -257,13 +265,13 @@ export function step(state, action) {
     const c = idleCart(s), n = Math.min(CART_CAP, cargoAvail(s, action.cargo));
     if (action.cargo === 'goods') s.refinery.goods -= n; else s.stock[action.cargo] -= n;
     const cu = s.cultures.find(x => x.id === action.cid), pm = priceOf(cu, action.cargo); cu.price[action.cargo] = Math.max(PRICE_FLOOR, Math.round((pm - PRICE_CUT) * 100) / 100);
-    Object.assign(c, { to: action.cid, cargo: action.cargo, qty: n, t: 0, ph: 'out', pay: { res: payRes(s, action.cid), n: Math.max(1, Math.round(unitValue(action.cargo, n) * pm)), bonus: 0 }, res: cargoRes(s, action.cargo), t0: s.time });
+    Object.assign(c, { to: action.cid, cargo: action.cargo, qty: n, t: 0, ph: 'out', pay: { res: payRes(s, action.cid), n: Math.max(1, Math.round(unitValue(action.cargo, n) * pm * (stanceOf(cu) === 'patron' ? PATRON_PAY : 1))), bonus: 0 }, res: cargoRes(s, action.cargo), t0: s.time });
   } else if (action.type === 'waystation') {
     if (!canWaystation(s)) return s;
     pay(s, WAYSTATION); s.carts.push(mkCart(s.carts.length));
   } else if (action.type === 'fold') {
     if (s.scale !== 'tile' || !canFold(s)) return s;
-    swapTo(s, 0); s.scale = 'region'; syncRoads(s);
+    swapTo(s, 0); s.scale = 'region'; s.folded = true; syncRoads(s);
   } else if (action.type === 'unfold') {
     if (s.scale !== 'region') return s;
     s.scale = 'tile';
@@ -289,6 +297,9 @@ export function step(state, action) {
     const o = s.settlements[sid], st = s.region.store; if (!o) return s;
     st.timber += o.stock.timber + o.surplus.timber; st.stone += o.stock.stone + o.surplus.stone; st.goods += o.refinery.goods;
     Object.assign(o, { dormant: true, stock: { grain: 0, timber: 0, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, adj: { ref: 0, yld: 0 } }); o.refinery.goods = 0; tl.reseed = RESEED_T;
+  } else if (action.type === 'stance') { // Reform: the culture grinds to a new stance over 60s; the old one holds until then
+    if (!canStance(s, action.cid, action.to)) return s;
+    s.cultures.find(c => c.id === action.cid).reform = { to: action.to, t: 0 };
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -319,6 +330,9 @@ export function step(state, action) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       for (const t of ['food', 'wood', 'stone']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone;
+      if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] });
+      if (cu.reform) { cu.reform.t += dt; if (cu.reform.t >= STANCE_REFORM_T) { cu.stance = cu.reform.to; cu.reform = null; } }
+      if (cu.stance === 'patron') for (const t of ['food', 'wood', 'stone']) if (cu.stages[t] >= STAGES[t].length && !cu.perks.includes(PERK_AT[t])) cu.perks.push(PERK_AT[t]);
       const o = cu.order;
       if (o) { if (o.done) { o.done -= dt; if (o.done <= 0) cu.order = null; } else { o.t += dt; if (o.t >= ORDER_LIFE) { cu.order = null; cu.bow = { kind: 'lapsed', t: s.time }; } } }
       cu.ot += dt;
@@ -326,9 +340,10 @@ export function step(state, action) {
     }
     for (const c of s.carts) if (c.ph !== 'idle') {
       c.t += dt;
-      if (c.t >= CART_T && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty;
-        if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { const b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } } }
-      else if (c.t >= CART_T) {
+      const ct = cartT(s, c.to);
+      if (c.t >= ct && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty * (stanceOf(cu) === 'patron' ? PATRON_DRIFT : 1);
+        if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { const b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS * (hasPerk(cu, 'market') ? 1.25 : 1) * (stanceOf(cu) === 'patron' ? PATRON_PAY : 1)); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } } }
+      else if (c.t >= ct) {
         add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift(); if (s.region && s.region.roads.length) syncRoads(s);
         Object.assign(c, mkCart(c.id));
       }
