@@ -24,6 +24,7 @@ export function save() {
   play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(7);
   s.folded = true; // has folded once, so the stance stones stand on the culture plinths
   s.cultures[0].stance = 'patron'; s.cultures[0].perks = ['shipwrights']; // river: Patron with a perk medallion; hills stays Trade
+  s.cultures[1].stance = 'teach'; s.blueprints = 3; s.teachAcc = 12; s.upgrades = ['vaults']; // hills: Teach, with scrolls in the rack and one upgrade carved
   s.startView = 'river'; // dev hook: the game opens inside the river visit so frames show it
   return serialize(s);
 }
@@ -33,10 +34,15 @@ export async function extra(page, shot, motion = async () => {}) {
   // P4a: start a stance Reform on the river (Patron -> Trade) so a frame shows the Reform ring.
   await page.evaluate(() => window.__game.act({ type: 'stance', cid: 'river', to: 'trade' }));
   await page.waitForTimeout(1500); await shot('5b-stance');
+  // P4a M2: the river turns Spy (foresight board, cloaked figure, a stolen scroll)
+  await page.evaluate(() => { const c = window.__game.state.cultures[0]; c.reform = null; c.stance = 'spy'; c.stolen = ['watermill']; c.price = { grain: .8 }; });
+  await page.waitForTimeout(1500); await shot('5c-spy');
   // Leave the river visit with the carved HOME arrow (bottom-left), then fold.
   const { width: W, height: H } = page.viewportSize(), HX = W < 600 ? .25 : .15;
   if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * HX, H * 0.88); else await page.mouse.click(W * HX, H * 0.88);
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(1800); await shot('5d-rack');
+  await page.evaluate(() => window.__game.setBp(true)); await page.waitForTimeout(1200); await shot('5e-blueprints');
+  await page.evaluate(() => window.__game.setBp(false)); await page.waitForTimeout(800);
   if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');

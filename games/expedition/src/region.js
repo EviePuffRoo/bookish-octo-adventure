@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 const FONT_NUM_R = FONT_NUM;
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox } from './world.js';
-import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, settlementOf, ROAD_COST, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
+import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
 const SQ3 = Math.sqrt(3), TOPR = .35, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -143,7 +143,7 @@ export function createRegion(world, state) {
   let tabSig = '', selTl = null, tabT = -9, tabMode = 'found';
   function drawTablet(s, mode) { const g = tabC.getContext('2d'), st = s.region.store; g.clearRect(0, 0, 768, 440);
     if (mode === 'lift') { slabCard(g, 8, 150, 752, 280, 34, true); engrave(g, 'LIFT ROAD', 384, 258, 112); engrave(g, 'REFUND ' + ROAD_COST.stone + ' STONE', 384, 360, 62); tabTx.needsUpdate = true; return; }
-    const full = foundedCount(s) >= MAX_FOUNDED, ok = !full && (st.goods || 0) >= FOUND.goods && (st.timber || 0) >= FOUND.timber, rok = roadOk(s);
+    const full = foundedCount(s) >= maxFounded(s), ok = !full && (st.goods || 0) >= FOUND.goods && (st.timber || 0) >= FOUND.timber, rok = roadOk(s);
     slabCard(g, 8, 8, 752, 284, 34, ok); g.globalAlpha = ok ? 1 : .8; engrave(g, full ? 'REGION FULL' : 'FOUND', 384, 80, 100);
     if (!full) { engrave(g, `GOODS ${st.goods || 0}/${FOUND.goods}`, 384, 166, 60); engrave(g, `TIMBER ${st.timber || 0}/${FOUND.timber}`, 384, 228, 60); } g.globalAlpha = 1;
     slabCard(g, 8, 304, 752, 128, 30, rok); g.globalAlpha = rok ? 1 : .8; engrave(g, `ROAD  STONE ${st.stone || 0}/${ROAD_COST.stone}`, 384, 370, 62); g.globalAlpha = 1; tabTx.needsUpdate = true; }

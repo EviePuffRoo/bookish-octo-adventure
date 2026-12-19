@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P4a M2 (Teach, Spy, stance labels)
+Status: building P4a M2 → playtest
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -125,7 +125,7 @@ the one they need.
 - **P4a Stances**: a stance per culture; Teach blueprints, Spy, Patron perks, Garrison strength (stances.md).
   - [x] M1 stance stones per culture; stance Reform (60s); Trade and Patron (drift ×2, top-stage perks); save migration. Plus P3 carry-overs: WAYSTATION inside the frame in the opening shot and clear of RIVER in the visit view; visit tap shows the stack lift, not just a toast.
   - [x] M1b P4a M1 playtest fixes: (1) the stance stone large (≥64px), readable and tappable in the visit view, its current face and the Patron laurel band visible in the 4-midgame frame; a visible response to a stance change (stone turns, Reform ring); (2) WAYSTATION card off the RIVER plaque and the cargo tags; PRICE readable. Region sand bands and drums accepted as is (human).
-  - [ ] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints. Plus M1b playtest fixes: (1) a carved plaque under the stance stone naming the stance (TRADE, TEACH, SPY, PATRON) with one carved effect line (e.g. "HALF PAY · DRIFT ×2") (human); (2) give the stone its own space in the visit view, clear of PRICE and TIMBER; (3) WAYSTATION clear of the road in the visit view and of the RIVER label in frame 1.
+  - [x] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints. Plus M1b playtest fixes: (1) a carved plaque under the stance stone naming the stance (TRADE, TEACH, SPY, PATRON) with one carved effect line (e.g. "HALF PAY · DRIFT ×2") (human); (2) give the stone its own space in the visit view, clear of PRICE and TIMBER; (3) WAYSTATION clear of the road in the visit view and of the RIVER label in frame 1.
   - [ ] M3 Garrison strength from food in the last 5 minutes, shown in-world.
   - [ ] M4 playtest fixes; juice and sound for stances.
 - **P4b Rival**: a third power contests tiles and stalls roads; fights auto-resolve against garrisons. Needs /pitch.
@@ -275,3 +275,4 @@ the one they need.
   frame map to fill portrait; strata, bevels, PBR (M2) and visible action feedback.
 - 
 - [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4. **Resolved (human): in M3 founding and store links need roads, one shared culture state, and a dissolve for the centre-tile swap.**
+- [builder] P4a M2: "builds 2x faster" (scaffolds) has nothing to speed up because buildings are instant, so it halves forest-clearing and razing time instead. Twin ovens adds a second oven chimney and paving lifts road level to 2; the other upgrades change numbers only (no new map prop). Spy steals the culture it is delivering to, every 5th Spy cart overall; the Surveyor, water mill (+1 cart) and terraces (+10%) are live. -> confirm, or name a better target for scaffolds and more map changes.

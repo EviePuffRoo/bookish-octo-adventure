@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { REGION_R, RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, cartT, STANCES, STANCE_LIVE, STANCE_REFORM_T, stanceOf, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf } from './state.js';
+import { REGION_R, RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, cartT, STANCES, STANCE_LIVE, STANCE_REFORM_T, stanceOf, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf, hasUp, maxCarts, UPGRADES, upgradeList, canBuyUp, homeCharter, STEAL, SPY_EVERY, BP_EVERY, caps } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -22,6 +22,8 @@ export const SLAB = { x: 0, y: 0.86, z: 10.5, w: 8.8, h: 2.4, tilt: 50 * Math.PI
 export const LEDGER_POS = new THREE.Vector3(-4.2, 0.2, 7.0), SUNDIAL_POS = new THREE.Vector3(4.2, 0.2, 7.0), BELL_POS = new THREE.Vector3(4.55, 0.2, -4.35);
 export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
+export const BP = { w: 1024, h: 700, rect: i => [40 + (i % 2) * 492, 150 + Math.floor(i / 2) * 260, 452, 240] }; // blueprint panel (canvas px), shared with main for hit-testing
+export const RACK_POS = new THREE.Vector3(-4.6, .2, 4.1);
 export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
 
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -432,7 +434,8 @@ export function createWorld(canvas, state) {
     g.add(box(1.15, .5, 1.0, M.wall, 0, .37, 0)); const dome = new THREE.Mesh(new THREE.SphereGeometry(.62, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), clay); dome.position.set(0, .62, 0); dome.scale.y = .85; g.add(dome);
     g.add(box(.38, .34, .06, M.dark, 0, .42, .52), cyl(.19, .15, 1.45, M.stone, .0, 1.5, -.1, 8), cyl(.23, .23, .1, M.ochre, 0, 2.2, -.1, 8), box(.9, .06, .5, M.wood, .2, .95, .75));
     const smoke = []; for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), new THREE.MeshStandardMaterial({ color: '#e9e2d2', transparent: true, roughness: 1, depthWrite: false })); p.userData.ph = i / 6; g.add(p); smoke.push(p); }
-    g.userData = { smoke, top: V3(0, 2.25, -.1) }; rfs.granary = shadowed(g); smoke.forEach(p => { p.castShadow = false; }); }
+    const ch2 = new THREE.Group(); ch2.add(cyl(.15, .12, 1.1, M.stone, .42, 1.35, .3, 8), cyl(.19, .19, .08, M.ochre, .42, 1.93, .3, 8)); ch2.visible = false; g.add(ch2);
+    g.userData = { smoke, ch2, top: V3(0, 2.25, -.1) }; rfs.granary = shadowed(g); smoke.forEach(p => { p.castShadow = false; }); }
   { const g = new THREE.Group(); // saw-pit: two A-frames over a pit, a log on trestles, a pit saw that rises and falls
     for (const z of [-.42, .42]) { g.add(beam(V3(-.7, .1, z), V3(0, RF_H - .03, z), .06, M.wood), beam(V3(.7, .1, z), V3(0, RF_H - .03, z), .06, M.wood), beam(V3(-.38, .98, z), V3(.38, .98, z), .05, M.wood)); }
     g.add(beam(V3(0, RF_H, -.5), V3(0, RF_H, .5), .06, M.wood), box(1.5, .1, .5, M.dark, 0, .06, 0));
@@ -479,16 +482,16 @@ export function createWorld(canvas, state) {
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.02, .02, .7); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.08, .02, .3); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
   Object.keys(CULT).forEach(makeCulture);
   // waystation pad on the forecourt: tap to add a cart (max 3), sheds appear as carts are added
-  const wsLabel = textPlane(768, 256, 4.6, 1.533, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-    engrave(g, 'WAYSTATION', w / 2, 76, 112); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + MAX_CARTS : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
+  const wsLabel = textPlane(768, 256, 3.6, 1.2, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+    engrave(g, 'WAYSTATION', w / 2, 76, 112); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + st.max : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
     g.font = `700 100px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 184, w - 40); });
-  wsLabel.rotation.x = -.95; wsLabel.scale.setScalar(.98); wsLabel.position.set(DEPOT.x, .62, DEPOT.z - .12); scene.add(wsLabel); let wsSig = '', wsDx = 0;
+  wsLabel.rotation.x = -1.2; wsLabel.scale.setScalar(.95); wsLabel.position.set(DEPOT.x, .42, DEPOT.z - .1); scene.add(wsLabel); let wsSig = '', wsDx = 0;
   const wsHit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 2.0), new THREE.MeshBasicMaterial({ visible: false })); wsHit.position.set(DEPOT.x, .5, DEPOT.z - .1); wsHit.userData.waystation = true; scene.add(wsHit);
   const sheds = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 3.5, 0, -7.45);
     g.add(box(.9, .1, .7, M.stone, 0, .05, 0), box(.1, .6, .1, M.wood, -.38, .4, -.28), box(.1, .6, .1, M.wood, .38, .4, -.28), box(.1, .6, .1, M.wood, -.38, .4, .28), box(.1, .6, .1, M.wood, .38, .4, .28), cone(.75, .32, M.thatch, 0, .86, 0, 4, Math.PI / 4));
@@ -576,7 +579,7 @@ export function createWorld(canvas, state) {
   const arrowHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, .6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); arrowHit.position.y = .1; arrow.add(arrowHit);
   function setArrow(x, z, size, a, t) { arrow.visible = a > .01; if (!arrow.visible) return; const e = Math.max(.001, easeOutBack(Math.min(1, a)));
     arrow.position.set(x, .5, z + (1 - Math.min(1, a)) * 1.6 * size + Math.sin(t * 2.6) * .06 * size); arrow.scale.setScalar(size * e); }
-  let cultureSelV = null, visitE = 0;
+  let cultureSelV = null, visitE = 0, visitK = null;
   const nowToast = t => { const age = t - toastT; toast.visible = age >= 0 && age < 2.3; if (!toast.visible) return;
     const rise = easeOutBack(Math.min(1, age / .3)), sink = age > 1.8 ? easeInOut((age - 1.8) / .5) : 0, f = Math.max(.001, rise * (1 - sink)), sc = toastScreen ? toastS : 1.15;
     toast.scale.setScalar(sc * f); toast.position.copy(toastScreen ? toastA : toastW); toast.position.y += (1 - Math.min(1, rise)) * -.3 * sc; toast.rotation.x = toastScreen ? toastTilt : .35; }
@@ -586,12 +589,14 @@ export function createWorld(canvas, state) {
       u.flag.userData.cloth.rotation.y = Math.sin(t * 2.4 + ph) * .4; u.v.userData.tool.rotation.z = -.2 + Math.sin(t * 1.6 + ph) * .15; u.v.userData.body.rotation.x = Math.sin(t * 1.1 + ph) * .05; u.v.rotation.y = Math.sin(t * .5 + ph) * .7 + Math.PI * .6;
       u.v.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * .02; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
     // waystation label and sheds
-    const st = { n: s.carts.length, full: s.carts.length >= MAX_CARTS, ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
-    { const sc = .98 * (1 - .5 * visitE); wsLabel.scale.setScalar(sc * (1 - .12 * visitE)); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .85 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
-      const hw = 2.3 * sc, lim = .9, P = x => V3(x, .9, DEPOT.z).project(camera).x; let dx = 0; const edgeR = P(DEPOT.x + hw), edgeL = P(DEPOT.x - hw);
+    const st = { n: s.carts.length, max: maxCarts(s), full: s.carts.length >= maxCarts(s), ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
+    { const sc = .98 * (1 - .5 * visitE); wsLabel.scale.setScalar(sc * (1 - .12 * visitE)); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .1 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
+      const hw = 1.8 * sc, lim = .9, P = x => V3(x, .9, DEPOT.z).project(camera).x; let dx = 0; const edgeR = P(DEPOT.x + hw), edgeL = P(DEPOT.x - hw);
       if (edgeR > lim) dx = -(edgeR - lim) / Math.max(.01, edgeR - P(DEPOT.x + hw - 1));
       else if (edgeL < -lim) dx = (-lim - edgeL) / Math.max(.01, P(DEPOT.x - hw + 1) - edgeL);
-      wsDx += (dx - wsDx) * Math.min(1, dt * 8); if (Math.abs(dx - wsDx) < .002) wsDx = dx; wsLabel.position.x = DEPOT.x + wsDx; }
+      wsDx += (dx - wsDx) * Math.min(1, dt * 8); if (Math.abs(dx - wsDx) < .002) wsDx = dx;
+      // in a visit it parks on the inner side of the forecourt, off the visited culture's road
+      const tgt = visitK === 'river' ? CULT.river.x + 1.7 : visitK === 'hills' ? CULT.hills.x - 1.7 : DEPOT.x + wsDx; wsLabel.position.x = (DEPOT.x + wsDx) + (tgt - (DEPOT.x + wsDx)) * visitE; }
     sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on && visitE < .5;
       const a = Math.min(1, (t - sh.t0) / .9); sh.g.scale.set(1, Math.max(.001, easeOutBack(a)), 1); });
     // carts
@@ -601,15 +606,15 @@ export function createWorld(canvas, state) {
         if (synced) { if (c.ph === 'out') { v.t0 = t; onEvent('cartgo'); const R = routes[c.to]; if (!R.used || R.k0 < .05) R.t0 = t; R.used = true; onEvent('crouch'); }
           if (v.ph === 'out' && c.ph === 'back') { const C = CULT[v.to]; floater('+' + v.qty + ' ' + (v.cargo === 'goods' ? 'GOODS' : v.cargo.toUpperCase()), V3(C.x, 2.2, C.z + .6), t); const fm = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), cargoMat(v.cargo)); scene.add(shadowed(fm)); fliers.push({ m: fm, from: v.v.position.clone().setY(1), to: V3(C.x, .6, C.z), t0: t, goods: false }); onEvent('land'); }
           if (v.ph === 'out' && c.ph === 'back') onEvent('coin');
-          if (v.ph === 'back' && c.ph === 'idle') { const rs = v.pay.res, k = ['grain', 'timber', 'stone'].indexOf(rs); floater('+' + v.pay.n + ' ' + rs.toUpperCase(), V3(pk.x, 1.4, pk.z - .2), t, PAL.loam, true);
-            for (let n = 0; n < Math.min(4, v.pay.n); n++) { const fm = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), cargoMat(rs)); scene.add(shadowed(fm)); fliers.push({ m: fm, from: pk.clone().setY(.9), to: drumWorld(k), t0: t + n * .12 }); } onEvent('gather', rs); } }
+          if (v.ph === 'back' && c.ph === 'idle') { const rs = v.pay.res, k = ['grain', 'timber', 'stone'].indexOf(rs); if (v.pay.n > 0) floater('+' + v.pay.n + ' ' + rs.toUpperCase(), V3(pk.x, 1.4, pk.z - .2), t, PAL.loam, true);
+            for (let n = 0; n < Math.min(4, v.pay.n); n++) { const fm = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), cargoMat(rs)); scene.add(shadowed(fm)); fliers.push({ m: fm, from: pk.clone().setY(.9), to: drumWorld(k), t0: t + n * .12 }); } if (v.pay.n > 0) onEvent('gather', rs); } }
         v.ph = c.ph; }
       if (c.ph !== 'idle') { v.to = c.to; v.cargo = c.cargo; v.qty = c.qty; v.pay = c.pay; }
       if (c.ph === 'out' || c.ph === 'back') { const u = Math.min(1, c.t / cartT(s, c.to)), e = u * u * (3 - 2 * u), fr = c.ph === 'out' ? e : 1 - e, load = Math.min(1, (t - v.t0) / .5);
         pos = routePoint(c.to, fr); pos.y += 0; const a = routePoint(c.to, Math.max(0, fr - .01)), b = routePoint(c.to, Math.min(1, fr + .01)); dir = new THREE.Vector3().subVectors(c.ph === 'out' ? b : a, c.ph === 'out' ? a : b); moving = true;
         const wait = c.ph === 'out' ? Math.max(0, 1 - Math.min(1, (c.t) / .45)) : 0; // anticipation: rocks back before rolling
         if (wait > 0) pos.addScaledVector(dir.clone().setY(0).normalize(), -.12 * Math.sin(Math.min(1, c.t / .45) * Math.PI));
-        v.load.visible = true; v.load.material = cargoMat(c.ph === 'out' ? c.cargo : c.pay.res); const ls = c.ph === 'out' ? easeOutBack(load) : 1; v.load.scale.set(ls, Math.max(.001, ls) * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : Math.max(.4, Math.min(1, c.pay.n / 10))), ls); v.load.position.y = .3 + .08 * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : 1); }
+        v.load.visible = c.ph === 'out' || c.pay.n > 0; v.load.material = cargoMat(c.ph === 'out' ? c.cargo : c.pay.res); const ls = c.ph === 'out' ? easeOutBack(load) : 1; v.load.scale.set(ls, Math.max(.001, ls) * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : Math.max(.4, Math.min(1, c.pay.n / 10))), ls); v.load.position.y = .3 + .08 * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : 1); }
       else v.load.visible = false;
       v.g.visible = (moving || visitE < .02) && !foldF; v.g.position.copy(pos); if (moving) { const fa = Math.atan2(dir.x, dir.z); const df = ((fa - v.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.face += df * Math.min(1, dt * 6); v.wheel += dt * 4; }
       v.g.scale.setScalar(CART_S * (1 - .55 * visitE)); v.g.rotation.y = v.face; v.bed.children.forEach(ch => { if (ch.userData.wheel) ch.rotation.x = v.wheel; }); v.bed.position.y = moving ? Math.abs(Math.sin(v.wheel * 2)) * .012 : 0;
@@ -650,7 +655,7 @@ export function createWorld(canvas, state) {
   for (const k in CULT) {
     const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
     // brass balance on the plinth rim
-    const bal = new THREE.Group(); bal.position.set(side * .74, 0, .0); bal.scale.setScalar(1.15);
+    const bal = new THREE.Group(); bal.position.set(side * .8, 0, -.6); bal.scale.setScalar(1.15);
     bal.add(cyl(.05, .07, .06, brass, 0, .03, 0, 8), cyl(.018, .018, .62, brass, 0, .33, 0, 6), cone(.04, .06, brass, 0, .66, 0, 6, 0));
     const beam = new THREE.Group(); beam.position.y = .6; beam.add(box(.74, .028, .028, brass, 0, 0, 0));
     const pans = [-1, 1].map(sx => { const pg = new THREE.Group(); pg.position.set(sx * .36, -.02, 0); for (const a of [-1, 1]) { const ch = cyl(.004, .004, .26, brass, a * .08, -.13, 0, 3); ch.rotation.z = -a * .3; pg.add(ch); }
@@ -659,12 +664,12 @@ export function createWorld(canvas, state) {
     bal.add(beam); g.add(shadowed(bal)); E.bal = bal; E.beam = beam; E.pans = pans; E.heap = heap; E.tilt = 0;
     // envoy with a cargo miniature and a candle that burns down over 3 minutes
     const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev); const sd = -side;
-    const candle = new THREE.Group(); candle.position.set(sd * .98, 0, -.2); candle.scale.setScalar(1.15); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
+    const candle = new THREE.Group(); candle.position.set(sd * 1.0, 0, -.55); candle.scale.setScalar(1.15); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
     const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); g.add(shadowed(candle));
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
     // the order, cut in a leaning stone tablet in front of the envoy
-    const tab = makeTablet(.95, .56); tab.position.set(sd * .62, .14, .64); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
-    env.position.set(sd * .3, 0, -.2); env.visible = false; g.add(shadowed(env));
+    const tab = makeTablet(.9, .54); tab.position.set(sd * 1.0, .14, .3); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
+    env.position.set(sd * .55, 0, -.65); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
     for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
@@ -718,9 +723,10 @@ export function createWorld(canvas, state) {
   { const g = stoneCv.getContext('2d'); g.fillStyle = '#d6c8a9'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(60,44,30,.7)'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 244, 0, Math.PI * 2); g.stroke(); g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(256, 259, 238, 0, Math.PI * 2); g.stroke();
     STANCES.forEach((k, i) => { const phi = (i + .5) * Math.PI * 2 / 5; g.save(); g.translate(256 + Math.sin(phi) * 138, 256 + Math.cos(phi) * 138); g.rotate(-phi); drawGlyph(g, k, 0, 0, 150, !STANCE_LIVE.includes(k)); g.restore(); }); stoneTex.needsUpdate = true; }
   const sideTex = STANCES.map(k => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#cdbf9f'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,44,30,.6)'; g.lineWidth = 4; g.strokeRect(5, 5, 118, 118); drawGlyph(g, k, 64, 64, 92, !STANCE_LIVE.includes(k)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
-  const STONE_R = .26, STONE_H = .34, STONE_AT = { x: 0, z: .3 }, STONE_SC = 1.5;
+  const STONE_R = .26, STONE_H = .34, STONE_AT = { x: 0, z: -.15 }, STONE_SC = 1.5, PLAQUE_Z = .72;
+  const EFFECT = { trade: 'FULL PAY', teach: 'NO PAY · BLUEPRINTS', spy: 'HALF PAY · FORESIGHT', patron: 'HALF PAY · DRIFT ×2', garrison: 'PAYS NOTHING' };
   const laurelMat = mat('#6f8250', .8), medalMat = mat(PAL.ochre, .5); medalMat.metalness = .3;
-  const stones = {};
+  const stones = {}, side2 = id => id === 'river' ? -1 : 1;
   for (const k in CULT) { const cv = cultureViews[k].g, root = new THREE.Group(); root.position.set(STONE_AT.x, 0, STONE_AT.z); cv.add(root);
     const drum = new THREE.Group(); root.add(drum);
     drum.add(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(STONE_R, STONE_R, STONE_H, 5), M.limeBox)));
@@ -739,7 +745,19 @@ export function createWorld(canvas, state) {
     const wreath = new THREE.Group(), wg = new THREE.TorusGeometry(STONE_R * 1.4, .03, 5, 36); wg.rotateX(Math.PI / 2); wreath.add(new THREE.Mesh(wg, laurelMat));
     const wl = new THREE.InstancedMesh(new THREE.ConeGeometry(.05, .16, 4), laurelMat, 24); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; dm.position.set(Math.cos(a) * STONE_R * 1.4, .02, Math.sin(a) * STONE_R * 1.4); dm.rotation.set(Math.PI / 2, 0, 0); dm.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -a + (i % 2 ? .6 : -.6)); dm.updateMatrix(); wl.setMatrixAt(i, dm.matrix); }
     wreath.add(wl); wreath.position.y = .06; wreath.visible = false; root.add(wreath);
-    stones[k] = { wreath, root, drum, prog, hit, band, medals, face: 0, turns: 0, from: 0, to: 0, t0: -9, vis: 0, pct: -1, bandV: 0, medalT: [-9, -9, -9], medalN: 0, seen: false, lastStance: null }; }
+    const plq = makeTablet(1.5, .52); plq.position.set(0, .1, PLAQUE_Z); plq.rotation.x = .5; plq.visible = false; cv.add(shadowed(plq)); plq.userData.face.castShadow = false;
+    const phit = new THREE.Mesh(new THREE.BoxGeometry(1.7, .8, .8), new THREE.MeshBasicMaterial({ visible: false })); phit.position.set(0, .2, PLAQUE_Z); phit.userData.stone = k; cv.add(phit);
+    const brd = textPlane(512, 384, 1.45, 1.09, (g, w, h, o) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.fillStyle = '#4F5F6B'; g.fillRect(16, 16, w - 32, h - 32); g.strokeStyle = 'rgba(40,30,20,.7)'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+      const chalk = (txt, x, y, f, al = 'left', c = '#f2ecdc') => { g.font = `700 ${f}px ${FONT_NUM}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(txt, x, y, w - 90); };
+      g.font = `46px ${FONT_CARVED}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f2ecdc'; g.fillText('FORESIGHT', w / 2, 56);
+      const nm = q => q ? q.qty + ' ' + (q.cargo === 'goods' ? 'GOODS' : q.cargo.toUpperCase()) : '...';
+      chalk('NEXT', 44, 128, 52, 'left', '#e7c987'); chalk(nm(o.q[0]), 186, 128, 48); chalk('THEN', 44, 200, 52, 'left', '#e7c987'); chalk(nm(o.q[1]), 186, 200, 48);
+      chalk('PRICE', 44, 272, 52, 'left', '#e7c987'); g.strokeStyle = '#f2ecdc'; g.fillStyle = '#f2ecdc'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+      if (o.up) { g.beginPath(); g.moveTo(236, 290); g.lineTo(236, 252); g.stroke(); g.beginPath(); g.moveTo(216, 266); g.lineTo(236, 244); g.lineTo(256, 266); g.stroke(); chalk('RISING', 280, 272, 54); } else { g.beginPath(); g.moveTo(218, 272); g.lineTo(258, 272); g.stroke(); chalk('STEADY', 280, 272, 54); }
+      chalk(o.stolen ? 'STOLEN: ' + o.stolen : 'STEALS IN ' + o.left + ' CART' + (o.left === 1 ? '' : 'S'), w / 2, 338, 42, 'center', o.stolen ? '#e7c987' : '#f2ecdc'); });
+    brd.rotation.x = -.8; brd.position.set(side2(k) * .3, 1.05, -1.0); brd.visible = false; brd.receiveShadow = false; cv.add(brd);
+    const spyG = new THREE.Group(), cloakM = mat('#3b3a3d', .9); spyG.add(cone(.2, .78, cloakM, 0, .39, 0, 7, 0), new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), cloakM), cone(.13, .2, cloakM, 0, .98, 0, 7, 0)); spyG.children[1].position.y = .88; spyG.children[2].position.y = .98; spyG.visible = false; spyG.scale.setScalar(1.5); cv.add(shadowed(spyG));
+    stones[k] = { phit, plq, brd, spyG, plSig: '', bdSig: '', wreath, root, drum, prog, hit, band, medals, face: 0, turns: 0, from: 0, to: 0, t0: -9, vis: 0, pct: -1, bandV: 0, medalT: [-9, -9, -9], medalN: 0, seen: false, lastStance: null }; }
   const stoneFace = st => (st.turns % 5 + 5) % 5;
   function syncStances(s, dt, t, ui = {}) {
     const e = ui.visit ? ui.visit.e : 0;
@@ -753,8 +771,48 @@ export function createWorld(canvas, state) {
       const pct = cu.reform ? Math.round(cu.reform.t / STANCE_REFORM_T * 50) : -1; if (pct !== S2.pct) { S2.pct = pct; S2.prog.visible = pct >= 0; if (pct >= 0) { S2.prog.geometry.dispose(); S2.prog.geometry = new THREE.RingGeometry(STONE_R * 1.75, STONE_R * 2.05, 40, 1, 0, Math.max(.02, pct / 50 * Math.PI * 2)); } }
       // laurel band + medallions
       const patron = stanceOf(cu) === 'patron'; S2.bandV += ((patron ? 1 : 0) - S2.bandV) * Math.min(1, dt * 3); S2.wreath.visible = S2.bandV > .03; S2.wreath.scale.setScalar(Math.max(.001, S2.bandV)); S2.band.visible = S2.bandV > .03; S2.band.scale.setScalar(Math.max(.001, .9 + .1 * S2.bandV)); S2.band.scale.y = Math.max(.001, S2.bandV);
+      { const showN = ui.preview && ui.preview.cid === cu.id ? STANCES[ui.preview.face] : stanceOf(cu), sig = showN + (cu.reform ? '>' + cu.reform.to + Math.ceil(STANCE_REFORM_T - cu.reform.t) : '');
+        if (sig !== S2.plSig) { S2.plSig = sig; const eff = cu.reform && showN === stanceOf(cu) ? 'REFORM TO ' + cu.reform.to.toUpperCase() + ' ' + Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's' : EFFECT[showN]; S2.plq.userData.redraw({ tone: showN === stanceOf(cu) ? 'ok' : 'dim', lines: [showN.toUpperCase(), eff] }); }
+        S2.plq.visible = S2.vis > .02; S2.plq.scale.setScalar(Math.max(.001, S2.vis > .98 ? 1 : easeOutBack(Math.min(1, S2.vis))));
+        const spy = stanceOf(cu) === 'spy'; S2.spyV = (S2.spyV || 0) + ((spy && on ? 1 : 0) - (S2.spyV || 0)) * Math.min(1, dt * 4); S2.brd.visible = S2.spyG.visible = S2.spyV > .03;
+        S2.brd.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.scale.setScalar(1.5 * Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.position.set(-side2(cu.id) * .85, 0, -.85); S2.spyG.rotation.y = Math.sin(t * .8) * .25; S2.spyG.children[1].position.y = .88 + Math.sin(t * 1.7) * .015;
+        if (S2.spyV > .03) { const q = cu.queue || [], lo = Math.min(1, ...Object.values(cu.price)), stl = (cu.stolen || []).map(id => (Object.values(STEAL).find(x => x.id === id) || {}).label).filter(Boolean)[0] || '', bs = JSON.stringify([q, lo < 1, stl, (s.spyCount || 0) % SPY_EVERY]);
+          if (bs !== S2.bdSig) { S2.bdSig = bs; S2.brd.userData.redraw({ q, up: lo < 1, stolen: stl, left: SPY_EVERY - (s.spyCount || 0) % SPY_EVERY }); } } }
       const pk = cu.perks || []; S2.medals.forEach((m, i) => { const has = patron && i < pk.length; if (has && !m.visible) { m.visible = true; S2.medalT[i] = synced ? t : t - 9; if (synced) { pulseAt(cultureViews[cu.id].g.position.x + m.position.x * CULT_S, cultureViews[cu.id].g.position.z + m.position.z * CULT_S, t, '#C8963E', .8, .2); onEvent('stage'); } } if (!has) m.visible = false; m.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - S2.medalT[i]) / .5)))); }); } }
-  const stoneHits = () => Object.values(stones).filter(x => x.root.visible && x.vis > .5).map(x => x.hit);
+  const stoneHits = () => Object.values(stones).filter(x => x.root.visible && x.vis > .5).flatMap(x => [x.hit, x.phit]);
+
+  // ---- P4a M2: blueprint rack beside the ledger (rolled scrolls) and the charter upgrade tiles it tilts up to show ----
+  const rack = new THREE.Group(); rack.position.copy(RACK_POS); rack.scale.setScalar(1.55); scene.add(rack);
+  const scrollMat = mat('#e6dcc6', .9), cordMat = mat(PAL.ochre, .6);
+  rack.add(bevBox(1.3, .16, .8, .04, M.limeBox), box(.1, .55, .66, M.wood, -.6, .4, 0), box(.1, .55, .66, M.wood, .6, .4, 0), box(1.3, .08, .08, M.wood, 0, .52, -.28));
+  const scrolls = []; for (let i = 0; i < 6; i++) { const r = Math.floor(i / 3), c = i % 3, g = new THREE.Group(); g.position.set(0, .26 + r * .2, -.22 + c * .22 - r * .0); const body = cyl(.085, .085, 1.0, scrollMat, 0, 0, 0, 10); body.rotation.z = Math.PI / 2; g.add(body, cyl(.095, .095, .06, cordMat, -.2, 0, 0, 10), cyl(.095, .095, .06, cordMat, .25, 0, 0, 10)); g.children[1].rotation.z = g.children[2].rotation.z = Math.PI / 2; g.visible = false; g.userData.t0 = -9; shadowed(g); rack.add(g); scrolls.push(g); }
+  const rackLab = makeTablet(1.5, .56); rackLab.position.set(0, 1.05, -.38); rackLab.rotation.x = 1.25; rack.add(shadowed(rackLab)); rackLab.userData.face.castShadow = false; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', '0'] }); let rackTxt = '', rackKick = -9, rackOpen = 0, bpSig = '', bpChisel = null;
+  rack.visible = false;
+  const bpGroup = new THREE.Group(), bpSlab = bevBox(8.8, .3, 6.2, .08, capMat); bpSlab.position.set(0, 0, 0); bpGroup.add(bpSlab);
+  const bpFace = textPlane(BP.w, BP.h, 8.4, 8.4 * BP.h / BP.w, (g, w, h, o) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
+    engrave(g, 'BLUEPRINTS', w / 2, 70, 92); g.font = `700 50px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PAL.loam; g.fillText(o.charter ? 'CHARTER: ' + CHARTERS[o.charter].label + '   ·   SCROLLS: ' + o.bp : 'CARVE A CHARTER FOR ITS LIST   ·   SCROLLS: ' + o.bp, w / 2, 124, w - 60);
+    o.ids.forEach((id, i) => { const [x, y, tw, th] = BP.rect(i), u = UPGRADES[id], owned = o.owned.includes(id), can = o.can[i], lock = !owned && !can, ch = o.chisel && o.chisel.id === id ? o.chisel.u : owned ? 1 : 0;
+      g.fillStyle = lock ? '#cfc2a6' : '#dccfb2'; g.beginPath(); g.roundRect(x, y, tw, th, 26); g.fill();
+      if (ch > 0) { g.save(); g.beginPath(); g.roundRect(x, y, tw, th, 26); g.clip(); g.fillStyle = 'rgba(200,150,62,.62)'; g.fillRect(x, y, tw * ch, th); g.restore(); }
+      g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(x, y, tw, th, 26); g.stroke(); g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(x + 4, y + 8, tw - 4, th - 4, 26); g.stroke();
+      g.globalAlpha = lock ? .5 : 1; engrave(g, u.label, x + tw / 2, y + 62, 58); g.font = `700 46px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PAL.loam; g.fillText(u.note, x + tw / 2, y + 128, tw - 30);
+      const st = owned ? 'CARVED' : (u.cost + ' SCROLLS' + (id === 'surveyor' ? '' : '')); g.fillStyle = owned ? '#4d5a33' : can ? '#4d5a33' : PAL.slate; g.font = `700 52px ${FONT_NUM}`; g.fillText(o.charter || id === 'surveyor' ? st : 'NEEDS A CHARTER', x + tw / 2, y + 192, tw - 30); g.globalAlpha = 1; });
+    g.font = `38px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.75)'; g.fillText('TAP A TILE TO CHISEL IT  ·  TAP OUTSIDE TO CLOSE', w / 2, h - 36); });
+  bpFace.rotation.x = -Math.PI / 2; bpFace.position.y = .16; bpFace.receiveShadow = false; bpGroup.add(bpFace); shadowed(bpGroup); bpFace.castShadow = false; bpGroup.visible = false; scene.add(bpGroup);
+  const bpOpenPos = V3(0, 3.0, 5.8);
+  function syncBlueprints(s, dt, t, ui = {}) {
+    const show = !!s.folded, n = s.blueprints || 0; rack.visible = show;
+    scrolls.forEach((g, i) => { const on = i < Math.min(6, n); if (on && !g.visible) { g.visible = true; g.userData.t0 = synced ? t : t - 9; if (synced) rackKick = t; } if (!on) g.visible = false; const a = Math.min(1, (t - g.userData.t0) / .5); g.scale.setScalar(Math.max(.001, easeOutBack(a))); g.position.y = .26 + Math.floor(i / 3) * .2 + (1 - Math.min(1, a)) * .5; });
+    const tx = n + ' · ' + Math.floor(s.teachAcc || 0) + '/' + BP_EVERY; if (tx !== rackTxt) { rackTxt = tx; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', tx] }); }
+    const kick = t - rackKick, hop = kick >= 0 && kick < .5 ? Math.sin(kick / .5 * Math.PI) : 0; rack.scale.setScalar(1.55 * (1 + hop * .12)); rack.rotation.z = hop * .06;
+    rackOpen += ((ui.bp ? 1 : 0) - rackOpen) * Math.min(1, dt * 7); const o = easeInOut(Math.min(1, Math.max(0, rackOpen)));
+    bpGroup.visible = o > .02; bpGroup.position.lerpVectors(RACK_POS, bpOpenPos, o); bpGroup.scale.setScalar(.12 + .88 * o); bpGroup.rotation.x = o * .4;
+    const ids = upgradeList(s), owned = s.upgrades || [], ck = bpChisel && t - bpChisel.t0 < .8 ? bpChisel : null; if (!ck) bpChisel = null;
+    const sg = JSON.stringify([n, owned, homeCharter(s), ck ? Math.round((t - ck.t0) * 30) : 0]);
+    if (bpGroup.visible && sg !== bpSig) { bpSig = sg; bpFace.userData.redraw({ ids, owned, bp: n, charter: homeCharter(s), can: ids.map(id => canBuyUp(s, id)), chisel: ck ? { id: ck.id, u: easeOut(Math.min(1, (t - ck.t0) / .7)) } : null }); }
+  }
+  const chiselTile = (id, t) => { bpChisel = { id, t0: t }; bpSig = ''; };
+  const rackKickFn = t => { rackKick = t; };
 
   // selection ring
   const ring = new THREE.Mesh(new THREE.RingGeometry(S * 0.84, S * 0.94, 6), new THREE.MeshBasicMaterial({ color: PAL.ochre, side: THREE.DoubleSide, fog: false }));
@@ -864,13 +922,13 @@ export function createWorld(canvas, state) {
     for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .22 * e); } u.plab.visible = e > .5; }
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
-    let dirty = s.hall.level !== lastS;
+    let dirty = s.hall.level + (hasUp(s, 'vaults') ? 'v' : '') !== lastS;
     for (const k of ['grain', 'timber', 'stone', 'goods']) {
       const tg = k === 'goods' ? (disp.goodsTarget || 0) : s.stock[k];
       disp[k] += (tg - disp[k]) * Math.min(1, dt * 8); if (Math.abs(tg - disp[k]) < .01) disp[k] = tg;
       const r = Math.round(disp[k] * 20); if (r !== shown[k]) { shown[k] = r; dirty = true; }
     }
-    if (dirty) { capShown = HALL[s.hall.level].storage; lastS = s.hall.level; counters.userData.redraw(); }
+    if (dirty) { capShown = caps(s).storage; lastS = s.hall.level + (hasUp(s, 'vaults') ? 'v' : ''); counters.userData.redraw(); }
     const fs = JSON.stringify([s.hall.level, s.stock]); if (fs !== foundSig) { foundSig = fs; found.userData.redraw(s); }
     found.visible = !pegs.children.some(g => g.userData.peg.hall);
     if (synced && lastLevel >= 0 && s.hall.level > lastLevel) onEvent('upgrade');
@@ -967,7 +1025,7 @@ export function createWorld(canvas, state) {
         const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .5 && kk > 0 ? 1 + (kk < .12 ? -kk / .12 * .06 : Math.sin((kk - .12) / .38 * Math.PI) * .14) : 1));
         const working = !ch.carving && s.stock[cf.res] >= cf.need && rf.goods < GOODS_CAP && !s.paused;
         rfWork += ((working ? 1 : 0) - rfWork) * Math.min(1, dt * 3);
-        const ud = rfs[rfCur].userData;
+        const ud = rfs[rfCur].userData; if (ud.ch2) ud.ch2.visible = hasUp(s, 'twinovens');
         if (ud.smoke) ud.smoke.forEach(p => { const ph = (p.userData.ph + t * .2) % 1, o = rfWork * (1 - ph) * .75 * Math.min(1, ph * 5);
           p.visible = o > .02; p.position.set(ud.top.x + ph * .45 + Math.sin(ph * 7 + p.userData.ph * 6) * .07, ud.top.y + .1 + ph * 1.5, ud.top.z); p.scale.setScalar(.5 + ph * 1.5); p.material.opacity = o; });
         if (ud.saw) ud.saw.position.y = .95 + (Math.sin(t * 5) * .5 + .5) * .3 * rfWork;
@@ -1086,7 +1144,7 @@ export function createWorld(canvas, state) {
     foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); seal2Face.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
     { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; const sk = 1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0); sealG.scale.setScalar(sk); seal2.scale.setScalar(1.45 * sk); }
     { const on = !!ui.reseedable, tp = t - seal3Tap, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; seal3.visible = seal3Lab.visible = on; seal3.scale.setScalar(1.45 * (1 + hop * .16)); seal3Face.rotation.z = (ui.reseedArmed ? t * 1.6 : 0) + hop * 1.2; seal3Mat.emissiveIntensity = ui.reseedArmed ? .5 + .3 * Math.sin(t * 6) : .15 + hop * .5; }
-    visitE = ui.visit ? ui.visit.e : 0; syncTrade(s, dt, t); syncStances(s, dt, t, ui);
+    visitE = ui.visit ? ui.visit.e : 0; visitK = ui.visit ? ui.visit.id : null; syncTrade(s, dt, t); syncStances(s, dt, t, ui); syncBlueprints(s, dt, t, ui);
     ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
 
@@ -1130,5 +1188,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
-  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), stoneHits, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
