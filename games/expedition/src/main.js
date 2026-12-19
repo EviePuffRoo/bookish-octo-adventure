@@ -41,7 +41,7 @@ const INTRO = 5.4;
 const from = { sun: 4 }, lastCult = (state.routes && state.routes.length ? state.routes[state.routes.length - 1].to : null) || 'river';
 const introRig = u => { // glide home along the last culture's chalk line, then crest the plinth over the title
   const a = easeInOut(clamp(u / .72, 0, 1)), b = easeInOut(clamp((u - .5) / .5, 0, 1)), p = world.routePoint(lastCult, 1 - a), lift = Math.sin(clamp(u / .72, 0, 1) * Math.PI) * .25;
-  const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 26 + a * 4, dist: cam.dist * .42 };
+  const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 40 + a * 4, dist: cam.dist * .78 };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
 let visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
@@ -240,8 +240,8 @@ function frame(now) {
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.84), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
-  if (visitId) { ray.setFromCamera(new THREE.Vector2(.05, -.58), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
-    if (th) world.setToastAnchor(th.x, .3, th.z, 300 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
+  if (visitId) { ray.setFromCamera(new THREE.Vector2(.3, -.84), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
+    if (th) world.setToastAnchor(th.x, .3, th.z, 210 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, status, muted: state.muted });
   renderer.render(world.scene, camera);

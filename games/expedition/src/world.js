@@ -438,15 +438,15 @@ export function createWorld(canvas, state) {
   const mkReed = (g, x, z) => { for (let i = 0; i < 3; i++) g.add(cyl(.015, .02, .5 + i * .1, M.blade, x + i * .05, .25, z + i * .04, 4)); };
   function makeCulture(k) {
     const g = new THREE.Group(), C = CULT[k]; g.position.set(C.x, 0, C.z); g.scale.setScalar(CULT_S);
-    if (k === 'river') { const water = new THREE.Mesh(new THREE.BoxGeometry(2.3, .06, .55), new THREE.MeshStandardMaterial({ color: '#5f7480', roughness: .25, metalness: .1 })); water.position.set(0, .03, .35); g.add(water);
+    if (k === 'river') { const water = new THREE.Mesh(new THREE.BoxGeometry(2.0, .06, .4), new THREE.MeshStandardMaterial({ color: '#5f7480', roughness: .25, metalness: .1 })); water.position.set(0, .03, -.02); g.add(water);
       for (const [x, z, s2] of [[-.7, -.35, 1], [.25, -.5, .85], [.8, -.25, .95]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); }
-      mkReed(g, -1.0, .6); mkReed(g, .95, .62); g.userData.water = water; }
+      mkReed(g, -1.0, .2); mkReed(g, .95, .22); g.userData.water = water; }
     else { for (const [x, z, s2] of [[-.55, -.15, 1.1], [.35, .1, .8], [.75, -.4, .95]]) { const m2 = new THREE.Mesh(new THREE.ConeGeometry(.55 * s2, .9 * s2, 5), M.stone); m2.position.set(x, .45 * s2, z); m2.rotation.y = x; g.add(m2); }
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(1.0, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .55, 0, .56); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(.95, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .7, 0, .6); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -554,7 +554,7 @@ export function createWorld(canvas, state) {
       u.v.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * .02; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
     // waystation label and sheds
     const st = { n: s.carts.length, full: s.carts.length >= MAX_CARTS, ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
-    sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on;
+    sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on && visitE < .5;
       const a = Math.min(1, (t - sh.t0) / .9); sh.g.scale.set(1, Math.max(.001, easeOutBack(a)), 1); });
     // carts
     while (cartViews.length < s.carts.length) cartViews.push(makeCart());
@@ -574,8 +574,8 @@ export function createWorld(canvas, state) {
         v.load.visible = true; v.load.material = cargoMat(c.ph === 'out' ? c.cargo : c.pay.res); const ls = c.ph === 'out' ? easeOutBack(load) : 1; v.load.scale.set(ls, Math.max(.001, ls) * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : Math.max(.4, Math.min(1, c.pay.n / 10))), ls); v.load.position.y = .3 + .08 * (c.ph === 'out' ? Math.max(.4, c.qty / 10) : 1); }
       else v.load.visible = false;
       v.g.visible = moving || visitE < .02; v.g.position.copy(pos); if (moving) { const fa = Math.atan2(dir.x, dir.z); const df = ((fa - v.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI; v.face += df * Math.min(1, dt * 6); v.wheel += dt * 4; }
-      v.g.rotation.y = v.face; v.bed.children.forEach(ch => { if (ch.userData.wheel) ch.rotation.x = v.wheel; }); v.bed.position.y = moving ? Math.abs(Math.sin(v.wheel * 2)) * .012 : 0;
-      v.v.visible = moving; if (moving) { const fx = Math.sin(v.face), fz = Math.cos(v.face); v.v.position.set(pos.x + fx * .82 * CART_S, pos.y, pos.z + fz * .82 * CART_S); v.v.rotation.y = v.face; v.v.position.y += Math.abs(Math.sin(v.wheel * 2)) * .05; v.v.userData.body.rotation.x = .15; v.v.userData.tool.rotation.z = -.2 - .2 * Math.sin(v.wheel * 2); } });
+      v.g.scale.setScalar(CART_S * (1 - .55 * visitE)); v.g.rotation.y = v.face; v.bed.children.forEach(ch => { if (ch.userData.wheel) ch.rotation.x = v.wheel; }); v.bed.position.y = moving ? Math.abs(Math.sin(v.wheel * 2)) * .012 : 0;
+      v.v.visible = moving; if (moving) { const fx = Math.sin(v.face), fz = Math.cos(v.face); v.v.scale.setScalar(1.7 * (1 - .55 * visitE)); v.v.position.set(pos.x + fx * .82 * CART_S * (1 - .55 * visitE), pos.y, pos.z + fz * .82 * CART_S * (1 - .55 * visitE)); v.v.rotation.y = v.face; v.v.position.y += Math.abs(Math.sin(v.wheel * 2)) * .05; v.v.userData.body.rotation.x = .15; v.v.userData.tool.rotation.z = -.2 - .2 * Math.sin(v.wheel * 2); } });
     // chalk lines: grow when first sent, then stay as a worn route
     for (const k in routes) { const R = routes[k], busy = s.carts.some(c => c.to === k && c.ph !== 'idle'), used = R.used || s.routes.some(r => r.to === k);
       if (used && !R.used) { R.used = true; R.k0 = 1; }
@@ -612,7 +612,7 @@ export function createWorld(canvas, state) {
   for (const k in CULT) {
     const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
     // brass balance on the plinth rim
-    const bal = new THREE.Group(); bal.position.set(side * .62, 0, .22); bal.scale.setScalar(1.5);
+    const bal = new THREE.Group(); bal.position.set(side * .74, 0, .0); bal.scale.setScalar(1.15);
     bal.add(cyl(.05, .07, .06, brass, 0, .03, 0, 8), cyl(.018, .018, .62, brass, 0, .33, 0, 6), cone(.04, .06, brass, 0, .66, 0, 6, 0));
     const beam = new THREE.Group(); beam.position.y = .6; beam.add(box(.74, .028, .028, brass, 0, 0, 0));
     const pans = [-1, 1].map(sx => { const pg = new THREE.Group(); pg.position.set(sx * .36, -.02, 0); for (const a of [-1, 1]) { const ch = cyl(.004, .004, .26, brass, a * .08, -.13, 0, 3); ch.rotation.z = -a * .3; pg.add(ch); }
@@ -621,12 +621,12 @@ export function createWorld(canvas, state) {
     bal.add(beam); g.add(shadowed(bal)); E.bal = bal; E.beam = beam; E.pans = pans; E.heap = heap; E.tilt = 0;
     // envoy with a cargo miniature and a candle that burns down over 3 minutes
     const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev); const sd = -side;
-    const candle = new THREE.Group(); candle.position.set(sd * .92, 0, .05); candle.scale.setScalar(1.4); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
+    const candle = new THREE.Group(); candle.position.set(sd * .98, 0, -.2); candle.scale.setScalar(1.15); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
     const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); g.add(shadowed(candle));
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
     // the order, cut in a leaning stone tablet in front of the envoy
-    const tab = makeTablet(.95, .56); tab.position.set(sd * .5, .14, .68); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
-    env.position.set(sd * .42, 0, -.1); env.visible = false; g.add(shadowed(env));
+    const tab = makeTablet(.95, .56); tab.position.set(sd * .56, .14, .64); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
+    env.position.set(sd * .3, 0, -.2); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
     for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
@@ -648,8 +648,8 @@ export function createWorld(canvas, state) {
         if (fresh && synced) onEvent('order');
         if (o && o.done && !E.wasDone && synced) onEvent('filled'); if (!o && E.hadOrder && !E.wasDone && synced) onEvent('lapse'); E.wasDone = !!(o && o.done); E.hadOrder = !!o; }
       const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
-      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop); E.candle.scale.setScalar(1.4 * pop);
-      E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.45 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
+      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop); E.candle.scale.setScalar(1.15 * pop);
+      E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.1 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
       const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
       ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
       const life = o && !o.done ? Math.max(.08, 1 - o.t / ORDER_LIFE) : o ? .08 : 0; E.wax.scale.y = life; E.wax.position.y = .3 * life; E.flame.position.y = .6 * life + .12; E.flame.visible = !!o && !o.done;
@@ -768,7 +768,7 @@ export function createWorld(canvas, state) {
 
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length);
-    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; u.lab.position.z = .8 + .42 * e; u.plab.visible = e > .5; }
+    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; u.lab.position.z = .8 + .5 * e; u.plab.visible = e > .5; }
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
     let dirty = s.hall.level !== lastS;
@@ -866,7 +866,7 @@ export function createWorld(canvas, state) {
         chisel.scale.setScalar(1.5); chisel.position.set(-w / 2 + w * reveal, .012 + tap * .04, BAND.z + .02); chisel.rotation.set(.5 + tap * .12, 0, phase === 2 ? -.4 : .12);
         const tk = Math.floor(t * 4); if (tk !== lastTick) { lastTick = tk; if (synced) onEvent('chisel'); } }
       const rf = s.refinery, on = rf.on && !!rf.good;
-      if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on;
+      if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on && visitE < .5;
       if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
       { const pt = on ? ({ granary: 'BAKE-OVEN', timberwright: 'SAW-PIT', mason: 'DERRICK' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
       if (on) {
@@ -887,7 +887,7 @@ export function createWorld(canvas, state) {
       for (let i = carriers.length - 1; i >= 0; i--) { const c = carriers[i]; if (!s.paused) c.u += dt * 3.2;
         if (c.u >= pathTot) { const f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), c.m.userData.carry.material); scene.add(shadowed(f));
           fliers.push({ m: f, from: c.m.position.clone().setY(c.m.position.y + .8), to: drumWorld(3), t0: t, goods: true }); scene.remove(c.m); carriers.splice(i, 1); continue; }
-        c.m.visible = c.u > 0; if (c.u <= 0) { c.m.position.copy(carrierPath[0]); c.m.position.y = TOP; continue; }
+        c.m.visible = c.u > 0 && visitE < .5; if (c.u <= 0) { c.m.position.copy(carrierPath[0]); c.m.position.y = TOP; continue; }
         let d = c.u, j = 0; while (j < pathLen.length - 1 && d > pathLen[j]) { d -= pathLen[j]; j++; }
         const A = carrierPath[j], B = carrierPath[j + 1], e = d / pathLen[j], x = A.x + (B.x - A.x) * e, z = A.z + (B.z - A.z) * e;
         c.m.position.set(x, groundY(z) + Math.abs(Math.sin(c.u * 4.5)) * .05, z); const fa = Math.atan2(B.x - A.x, B.z - A.z), df = ((fa - c.m.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; c.m.rotation.y += df * Math.min(1, dt * 8);
@@ -939,7 +939,7 @@ export function createWorld(canvas, state) {
       d.body.scale.y = sy; d.body.rotation.x = lean + (hung ? .25 : 0);
       d.tool.rotation.z = v.task === 'work' ? -.4 + swing : -.2 - (v.next ? .2 : 0);
       const hop = Math.max(0, 1 - (t - vs.hop) / .35), hopY = hop > 0 ? Math.sin((1 - hop) * Math.PI) * .22 : 0;
-      m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z);
+      m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z); m.scale.setScalar(1.35 * Math.max(.001, 1 - visitE * 1.05));
       const wh = v.task === 'work' && !v.next ? hexAt(s, v.at.q, v.at.r) : null, cr = v.carry || (wh && RES_OF[wh.terrain]);
       d.carry.visible = !!cr; d.carry.scale.setScalar(v.carry ? 1.9 : 1.15);
       if (cr) { d.carry.material = cr === 'timber' ? M.wood : cr === 'stone' ? M.stone : M.thatch; d.carry.position.y = (v.carry ? .78 : .66) + Math.sin(t * 6) * .01; }
