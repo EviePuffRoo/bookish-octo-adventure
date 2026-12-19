@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: built P2 M4b
+Status: playtested P2 M4b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -137,6 +137,11 @@ the one they need.
 - [builder] P2 M3: orders of 5-15 can exceed one 10-unit cart, so an order fills cumulatively across carts of that cargo (progress shown as got/qty on the envoy's tag); the +50% bonus is paid with the cart that completes it. Price is a per-cargo multiplier per culture (-10% per cart sent, floor 40%, +10 points/min); the balance pan shows the lowest. Wood and stone tracks have 2 stages (25, 50); only food uses 100. Reform (60s re-carve) was already built in M1e; refinery pauses while carving, stock kept. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P2 M4b): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Opening frame shows the
+  counters whole but is half empty sand; title banner plain. TIMBER/GOODS 0/10 tags readable.
+  Carts on chalk lines and refinery smoke show supply. Envoy, candle, balance and drift stages
+  still too small; RIVER/HILLS labels cropped by plinths. BELL/REST tiny, carved labels faintly
+  stuck-on. Tap gives only a small READY tag.
 - 2026-12-19 (P2 M4, re-run with mid-game save): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3.
   Carts, chalk routes, culture plinths and refinery now visible; carts move between frames.
   Envoy tag, candle, price balance and drift stages not readable; cargo tags only "0/10 TI".
