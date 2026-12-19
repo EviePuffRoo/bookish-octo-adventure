@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P2 M6c (visit view declutter, opening framing)
+Status: building P3 M1 (fold + region)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -43,6 +43,7 @@ Each system gets its own `systems/<name>.md` (≤300 words). Builders read only
 the one they need.
 - **first-tile** (P1): Hands. Villagers placed on hexes gather grain, timber and stone; adjacency bonuses; surplus stacks. → `systems/first-tile.md`
 - **export** (P2): Charter Caravans. A Hall charter and a refinery; carts take goods to two culture plinths; cultures drift toward what you ship. → `systems/export.md`
+- **first-fold** (P3): Settler Tiles + Roads. A matured settlement folds into the centre of a 19-hex region; routes become roads; found charter-seeded settlements on new tiles and zoom in to play them. → `systems/first-fold.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
@@ -97,7 +98,7 @@ the one they need.
   - [x] M2 three resources, upgrade chain, UI home in place, save/load; vendor IM Fell English SC + Alegreya woff2 (Fontsource via npm/jsdelivr) in assets/fonts/ with @font-face; replace canvas terrain textures with CC0 1K PBR sets from Poly Haven / ambientCG (both reachable), listed in assets/CREDITS.md. Keep code-built models. Plus M1 playtest fixes: stock counters and labels ≥44px, legible, unclipped; frame the map to fill portrait (no empty sky band, whole plinth visible); plinth strata + bevels; a visible response to every gather and build tap.
   - [x] M3 juice, sound, first-session onboarding (no tutorial pop-ups); forest regrowth (first-tile.md). Plus M2 playtest fixes: frame the map to fill more of portrait; small labels (REST, /50 caps, Hall) and sundial/book tap targets ≥44px; visible gather and build feedback; idle life (villagers moving, wind).
   - [x] M4 mute: a small hand bell on the plinth NE corner (pairs with sundial SE, ledger SW); tap muffles all sound with an eased swing, tap again rings it; tap target ≥44px; muted state saved. Regrowth is now 75s (done). Plus M3 playtest fixes: idle life and feedback that shows in still frames (villagers walking, wind in grass, carried items, a response to every tap); ledger buttons and REST label ≥44px; move the Hall label so it doesn't cover the Hall.
-- **P2 Export**: choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
+- **P2 Export** (closed 2026-12-19): choose an export, meet 1–2 cultures, trade, and watch them change. Reforms.
   - [x] M1 charter pegs + carving at Hall L2 (30s, +25%); refinery workshop + pallet; save/load for the new state.
   - [x] M1b P2 M1 playtest fixes: (1) charter pegs, carving and refinery pallet clearly visible and framed, each with a visible tap response; (2) move the Hall label off the Hall, ledger buttons ≥44px, shrink BELL/REST labels; (3) tighten framing so the map fills more of portrait.
   - [x] M1c P2 M1b playtest fixes: (1) charter and refinery as distinct, readable objects, each with a labelled tap response; move the Hall label off the Hall roof; (2) map fills more of portrait; BELL, REST and ledger labels carved into the stone, not sticker-like; (3) the opening frame shows the full stock counters, uncropped.
@@ -111,8 +112,12 @@ the one they need.
   - [x] M5 cultures visit view per export.md UI (redesign): tap a culture plinth and the camera glides over the sand (1.2s, eased, lifts and settles) until it fills the phone; there four cargo stacks to ship, the envoy with cargo miniature, carved order tablet and tall 3-min candle, a brass balance with price % carved below, drift stages scaffolding up; text ≥14px, targets ≥64px; a carved rim arrow glides home. Update playtest/midgame.mjs if needed so the playtest frames include a visit.
   - [x] M6 opening shot per Look & UI signature moment (redesign): start at the last-visited culture, glide home along its chalk line, crest the plinth over the title; cart ruts in the sand from `routes`, deepening with trips; dust-sheeted plinths in the far sand. Plus (human): a parked cart must not cover the RIVER (or HILLS) label.
   - [x] M6b M6 playtest fixes: (1) cart ruts run along each cart road (under the chalk line, out to the culture), not off the plinth sides; (2) tap toast clear of the order header, and each tap gets a physical response (a cart departing, a stack lifting); (3) declutter the visit view: separate envoy, candle and balance; PRICE stone not overlapping; (4) (human) carve or inlay the cargo tags, tap toast, title banner and LEDGER/BELL/REST into the stone instead of flat cards; BELL/REST larger.
-  - [ ] M6c M6b playtest fixes: (1) declutter the visit view: shrink the foreground cart and villager so they stop covering the cargo stacks and tags; no cart over the Waystation; envoy, balance and candle each get their own space; PRICE stone uncramped; (2) the tap toast smaller and placed clear of the stacks; (3) (human) the opening shot starts further back so the map shows sooner (not low and tilted with grain silos filling the sky).
+  - [x] M6c M6b playtest fixes: (1) declutter the visit view: shrink the foreground cart and villager so they stop covering the cargo stacks and tags; no cart over the Waystation; envoy, balance and candle each get their own space; PRICE stone uncramped; (2) the tap toast smaller and placed clear of the stacks; (3) (human) the opening shot starts further back so the map shows sooner (not low and tilted with grain silos filling the sky).
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
+  - [ ] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
+  - [ ] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play.
+  - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform.
+  - [ ] M4 playtest fixes; juice and sound for the fold and region.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
 - **P6 Layers**: underground, sea, air and space as new map layers and folds.
