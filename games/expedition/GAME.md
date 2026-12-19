@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M1b (seal, region fill, visit fixes)
+Status: playtested P3 M1b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -150,6 +150,11 @@ the one they need.
 - [builder] P3 M1: the fold seal sits on the plinth's front face, which is below the bottom of the phone frame at the default tilted camera, so its crack and glow only show in the opening crane shot (tap radius is 50px but nothing visible to tap). Pinch-out and mouse wheel past full zoom-out also fold, so the move still works. → confirm, or give the seal a second home on the top rim (e.g. beside the sundial). Also: `settlements[]` and `active` are not split out yet (state keeps one settlement at the top level plus `scale`, `region{tiles,roads,store}`, `active:0`); the split lands with M2 when a second settlement exists. Region store drums are M2. Region view tap on an empty tile only hops its sheet and says UNFOUNDED. **Resolved (human): second seal on the top rim (M1b); settlements[] and empty-tile tap wait for M2.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P3 M1b): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Second fold seal shows
+  on the top rim by the sundial; region shows roads and the home tile; dust-sheeted domes a
+  strong look. No motion visible in stills; region static. Region fills ~60% of height with
+  empty bands, tiles ~80px; three empty round pads unexplained. Supply/export identity not
+  shown at region scale. Toast and cargo tags still read as flat cards.
 - 2026-12-19 (P3 M1): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3. Fold reads as a real
   pull-out; 19-hex region, carved banner and roads from routes show; dust-sheeted domes a
   strong look. Fold seal not visible in any phone frame. Region has no idle motion, fills
