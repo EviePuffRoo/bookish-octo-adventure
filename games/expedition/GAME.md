@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P3 M4b → playtest
+Status: playtested P3 M4b
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -153,6 +153,11 @@ the one they need.
 - [builder] P3 M4: the stone trickle includes the home settlement (every road-linked settlement, home counts) and takes 1 stone from its own stock every 10s, independent of the 10s surplus sweep. The Waystation plaque now leans upright toward the camera (the flat one was hidden by the plinth rim). Region camera pitch is 62 (was 74) so the map fills more of portrait. Store drum labels show the count only (no /need) so the letters could grow. → confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-19 (P3 M4b, region camera at 80° then): Fid 4, UI 4, Dist 4, Feel 3, Hook 4, Phone 3.
+  Region reads as a survey map; supply, roads, charter marks and fold show. Stone-trickle pulse
+  shows on the hills road; region motion 4.2%. Visit tap only a small toast. WAYSTATION clipped
+  at the right in frame 1 and overlaps RIVER in the visit view; WAYSTATION/PRICE tags read as
+  cards. ~80px empty sand above/below the region; store drums read empty.
 - 2026-12-19 (P3 M4): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Region plaques, store
   drums and labels carved and readable; roads, charter marks and store counts read. Founding
   frame shows carts and walkers; region motion 3.7% of pixels; stone trickle not visible.
