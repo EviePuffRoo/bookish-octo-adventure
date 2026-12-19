@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P3 M2
+Status: building P3 M3 (roads, adjacency, re-seed)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -117,7 +117,7 @@ the one they need.
   - [x] M1 maturity check + fold seal; pinch-out fold transition; 19-hex region with home tile, culture tiles and roads from `routes`; zoom back in; save migration.
   - [x] M1b P3 M1 playtest fixes: (1) a second fold seal on the top rim beside the sundial, visible and tappable (≥44px) at the default camera; (2) the region view fills portrait, tiles tap-sized (≥64px), idle motion (wind, smoke, walkers on roads); (3) visit view: cargo tags not clipped by the plinth edge, HOME arrow clear of the BAKE-OVEN label. Keep the opening shot as designed (starts at the last culture).
   - [x] M2 region store; founding settlements (charter + terrain seeds); tap a tile to zoom in and play it; every settlement ticks while you play. Plus M1b playtest fixes: store drums in the three south-rim sockets; a carved charter mark (sheaf/log/block) on each settlement tile so export identity shows at region scale; region camera closer so the hexes fill more of portrait; visit toast clear of the HOME arrow, BAKE-OVEN label uncut.
-  - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform.
+  - [ ] M3 road building and lifting; adjacency bonuses; re-seed Reform. Plus: founding and store links need a road (per first-fold.md); one shared culture state across all settlements; a dissolve for the centre-tile swap when folding out of a founded settlement. M2 playtest fixes: (1) RIVER/HILLS region labels not cut off by tiles; visible idle motion (wind, walkers on roads); region fills more of portrait; roads read thicker; a visible response when a tile is founded; (2) carve the toast and GRANARY plaque into the stone; enlarge BELL, cost text and WAYSTATION in the settlement view.
   - [ ] M4 playtest fixes; juice and sound for the fold and region.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
@@ -237,4 +237,4 @@ the one they need.
   off at bottom. No visible gather/build response. Fixes: 44px+ legible counters;
   frame map to fill portrait; strata, bevels, PBR (M2) and visible action feedback.
 - 
-- [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4.
+- [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4. **Resolved (human): in M3 founding and store links need roads, one shared culture state, and a dissolve for the centre-tile swap.**
