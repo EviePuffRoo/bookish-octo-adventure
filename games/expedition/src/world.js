@@ -417,6 +417,7 @@ export function createWorld(canvas, state) {
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, .0); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(0, 0, .3); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
+    const plab = stoneLabel(1.15, .42); plab.rotation.x = -Math.PI / 2; plab.position.set((k === 'river' ? -1 : 1) * .78, .016, .64); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -459,13 +460,28 @@ export function createWorld(canvas, state) {
   }
   const cargoMat = c => c === 'timber' ? M.wood : c === 'stone' ? M.stone : c === 'goods' ? M.limeBox : M.thatch;
   const cargoG = new THREE.Group(); scene.add(cargoG);
+  // visit view: four cargo stacks on the forecourt, each a little pile under a carved tag
+  const STACK_AT = [[-.85, -6.7], [.85, -6.7], [-.85, -5.1], [.85, -5.1]];
+  function makePile(cargo, n) { const g = new THREE.Group(), m = cargoMat(cargo), c = Math.max(1, Math.min(6, Math.ceil(n / 1.6))); let i = 0;
+    for (let l = 0; i < c; l++) for (let x = 0; x < 3 - l && i < c; x++, i++) { const b = box(.3, .22, .3, m, (x - (2 - l) / 2) * .32, .12 + l * .22, 0); b.rotation.y = (i % 3 - 1) * .08; g.add(b); }
+    return shadowed(g); }
   function showCargo(cid, list, t) {
     cargoG.clear(); if (!cid) return; const C = CULT[cid];
-    list.forEach((o, i) => { const g = new THREE.Group(); g.position.set(C.x + Math.sign(-C.x) * (.1 + (i % 2) * 2.75), 1.6, C.z + 1.9 + Math.floor(i / 2) * 1.5);
-      const tag = makeTag(o.lines, o.afford); tag.scale.multiplyScalar(.86); g.add(tag);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); g.add(hit);
-      g.userData = { t0: t, opt: o, hit }; cargoG.add(g); });
+    list.forEach((o, i) => { const [dx, z] = STACK_AT[i], g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
+      g.add(makePile(o.cargo, o.n)); const tag = makeTag(o.lines, o.afford); tag.scale.multiplyScalar(.52); tag.position.y = 1.25; g.add(tag);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(.85, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .6; g.add(hit);
+      g.userData = { t0: t + i * .07, opt: o, hit }; cargoG.add(g); });
   }
+  // carved rim arrow: a slab at the screen's lower edge in visit view, glides home when tapped
+  const arrow = new THREE.Group(), arrowSlab = bevBox(1.3, .16, 1, .04, M.limeBox), arrowFace = textPlane(512, 394, 1.2, .92, (g, w, h) => { g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(80,60,40,.35)'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 40); g.fill(); g.strokeStyle = 'rgba(60,44,30,.9)'; g.lineWidth = 6; g.stroke();
+    const sh = (dx, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(w / 2 - 60 + dx, 70); g.lineTo(w / 2 + 60 + dx, 70); g.lineTo(w / 2 + 60 + dx, 170); g.lineTo(w / 2 + 130 + dx, 170); g.lineTo(w / 2 + dx, 290); g.lineTo(w / 2 - 130 + dx, 170); g.lineTo(w / 2 - 60 + dx, 170); g.closePath(); g.fill(); };
+    sh(5, 'rgba(255,248,230,.8)'); sh(0, 'rgba(70,50,34,.92)'); engrave(g, 'HOME', w / 2, 345, 84); });
+  arrowFace.userData.redraw(); arrowFace.rotation.x = -Math.PI / 2; arrowFace.position.y = .1; arrowFace.material.transparent = true; arrowFace.renderOrder = 4;
+  arrow.add(arrowSlab, arrowFace); shadowed(arrow); arrow.traverse(o => { if (o.isMesh && o.material.map === null) o.material = o.material.clone(); if (o.isMesh) { o.material.depthTest = false; o.renderOrder = 12; o.castShadow = false; } }); arrow.visible = false; scene.add(arrow);
+  const arrowHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, .6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); arrowHit.position.y = .1; arrow.add(arrowHit);
+  function setArrow(x, z, size, a, t) { arrow.visible = a > .01; if (!arrow.visible) return; const e = Math.max(.001, easeOutBack(Math.min(1, a)));
+    arrow.position.set(x, .5, z + (1 - Math.min(1, a)) * 1.6 * size + Math.sin(t * 2.6) * .06 * size); arrow.scale.setScalar(size * e); }
   let cultureSelV = null;
   function syncTrade(s, dt, t) {
     // culture life: flags wave, villagers shuffle, river glints
@@ -539,7 +555,7 @@ export function createWorld(canvas, state) {
     const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); env.add(candle);
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
     const cvn = document.createElement('canvas'); cvn.width = 320; cvn.height = 176; const ctex = new THREE.CanvasTexture(cvn); ctex.colorSpace = THREE.SRGBColorSpace;
-    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(1.35, .74, 1); qtag.position.set(0, 1.6, 0); qtag.renderOrder = 10; env.add(qtag);
+    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(.98, .54, 1); qtag.position.set(side * .42, 1.6, 0); qtag.renderOrder = 10; env.add(qtag);
     env.position.set(-side * .8, 0, .5); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, qtag, cvn, ctex, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
@@ -551,7 +567,7 @@ export function createWorld(canvas, state) {
   function syncDrift(s, dt, t) {
     for (const cu of s.cultures) { const E = extras[cu.id]; if (!E) continue;
       // balance: the pan dips as the lowest price falls
-      const lo = Math.min(1, ...Object.values(cu.price)), pct = Math.round(lo * 100); if (pct !== E.pct) { E.pct = pct; cultureViews[cu.id].g.userData.lab.userData.redraw(CULTURES[cu.id].label + (pct < 100 ? '  ' + pct + '%' : '')); }
+      const lo = Math.min(1, ...Object.values(cu.price)), pct = Math.round(lo * 100); if (pct !== E.pct) { E.pct = pct; cultureViews[cu.id].g.userData.lab.userData.redraw(CULTURES[cu.id].label + (pct < 100 ? '  ' + pct + '%' : '')); cultureViews[cu.id].g.userData.plab.userData.redraw('PRICE ' + pct + '%'); }
       const want = (1 - lo) * .75; E.tilt += (want - E.tilt) * Math.min(1, dt * 3);
       E.beam.rotation.z = -E.side * 0 + E.tilt; E.pans.forEach(pg => { pg.rotation.z = -E.tilt; });
       E.heap.visible = true;
@@ -686,6 +702,7 @@ export function createWorld(canvas, state) {
 
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length);
+    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; u.lab.position.z = .8 + .42 * e; u.plab.visible = e > .5; }
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
     let dirty = s.hall.level !== lastS;
@@ -933,5 +950,5 @@ export function createWorld(canvas, state) {
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { showCargo, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene, camera, hopVillager, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { showCargo, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene, camera, hopVillager, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

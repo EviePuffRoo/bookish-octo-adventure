@@ -22,5 +22,6 @@ export function save() {
   play({ type: 'ship', cid: 'river', cargo: 'grain' }); tick(7);
   play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(3);
   play({ type: 'ship', cid: 'river', cargo: 'goods' }); tick(1);
+  s.startView = 'river'; // dev hook: the game opens inside the river visit so frames show it
   return serialize(s);
 }

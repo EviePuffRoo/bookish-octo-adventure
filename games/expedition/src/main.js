@@ -23,6 +23,11 @@ function fitDist() {
   cam.dist = Math.max(PLINTH.w / 2 * .93 / (t * Math.min(a, 1)), 9.6 / t);
   cam.dist *= 1.17; cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
+// visit rig: camera glides over the sand until one culture fills the phone
+function visitRig(k) {
+  const C = world.CULT[k], a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
+  return { x: C.x, y: .2, z: C.z + 3.9, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 4.6 / t) };
+}
 function onResize() { world.resize(); fitDist(); }
 addEventListener('resize', onResize); onResize();
 function applyCam(c) {
@@ -34,7 +39,8 @@ function applyCam(c) {
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 3.6;
 const from = { x: 0, y: .5, z: PLINTH.z1 - 3.6, pitch: 22, dist: cam.dist * .8, sun: 4 };
-let cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
+const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
+let visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // input
@@ -51,10 +57,10 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; cam.dist = clamp(pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y), cam.minD, cam.maxD); return; }
+  if (ptrs.size === 2 && pinch0 && !visit) { const [a, b] = [...ptrs.values()]; cam.dist = clamp(pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y), cam.minD, cam.maxD); return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
+    if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 const up = e => {
@@ -63,7 +69,7 @@ const up = e => {
   if (wasTap && clock > INTRO) tap(e); if (ptrs.size === 0) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), cam.minD, cam.maxD); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit) return; cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), cam.minD, cam.maxD); }, { passive: false });
 
 const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY); };
 const TAP_R = 50; // px, generous so corner props are easy to hit
@@ -81,6 +87,20 @@ function doImport() {
   state = s; setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
 }
 
+function goHome() { if (!visit) return; visit = null; cultureSel = null; refreshCargo(); sfx.page(); }
+function visitTap(e) {
+  if (vu < .99 || !visit) return;
+  if (ray.intersectObject(world.arrowHit, false).length || screenDist(arrowPos(), e) < 56) { world.pulseAt(arrowPos().x, arrowPos().z, clock, '#C8963E', 1.1, .5); goHome(); return; }
+  const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0], C = world.CULT[visit];
+  if (th) { const o = th.object.parent.userData.opt, P = th.object.parent.position;
+    world.pulseAt(P.x, P.z, clock, '#C8963E', 1.1, P.y + .1);
+    if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock); sfx.deny(); return; }
+    act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock); sfx.crouch(); refreshCargo(); return; }
+  const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
+  if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock); sfx.select(); }
+}
+const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
+function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
 function tap(e) {
   setNdc(e);
   if (ledger) {
@@ -93,6 +113,7 @@ function tap(e) {
     }
     ledger = false; return;
   }
+  if (visit) { visitTap(e); return; }
   if (screenDist(LEDGER_POS, e) < TAP_R) { world.pulseAt(LEDGER_POS.x, LEDGER_POS.z, clock, '#C8963E', 1.1, .3); sfx.page(); ledger = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); status = 'Saved on this device'; save(); return; }
   if (screenDist(BELL_POS, e) < TAP_R) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
@@ -103,8 +124,7 @@ function tap(e) {
       if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock); sfx.deny(); return; }
       act({ type: 'ship', cid: cultureSel, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock); sfx.crouch(); cultureSel = null; refreshCargo(); return; }
     const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
-    if (ch) { const k = ch.object.userData.culture, C = world.CULT[k]; selected = null; world.pegs.clear(); cultureSel = cultureSel === k ? null : k;
-      world.tradeTap(cultureSel ? CULTURES[k].label + ' PAYS ' + CULTURES[k].pays.join(' OR ').toUpperCase() : CULTURES[k].label, C.x, C.z, clock); sfx.select(); refreshCargo(); return; }
+    if (ch) { startVisit(ch.object.userData.culture); return; }
     const wh = ray.intersectObject(world.wsHit, false)[0];
     if (wh) { const D = world.DEPOT; cultureSel = null; refreshCargo();
       if (state.carts.length >= MAX_CARTS) { world.tradeTap('ALL ' + MAX_CARTS + ' CARTS BUILT', D.x, D.z, clock); sfx.select(); return; }
@@ -145,7 +165,7 @@ const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE' };
 function refreshCargo() {
   if (!cultureSel) { world.showCargo(null, [], clock); return; }
   const s = state, free = !!idleCart(s), o = s.cultures.find(x => x.id === cultureSel).order, list = CARGOS.filter(c => c !== 'goods' || s.refinery.on).map(c => { const n = Math.min(CART_CAP, cargoAvail(s, c));
-    return { cargo: c, afford: canShip(s, cultureSel, c), why: !free ? 'NO CART FREE' : 'NONE TO SEND',
+    return { cargo: c, n, afford: canShip(s, cultureSel, c), why: !free ? 'NO CART FREE' : 'NONE TO SEND',
       lines: [c === 'goods' ? CHARTERS[s.refinery.good].good.toUpperCase() : CNAME[c], 'x' + n + ' = ' + (n ? payFor(s, cultureSel, c, n) : 0) + (o && !o.done && o.cargo === c ? ' +50%' : '')] }; });
   world.showCargo(cultureSel, list, clock);
 }
@@ -193,8 +213,9 @@ function hintFor(s) {
   return null;
 }
 let nextGust = INTRO + 1.5, introRip = false;
-let clock = 0, last = performance.now(), lastSig = '', saveT = 0;
+let clock = startView ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
+let visitId = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt });
@@ -204,12 +225,20 @@ function frame(now) {
   const sg = sigOf(); if (sg !== lastSig) { lastSig = sg; if (selected) refreshPegs(); if (cultureSel) refreshCargo(); }
   duskT = clamp(duskT + (state.paused ? 1 : -1) * dt / 1.2, 0, 1);
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+  if (visit) visitId = visit; else if (vu <= 0) visitId = null;
+  vu = clamp(vu + (visit ? 1 : -1) * dt / 1.2, 0, 1);
+  if (visit && vu >= 1 && cultureSel !== visit) { cultureSel = visit; refreshCargo(); }
   const u = easeInOut(clamp(clock / INTRO, 0, 1));
-  const c = clock >= INTRO ? cam : { x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u, z: from.z + (cam.z - from.z) * u,
+  let c = clock >= INTRO ? cam : { x: from.x + (cam.x - from.x) * u, y: from.y + (cam.y - from.y) * u, z: from.z + (cam.z - from.z) * u,
     pitch: from.pitch + (cam.pitch - from.pitch) * u, dist: from.dist + (cam.dist - from.dist) * u };
+  if (vu > 0 && visitId) { const V = visitRig(visitId), e = easeInOut(vu), L = Math.sin(vu * Math.PI);
+    c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2.5, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 6, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .22 }; }
   applyCam(c);
+  { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
+    ray.setFromCamera(new THREE.Vector2(nx, -.84), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
+    if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { dusk: easeInOut(duskT), ledger, status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
