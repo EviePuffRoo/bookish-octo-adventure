@@ -18,10 +18,9 @@ export function save() {
   for (const cu of s.cultures) { cu.tracks.food += 30; cu.tracks.stone += 30; }
   tick(40);                                   // envoys arrive with orders, carts home
   s.stock = { grain: Math.min(s.stock.grain + 40, HALL[2].storage), timber: 60, stone: 40 };
-  // Leave carts mid-road for the screenshots: one out, one coming back, one just leaving.
-  play({ type: 'ship', cid: 'river', cargo: 'grain' }); tick(7);
-  play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(3);
-  play({ type: 'ship', cid: 'river', cargo: 'goods' }); tick(1);
+  // One cart mid-road, two free: shot.mjs's start tap lands on a stack and ships one,
+  // so the 5-tap frame still has a cart to send.
+  play({ type: 'ship', cid: 'hills', cargo: 'stone' }); tick(7);
   s.startView = 'river'; // dev hook: the game opens inside the river visit so frames show it
   return serialize(s);
 }
