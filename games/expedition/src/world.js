@@ -55,8 +55,8 @@ const carve = (g, txt, x, y, size, align = 'center', fam = FONT_CARVED) => {
   g.fillStyle = PAL.loam; g.fillText(txt, x, y);
 };
 // incised lettering straight into the stone: no plate, just a dark cut with a lit lower lip
-const engrave = (g, txt, x, y, size, fam = FONT_CARVED) => {
-  g.font = `${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+const engrave = (g, txt, x, y, size, fam = FONT_CARVED, wt = '') => {
+  g.font = `${wt}${size}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = 'rgba(255,248,230,.7)'; g.fillText(txt, x + size * .03, y + size * .045);
   g.fillStyle = 'rgba(70,50,34,.92)'; g.fillText(txt, x, y);
   g.fillStyle = 'rgba(40,28,18,.55)'; g.fillText(txt, x - size * .012, y - size * .018);
@@ -68,6 +68,20 @@ function stoneLabel(pw, ph) { // a sunk tablet cut into the stone with the word 
     g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(10, 12, w - 12, h - 12, r); g.stroke();
     let f = h * .66; g.font = `${f}px ${FONT_CARVED}`;
     while (g.measureText(txt).width > w * .84 && f > 20) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
+  Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.receiveShadow = false; m.renderOrder = 2; return m;
+}
+// a leaning stone tablet (limestone slab, engraved face): carved cargo tags, order tablets and the tap toast
+function tabletFace(pw, ph) {
+  const m = textPlane(512, Math.round(512 * ph / pw), pw, ph, (g, w, h, o) => { g.clearRect(0, 0, w, h); if (!o) return;
+    const wash = { ok: 'rgba(200,150,62,.42)', dim: 'rgba(79,95,107,.2)', done: 'rgba(126,139,94,.55)' }[o.tone || 'dim'], r = h * .16;
+    g.fillStyle = wash; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, r); g.fill();
+    g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, r); g.stroke();
+    g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(12, 14, w - 16, h - 16, r); g.stroke();
+    const fit = (txt, f0, fam, wt) => { let f = f0; g.font = `${wt}${f}px ${fam}`; while (g.measureText(txt).width > w * .84 && f > 20) { f -= 3; g.font = `${wt}${f}px ${fam}`; } return f; };
+    if (o.lines.length === 1) { const f = fit(o.lines[0], h * .5, FONT_CARVED, ''); engrave(g, o.lines[0], w / 2, h / 2 + h * .03, f); return; }
+    const f1 = fit(o.lines[0], h * .36, FONT_CARVED, ''), f2 = fit(o.lines[1], h * .42, FONT_NUM, '700 ');
+    engrave(g, o.lines[0], w / 2, h * .3, f1); engrave(g, o.lines[1], w / 2, h * .70, f2, FONT_NUM, '700 '); });
   Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.receiveShadow = false; m.renderOrder = 2; return m;
 }
@@ -198,12 +212,27 @@ export function createWorld(canvas, state) {
     const m = pbr('rock_wall_08', strataCols[i], .25, 1, false); strataMats.push(m);
     const l = bevBox(PW - (i % 2) * .06, h, PD - (i % 2) * .06, .05, m); l.position.y = yy - h / 2; plinth.add(l); yy -= h;
   });
-  const title = textPlane(1024, 150, 6.6, .97, (g, w, h) => {
-    g.fillStyle = '#d5c4a0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12);
-    carve(g, 'EXPEDITION', w / 2, h / 2 + 4, 104);
-  });
-  Object.assign(title.material, { emissive: new THREE.Color('#ffffff'), emissiveMap: title.material.map, emissiveIntensity: .5 });
-  title.userData.redraw(); title.position.set(0, -1.05, zFront + 0.015); scene.add(title);
+  // carved furniture: slabs of the plinth's own limestone with the engraving on top
+  const slabMesh = (pw, ph, th = .12, mt = capMat) => bevBox(pw, th, ph, Math.min(.035, th * .3), mt);
+  function makeTablet(pw, ph, over) { // a leaning stone tablet: top face is +y, engraved face lies on it; tilt with group.rotation.x
+    const g = new THREE.Group(), sl = slabMesh(pw, ph, .12, over ? capMat.clone() : capMat); sl.position.y = -.06; g.add(sl);
+    const face = tabletFace(pw - .08, ph - .08); face.rotation.x = -Math.PI / 2; face.position.y = .004; g.add(face);
+    if (over) { sl.material.depthTest = false; sl.renderOrder = 12; sl.castShadow = false; face.material.depthTest = false; face.renderOrder = 13; }
+    g.userData = { face, redraw: o => face.userData.redraw(o) }; return g;
+  }
+  function inlay(pw, ph, th = .1) { // a raised limestone block laid into the floor, word chiselled in
+    const g = new THREE.Group(), b = slabMesh(pw, ph, th); b.position.y = th / 2 - .01; g.add(b);
+    const f = stoneLabel(pw - .1, ph - .1); f.rotation.x = -Math.PI / 2; f.position.y = th - .01 + .004; g.add(f);
+    g.userData.redraw = txt => f.userData.redraw(txt); return g;
+  }
+  const title = new THREE.Group(); // inlaid into the plinth's front face
+  { const sl = bevBox(7.2, 1.06, .16, .04, capMat); title.add(sl);
+    const f = textPlane(1024, 150, 6.9, .86, (g, w, h) => { g.clearRect(0, 0, w, h); const r = 22;
+      g.strokeStyle = 'rgba(60,44,30,.7)'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, r); g.stroke();
+      g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 3; g.beginPath(); g.roundRect(12, 13, w - 16, h - 16, r); g.stroke();
+      engrave(g, 'EXPEDITION', w / 2, h / 2 + 6, 110); });
+    Object.assign(f.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); f.receiveShadow = false; f.renderOrder = 2;
+    f.userData.redraw(); f.position.z = .085; title.add(f); title.position.set(0, -1.05, zFront + .01); scene.add(title); }
   const northPlate = textPlane(1024, 128, 7.4, .92, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
@@ -404,7 +433,7 @@ export function createWorld(canvas, state) {
       const cc = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .08, C.r + .08, PLINTH.cap, 28), capMat); cc.position.y = -PLINTH.cap / 2; cc.castShadow = cc.receiveShadow = true; cp.add(cc);
       let yy2 = -PLINTH.cap; strataH.forEach((h, i) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(C.r - (i % 2) * .05, C.r - (i % 2) * .05, h, 28), strataMats[i]); l.position.y = yy2 - h / 2; l.castShadow = l.receiveShadow = true; cp.add(l); yy2 -= h; }); }
     // plank bridges across the sand gap
-    for (const k in CULT) { const pl = box(1.0, .14, Math.abs(FC.z1 - (CULT[k].z + CULT[k].r)) + .3, M.wood, CULT[k].x, -.07, (FC.z1 + CULT[k].z + CULT[k].r) / 2); scene.add(shadowed(pl)); } }
+    for (const k in CULT) { const pl = box(1.6, .14, Math.abs(FC.z1 - (CULT[k].z + CULT[k].r)) + .3, M.wood, CULT[k].x, -.07, (FC.z1 + CULT[k].z + CULT[k].r) / 2); scene.add(shadowed(pl)); } }
   const cultureViews = {};
   const mkReed = (g, x, z) => { for (let i = 0; i < 3; i++) g.add(cyl(.015, .02, .5 + i * .1, M.blade, x + i * .05, .25, z + i * .04, 4)); };
   function makeCulture(k) {
@@ -414,10 +443,10 @@ export function createWorld(canvas, state) {
       mkReed(g, -1.0, .6); mkReed(g, .95, .62); g.userData.water = water; }
     else { for (const [x, z, s2] of [[-.55, -.15, 1.1], [.35, .1, .8], [.75, -.4, .95]]) { const m2 = new THREE.Mesh(new THREE.ConeGeometry(.55 * s2, .9 * s2, 5), M.stone); m2.position.set(x, .45 * s2, z); m2.rotation.y = x; g.add(m2); }
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
-    const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, .0); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
-    const v = makeVillager(); v.position.set(0, 0, .3); g.add(v); g.userData.v = v;
+    const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
+    const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = stoneLabel(1.15, .42); plab.rotation.x = -Math.PI / 2; plab.position.set((k === 'river' ? -1 : 1) * .78, .016, .64); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(1.0, .46, .08); plab.position.set((k === 'river' ? -1 : 1) * .55, 0, .56); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -449,16 +478,18 @@ export function createWorld(canvas, state) {
     const a = R.lens[i], b = R.lens[i + 1], u = (d - a) / ((b - a) || 1), p = R.curve.getPoint((i + u) / R.N); p.y = routeY(p.z); return p; };
 
   // ---- P2 M6: cart ruts in the far sand (deepen with trips) and dust-sheeted plinths (tiles to come) ----
-  const floorY = -PH + .004, rutMat = new THREE.MeshBasicMaterial({ color: '#5a4630', transparent: true, opacity: .2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const rutMat = new THREE.MeshBasicMaterial({ color: '#3a2b1c', transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
   const rutMeshes = {};
-  for (const k in CULT) { const C = CULT[k], sg = Math.sign(C.x), curve = new THREE.CatmullRomCurve3([[C.x + sg * (C.r + .15), C.z + .6], [C.x + sg * 3.6, C.z - .6], [C.x + sg * 5.2, C.z - 5], [C.x + sg * 8.5, C.z - 12], [C.x + sg * 9.5, C.z - 22]].map(([x, z]) => V3(x, 0, z)), false, 'centripetal');
-    const mk = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), rutMat.clone()); m.renderOrder = 1; scene.add(m); return m; };
-    rutMeshes[k] = { curve, a: mk(), b: mk(), w: -1 }; }
-  const buildRut = (R, trips) => { const w = .05 + Math.min(1, trips / 12) * .1, off = .2, N = 48, pos = [], idx = [];
-    for (const m of [R.a, R.b]) { pos.length = 0; idx.length = 0; const sgn = m === R.a ? -1 : 1;
-      for (let i = 0; i <= N; i++) { const p = R.curve.getPoint(i / N), q = R.curve.getPoint(Math.min(1, (i + 1) / N)), p0 = R.curve.getPoint(Math.max(0, (i - 1) / N)), dx = q.x - p0.x, dz = q.z - p0.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, cx = p.x + nx * off * sgn;
-        pos.push(cx + nx * w, floorY, p.z + nz * off * sgn + nz * w, cx - nx * w, floorY, p.z + nz * off * sgn - nz * w); if (i < N) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } }
-      m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(), 3)); g.setIndex(idx.slice()); m.geometry = g; m.material.opacity = .18 + Math.min(1, trips / 12) * .45; } };
+  for (const k in CULT) { const C = CULT[k], R = routes[k], line = [];  // the cart road: the chalk line itself, then straight on over the plank bridge to the plinth
+    for (let i = 0; i <= 56; i++) { const p = R.curve.getPoint(i / 56); line.push(V3(p.x, routeY(p.z), p.z)); }
+    const zEnd = C.z + C.r * .86; for (let z = line[line.length - 1].z - .3; z > zEnd; z -= .3) line.push(V3(C.x, 0, z)); line.push(V3(C.x, 0, zEnd));
+    const mk = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), rutMat.clone()); m.renderOrder = 1; m.visible = false; scene.add(m); return m; };
+    rutMeshes[k] = { line, a: mk(), b: mk(), w: -1 }; }
+  const buildRut = (R, trips) => { const k = Math.min(1, trips / 12), w = .05 + k * .08, off = .57, n = R.line.length;
+    for (const m of [R.a, R.b]) { const sgn = m === R.a ? -1 : 1, pos = [], idx = [];
+      for (let i = 0; i < n; i++) { const p = R.line[i], a = R.line[Math.max(0, i - 1)], b = R.line[Math.min(n - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, cx = p.x + nx * off * sgn, cz = p.z + nz * off * sgn, y = p.y + .016;
+        pos.push(cx + nx * w, y, cz + nz * w, cx - nx * w, y, cz - nz * w); if (i < n - 1) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } }
+      m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); m.geometry = g; m.material.opacity = .38 + k * .45; m.visible = trips > 0; } };
   const sheetMat = new THREE.MeshStandardMaterial({ color: '#cfc5ad', roughness: 1, flatShading: true });
   [[-8, -17, 1.9], [7.5, -20, 1.7], [-3, -25, 1.8], [12, -27, 1.9], [-12, -29, 1.7]].forEach(([x, z, r], i) => { const g = new THREE.Group(); g.position.set(x, 0, z);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(r, r, PH, 18), capMat); base.position.y = -PH / 2; g.add(base);
@@ -484,13 +515,24 @@ export function createWorld(canvas, state) {
   function makePile(cargo, n) { const g = new THREE.Group(), m = cargoMat(cargo), c = Math.max(1, Math.min(6, Math.ceil(n / 1.6))); let i = 0;
     for (let l = 0; i < c; l++) for (let x = 0; x < 3 - l && i < c; x++, i++) { const b = box(.3, .22, .3, m, (x - (2 - l) / 2) * .32, .12 + l * .22, 0); b.rotation.y = (i % 3 - 1) * .08; g.add(b); }
     return shadowed(g); }
+  let cargoCid = null, stackFx = null;
   function showCargo(cid, list, t) {
-    cargoG.clear(); if (!cid) return; const C = CULT[cid];
+    const same = cid === cargoCid; cargoCid = cid; cargoG.clear(); if (!cid) return; const C = CULT[cid];
     list.forEach((o, i) => { const [dx, z] = STACK_AT[i], g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
-      g.add(makePile(o.cargo, o.n)); const tag = makeTag(o.lines, o.afford); tag.scale.multiplyScalar(.52); tag.position.y = 1.25; g.add(tag);
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(.85, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .6; g.add(hit);
-      g.userData = { t0: t + i * .07, opt: o, hit }; cargoG.add(g); });
+      const pile = makePile(o.cargo, o.n); g.add(pile);
+      const tag = makeTablet(1.5, .74); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .4, .35); g.add(hit);
+      g.userData = { t0: same ? t - 9 : t + i * .07, opt: o, hit, pile }; cargoG.add(g); });
   }
+  // a tap on a stack: it lifts (blocks hop, a few fly off toward the cart yard) or, if it can't ship, shakes
+  function stackTap(cargo, ok, t) { stackFx = { cargo, ok, t0: t };
+    const g = cargoG.children.find(c => c.userData.opt.cargo === cargo); if (!g || !ok) return;
+    for (let n = 0; n < 3; n++) { const fm = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), cargoMat(cargo)); scene.add(shadowed(fm));
+      fliers.push({ m: fm, from: g.position.clone().setY(g.position.y + .5), to: V3(g.position.x + (n - 1) * .25, TOP, g.position.z + 3.4), t0: t + .28 + n * .1, goods: false }); } }
+  // tap toast: a limestone tablet that rises out of the floor, holds, then sinks back
+  const toast = makeTablet(3.0, .9, true); toast.visible = false; scene.add(toast);
+  let toastT = -99, toastScreen = false, toastW = V3(0, 0, 0), toastA = V3(0, 0, 0), toastS = 1, toastTilt = .55;
+  const setToastAnchor = (x, y, z, sc, tilt) => { toastA.set(x, y, z); toastS = sc; toastTilt = tilt; };
   // carved rim arrow: a slab at the screen's lower edge in visit view, glides home when tapped
   const arrow = new THREE.Group(), arrowSlab = bevBox(1.3, .16, 1, .04, M.limeBox), arrowFace = textPlane(512, 394, 1.2, .92, (g, w, h) => { g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(80,60,40,.35)'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 40); g.fill(); g.strokeStyle = 'rgba(60,44,30,.9)'; g.lineWidth = 6; g.stroke();
@@ -502,6 +544,9 @@ export function createWorld(canvas, state) {
   function setArrow(x, z, size, a, t) { arrow.visible = a > .01; if (!arrow.visible) return; const e = Math.max(.001, easeOutBack(Math.min(1, a)));
     arrow.position.set(x, .5, z + (1 - Math.min(1, a)) * 1.6 * size + Math.sin(t * 2.6) * .06 * size); arrow.scale.setScalar(size * e); }
   let cultureSelV = null, visitE = 0;
+  const nowToast = t => { const age = t - toastT; toast.visible = age >= 0 && age < 2.3; if (!toast.visible) return;
+    const rise = easeOutBack(Math.min(1, age / .3)), sink = age > 1.8 ? easeInOut((age - 1.8) / .5) : 0, f = Math.max(.001, rise * (1 - sink)), sc = toastScreen ? toastS : 1.15;
+    toast.scale.setScalar(sc * f); toast.position.copy(toastScreen ? toastA : toastW); toast.position.y += (1 - Math.min(1, rise)) * -.3 * sc; toast.rotation.x = toastScreen ? toastTilt : .35; }
   function syncTrade(s, dt, t) {
     // culture life: flags wave, villagers shuffle, river glints
     for (const k in cultureViews) { const u = cultureViews[k].g.userData, ph = k === 'river' ? 0 : 1.7;
@@ -539,7 +584,12 @@ export function createWorld(canvas, state) {
     for (const k in rutMeshes) { const n = s.routes.filter(r => r.to === k).length, R = rutMeshes[k]; if (R.w !== n) { R.w = n; buildRut(R, n); } }
     syncDrift(s, dt, t);
     // cargo tag pop-in
-    cargoG.children.forEach(g => { const a = Math.min(1, (t - g.userData.t0) / .3); g.scale.setScalar(Math.max(.001, easeOutBack(a))); });
+    cargoG.children.forEach(g => { const a = Math.min(1, (t - g.userData.t0) / .3); g.scale.setScalar(Math.max(.001, easeOutBack(a)));
+      const p = g.userData.pile; p.position.set(0, 0, 0); p.scale.setScalar(1); p.rotation.z = 0;
+      if (stackFx && stackFx.cargo === g.userData.opt.cargo) { const u = t - stackFx.t0;
+        if (stackFx.ok && u >= 0 && u < 1.1) { const up = u < .12 ? -.06 * u / .12 : Math.sin(Math.min(1, (u - .12) / .5) * Math.PI) * .6 * (1 - Math.max(0, u - .62) * .5); p.position.y = up; p.scale.set(1 + (u < .12 ? .06 : 0), 1 - (u < .12 ? .08 : 0), 1); }
+        else if (!stackFx.ok && u >= 0 && u < .5) { p.position.x = Math.sin(u * 50) * .07 * (1 - u / .5); p.rotation.z = Math.sin(u * 50) * .05 * (1 - u / .5); } } });
+    nowToast(t);
   }
 
 
@@ -562,7 +612,7 @@ export function createWorld(canvas, state) {
   for (const k in CULT) {
     const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
     // brass balance on the plinth rim
-    const bal = new THREE.Group(); bal.position.set(side * .78, 0, .38); bal.scale.setScalar(1.9);
+    const bal = new THREE.Group(); bal.position.set(side * .62, 0, .22); bal.scale.setScalar(1.5);
     bal.add(cyl(.05, .07, .06, brass, 0, .03, 0, 8), cyl(.018, .018, .62, brass, 0, .33, 0, 6), cone(.04, .06, brass, 0, .66, 0, 6, 0));
     const beam = new THREE.Group(); beam.position.y = .6; beam.add(box(.74, .028, .028, brass, 0, 0, 0));
     const pans = [-1, 1].map(sx => { const pg = new THREE.Group(); pg.position.set(sx * .36, -.02, 0); for (const a of [-1, 1]) { const ch = cyl(.004, .004, .26, brass, a * .08, -.13, 0, 3); ch.rotation.z = -a * .3; pg.add(ch); }
@@ -570,14 +620,14 @@ export function createWorld(canvas, state) {
     const heap = box(.12, .08, .12, M.thatch, 0, -.22, 0); pans[0].add(heap); pans[1].add(cyl(.05, .05, .07, M.stone, 0, -.23, 0, 8));
     bal.add(beam); g.add(shadowed(bal)); E.bal = bal; E.beam = beam; E.pans = pans; E.heap = heap; E.tilt = 0;
     // envoy with a cargo miniature and a candle that burns down over 3 minutes
-    const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev);
-    const candle = new THREE.Group(); candle.position.set(-side * .5, 0, .3); candle.scale.setScalar(1.3); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
-    const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); env.add(candle);
+    const env = new THREE.Group(), ev = makeVillager(); ev.userData.tool.visible = false; env.add(ev); const sd = -side;
+    const candle = new THREE.Group(); candle.position.set(sd * .92, 0, .05); candle.scale.setScalar(1.4); const wax = cyl(.09, .1, .6, M.pale, 0, .3, 0, 10); candle.add(wax, cyl(.2, .2, .04, brass, 0, .02, 0, 12));
+    const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); g.add(shadowed(candle));
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
-    const cvn = document.createElement('canvas'); cvn.width = 320; cvn.height = 176; const ctex = new THREE.CanvasTexture(cvn); ctex.colorSpace = THREE.SRGBColorSpace;
-    const qtag = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, fog: false, depthTest: false, transparent: true })); qtag.scale.set(.98, .54, 1); qtag.position.set(side * .42, 1.6, 0); qtag.renderOrder = 10; env.add(qtag);
-    env.position.set(-side * .8, 0, .5); env.visible = false; g.add(shadowed(env));
-    Object.assign(E, { env, ev, wax, flame, mini, qtag, cvn, ctex, vis: 0, osig: '', home: env.position.clone(), side });
+    // the order, cut in a leaning stone tablet in front of the envoy
+    const tab = makeTablet(.95, .56); tab.position.set(sd * .5, .14, .68); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
+    env.position.set(sd * .42, 0, -.1); env.visible = false; g.add(shadowed(env));
+    Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
     for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
       grp.position.set(Math.cos(a) * 1.02, 0, Math.sin(a) * 1.02); grp.rotation.y = -a + Math.PI / 2; body.scale.setScalar(1.9); sc.scale.setScalar(1.9); grp.add(shadowed(body), sc); grp.visible = false;
@@ -594,13 +644,11 @@ export function createWorld(canvas, state) {
       // envoy
       const o = cu.order, osig = o ? o.cargo + o.qty + ':' + o.got + (o.done ? 'd' : '') : '';
       if (osig !== E.osig) { const fresh = !E.osig && o; E.osig = osig;
-        if (o) { E.mini.material = cargoMat(o.cargo); const g = E.cvn.getContext('2d'); g.clearRect(0, 0, 320, 176); g.fillStyle = o.done ? 'rgba(160,178,120,.98)' : 'rgba(217,203,176,.98)'; g.beginPath(); g.roundRect(4, 4, 312, 168, 24); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 6; g.stroke();
-          g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `64px ${FONT_CARVED}`; g.fillText(o.done ? 'FILLED' : (o.cargo === 'goods' ? 'GOODS' : o.cargo.toUpperCase()), 160, 48);
-          g.font = `700 92px ${FONT_NUM}`; g.fillText(o.done ? 'THANKS' : Math.min(o.got, o.qty) + '/' + o.qty, 160, 122); E.ctex.needsUpdate = true; }
+        if (o) { E.mini.material = cargoMat(o.cargo); E.tab.userData.redraw({ tone: o.done ? 'done' : 'ok', lines: [o.done ? 'FILLED' : (o.cargo === 'goods' ? 'GOODS' : o.cargo.toUpperCase()), o.done ? 'THANKS' : Math.min(o.got, o.qty) + '/' + o.qty] }); }
         if (fresh && synced) onEvent('order');
         if (o && o.done && !E.wasDone && synced) onEvent('filled'); if (!o && E.hadOrder && !E.wasDone && synced) onEvent('lapse'); E.wasDone = !!(o && o.done); E.hadOrder = !!o; }
       const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
-      E.env.visible = E.vis > .02; const arrive = easeInOut(E.vis);
+      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop); E.candle.scale.setScalar(1.4 * pop);
       E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.45 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
       const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
       ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
@@ -645,8 +693,7 @@ export function createWorld(canvas, state) {
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
-  const sdLabel = stoneLabel(2.0, .7);
-  sdLabel.rotation.x = -Math.PI / 2; sdLabel.position.set(SUNDIAL_POS.x, .03, SUNDIAL_POS.z + 1.45); scene.add(sdLabel); let sdTxt = '';
+  const sdLabel = inlay(2.6, 1.0); sdLabel.position.set(SUNDIAL_POS.x - .35, 0, SUNDIAL_POS.z + 1.5); scene.add(sdLabel); let sdTxt = '';
   // hand bell on the NE corner: tap muffles (cloth wraps it) or rings it
   const bell = new THREE.Group(); bell.position.copy(BELL_POS); bell.scale.setScalar(1.45); scene.add(bell);
   bell.add(cyl(.55, .62, .16, M.wall, 0, .08, 0, 16));
@@ -660,8 +707,7 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = stoneLabel(1.7, .7);
-  bellLabel.rotation.x = -Math.PI / 2; bellLabel.position.set(BELL_POS.x + .45, .03, BELL_POS.z + 1.3); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = inlay(1.8, .92); bellLabel.position.set(BELL_POS.x + .42, 0, BELL_POS.z + 1.28); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);
@@ -672,7 +718,7 @@ export function createWorld(canvas, state) {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1 * PAGE.h / PAGE.w * 1.0), pageMat);
   page.scale.y = 1.5 / (1.1 * PAGE.h / PAGE.w); page.rotation.x = -Math.PI / 2; page.position.y = .122; book.add(page);
   const spine = box(.1, .26, 1.6, M.dark, -.6, 0, 0); book.add(spine); shadowed(book);
-  const ledgerLabel = stoneLabel(2.2, .7); ledgerLabel.rotation.x = -Math.PI / 2; ledgerLabel.position.set(LEDGER_POS.x + .55, .03, LEDGER_POS.z + 1.45); ledgerLabel.userData.redraw('LEDGER'); scene.add(ledgerLabel);
+  const ledgerLabel = inlay(2.5, .95); ledgerLabel.position.set(LEDGER_POS.x + .55, 0, LEDGER_POS.z + 1.5); ledgerLabel.userData.redraw('LEDGER'); scene.add(ledgerLabel);
   const ledgerOpenPos = new THREE.Vector3(0, 3.2, 7.2); let ledgerOpen = 0, pageSig = '';
   function drawPage(status, open) {
     const g = pageCanvas.getContext('2d'), w = PAGE.w, h = PAGE.h;
@@ -963,12 +1009,12 @@ export function createWorld(canvas, state) {
   }
   const shakePegs = t => { shake = t; };
   const panelTap = (kind, txt, t) => { panelTapT = t; panelTapK = kind; const p = panels[kind].grp.position; pulseAt(p.x, p.z, t, '#C8963E', 1.5, .1); floater(txt, new THREE.Vector3(p.x, 1.2, p.z - .6), t, PAL.loam, true); };
-  const tradeTap = (txt, x, z, t) => { pulseAt(x, z, t, '#C8963E', 1.6, .1); floater(txt, V3(x, 2.4, z + .4), t, PAL.loam, true); };
+  const tradeTap = (txt, x, z, t, screen = false) => { pulseAt(x, z, t, '#C8963E', 1.6, .1); toast.userData.redraw({ tone: 'ok', lines: [txt] }); toastT = t; toastScreen = screen; toastW.set(x, .02, z + 1.4); };
   const refineryTap = (txt, t) => { rfKick = t; pulseAt(sitePos.x, sitePos.z, t, "#C8963E", 2.2, TOP + .14); pulseAt(sitePos.x, sitePos.z, t + .15, "#C8963E", 1.4, TOP + .14); floater(txt, new THREE.Vector3(sitePos.x, TOP + 2.8, sitePos.z), t, PAL.loam, true); };
   function resize() {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
-  return { showCargo, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

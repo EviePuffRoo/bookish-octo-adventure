@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P2 M6b (M6 playtest fixes, ruts)
+Status: building P2 M6b → playtest
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -110,7 +110,7 @@ the one they need.
   - [x] M4b P2 M4 playtest fixes: (1) reframe the opening shot so the stock counters are uncropped; culture plinths and their labels larger; (2) envoy order tag and candle, price balance and drift stages readable in-world; a visible tap response; (3) carve LEDGER, BELL and REST into the stone, give the ledger an icon, move the bell clear of the SURVEY banner.
   - [x] M5 cultures visit view per export.md UI (redesign): tap a culture plinth and the camera glides over the sand (1.2s, eased, lifts and settles) until it fills the phone; there four cargo stacks to ship, the envoy with cargo miniature, carved order tablet and tall 3-min candle, a brass balance with price % carved below, drift stages scaffolding up; text ≥14px, targets ≥64px; a carved rim arrow glides home. Update playtest/midgame.mjs if needed so the playtest frames include a visit.
   - [x] M6 opening shot per Look & UI signature moment (redesign): start at the last-visited culture, glide home along its chalk line, crest the plinth over the title; cart ruts in the sand from `routes`, deepening with trips; dust-sheeted plinths in the far sand. Plus (human): a parked cart must not cover the RIVER (or HILLS) label.
-  - [ ] M6b M6 playtest fixes: (1) cart ruts run along each cart road (under the chalk line, out to the culture), not off the plinth sides; (2) tap toast clear of the order header, and each tap gets a physical response (a cart departing, a stack lifting); (3) declutter the visit view: separate envoy, candle and balance; PRICE stone not overlapping; (4) (human) carve or inlay the cargo tags, tap toast, title banner and LEDGER/BELL/REST into the stone instead of flat cards; BELL/REST larger.
+  - [x] M6b M6 playtest fixes: (1) cart ruts run along each cart road (under the chalk line, out to the culture), not off the plinth sides; (2) tap toast clear of the order header, and each tap gets a physical response (a cart departing, a stack lifting); (3) declutter the visit view: separate envoy, candle and balance; PRICE stone not overlapping; (4) (human) carve or inlay the cargo tags, tap toast, title banner and LEDGER/BELL/REST into the stone instead of flat cards; BELL/REST larger.
 - **P3 First Fold**: maturity → zoom-out to region scale; old settlement runs as one tile.
 - **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.

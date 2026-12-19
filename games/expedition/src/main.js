@@ -98,10 +98,10 @@ function visitTap(e) {
   const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0], C = world.CULT[visit];
   if (th) { const o = th.object.parent.userData.opt, P = th.object.parent.position;
     world.pulseAt(P.x, P.z, clock, '#C8963E', 1.1, P.y + .1);
-    if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock); sfx.deny(); return; }
-    act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock); sfx.crouch(); refreshCargo(); return; }
+    if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock, true); world.stackTap(o.cargo, false, clock); sfx.deny(); return; }
+    act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock, true); sfx.crouch(); refreshCargo(); world.stackTap(o.cargo, true, clock); return; }
   const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
-  if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock); sfx.select(); }
+  if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
 }
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
@@ -240,6 +240,8 @@ function frame(now) {
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.84), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
+  if (visitId) { ray.setFromCamera(new THREE.Vector2(.05, -.58), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
+    if (th) world.setToastAnchor(th.x, .3, th.z, 300 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, status, muted: state.muted });
   renderer.render(world.scene, camera);
