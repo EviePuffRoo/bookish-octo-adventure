@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P4a M1b
+Status: building P4a M2 (Teach, Spy, stance labels)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -125,7 +125,7 @@ the one they need.
 - **P4a Stances**: a stance per culture; Teach blueprints, Spy, Patron perks, Garrison strength (stances.md).
   - [x] M1 stance stones per culture; stance Reform (60s); Trade and Patron (drift ×2, top-stage perks); save migration. Plus P3 carry-overs: WAYSTATION inside the frame in the opening shot and clear of RIVER in the visit view; visit tap shows the stack lift, not just a toast.
   - [x] M1b P4a M1 playtest fixes: (1) the stance stone large (≥64px), readable and tappable in the visit view, its current face and the Patron laurel band visible in the 4-midgame frame; a visible response to a stance change (stone turns, Reform ring); (2) WAYSTATION card off the RIVER plaque and the cargo tags; PRICE readable. Region sand bands and drums accepted as is (human).
-  - [ ] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints.
+  - [ ] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints. Plus M1b playtest fixes: (1) a carved plaque under the stance stone naming the stance (TRADE, TEACH, SPY, PATRON) with one carved effect line (e.g. "HALF PAY · DRIFT ×2") (human); (2) give the stone its own space in the visit view, clear of PRICE and TIMBER; (3) WAYSTATION clear of the road in the visit view and of the RIVER label in frame 1.
   - [ ] M3 Garrison strength from food in the last 5 minutes, shown in-world.
   - [ ] M4 playtest fixes; juice and sound for stances.
 - **P4b Rival**: a third power contests tiles and stalls roads; fights auto-resolve against garrisons. Needs /pitch.
