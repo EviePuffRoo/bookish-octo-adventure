@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PAL } from './style.js';
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox } from './world.js';
-import { CULTURES, CULT_AT, roadPathTo } from './state.js';
+import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, settlementOf } from './state.js';
 
 export const RS = 3; // region hex circumradius
 const SQ3 = Math.sqrt(3), TOPR = .35, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -47,9 +47,16 @@ export function createRegion(world, state) {
   rose.userData.redraw(); rose.rotation.x = -Math.PI / 2; rose.position.set(0, .014, -17.3); table.add(rose);
   const northPlate = textPlane(2048, 160, 14, 1.1, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.45)'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); carve(g, 'ROADS REMEMBER EVERY CART', w / 2, h / 2 + 4, 96); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .014, -13.2); table.add(northPlate);
-  // south margin: three sockets kept for the region store (empty until the store drums arrive)
-  for (let i = -1; i <= 1; i++) { const soc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, .22, 24), mat('#a8977a', 1)); soc.position.set(i * 5.2, -.02, 19.4); soc.receiveShadow = true; table.add(soc);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, .12, 6, 28), capMat); ring.rotation.x = Math.PI / 2; ring.position.set(i * 5.2, .1, 19.4); ring.receiveShadow = true; table.add(ring); }
+  // south margin: three sockets hold the region store drums (goods, timber, stone)
+  const DRUMS = [['goods', 'GOODS', M.ochre, FOUND.goods], ['timber', 'TIMBER', M.wood, FOUND.timber], ['stone', 'STONE', M.stone, 40]], drumG = {};
+  DRUMS.forEach(([k, name, fm, need], i) => { const x = (i - 1) * 5.2, g = new THREE.Group(); g.position.set(x, 0, 19.4); table.add(g);
+    const soc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, .22, 24), mat('#a8977a', 1)); soc.position.y = -.02; soc.receiveShadow = true; g.add(soc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, .12, 6, 28), capMat); ring.rotation.x = Math.PI / 2; ring.position.y = .1; ring.receiveShadow = true; g.add(ring);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.2, 1.7, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#7b5a3a', roughness: .9, side: THREE.DoubleSide })); body.position.y = .95; body.castShadow = body.receiveShadow = true; g.add(body);
+    for (const y of [.35, 1.5]) { const band = new THREE.Mesh(new THREE.TorusGeometry(1.3 - (y < 1 ? .1 : 0) + .02, .07, 6, 24), M.dark); band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band); }
+    const fill = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 18), fm); fill.castShadow = true; g.add(fill);
+    const lab = stoneLabel(4.3, 1.25); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .13, -2.7); g.add(lab);
+    drumG[k] = { g, fill, lab, need, name, sig: '', n: 0 }; });
   // rim plate carved into the south margin
   const plate = textPlane(2048, 160, 14, 1.1, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.45)'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); carve(g, 'SURVEY OF THE FIRST REGION', w / 2, h / 2 + 4, 104); });
   plate.userData.redraw(); plate.rotation.x = -Math.PI / 2; plate.position.set(0, .014, 13.4); table.add(plate);
@@ -79,7 +86,7 @@ export function createRegion(world, state) {
     else if (!onRoad.has(tl.q + ',' + tl.r)) { sheet = new THREE.Group(); sheet.add(new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.35, 9, 1), sheetMat), new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.65, .5, 9, 1, true), sheetMat), new THREE.Mesh(new THREE.SphereGeometry(.5, 6, 5), sheetMat));
       sheet.children[0].position.y = .68; sheet.children[1].position.y = .22; sheet.children[2].position.set(.5, 1.0, 0); sheet.rotation.y = idx * 1.3; shadowed(sheet); top.add(sheet); }
     hit = new THREE.Mesh(new THREE.CylinderGeometry(RS * .95, RS * .95, 1.6, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .6; hit.userData.tile = tl; g.add(hit); hits.push(hit);
-    tiles[tl.q + ',' + tl.r] = { g, top, sheet, tl, hop: -9, idx };
+    tiles[tl.q + ',' + tl.r] = { g, top, sheet, tl, hop: -9, idx, open: 0, foundT: null, ham: null };
   });
   function buildCulture(k) {
     const g = new THREE.Group(); g.scale.setScalar(1.55);
@@ -94,6 +101,38 @@ export function createRegion(world, state) {
     const lab = stoneLabel(4.6, 1.3); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .02, 1.3); lab.scale.setScalar(1 / 1.55); lab.userData.redraw(CULTURES[k].label); g.add(lab); g.userData.lab = lab;
     return g;
   }
+  // carved charter mark: a limestone stele with a sheaf (granary), log pile (timberwright) or ashlar block (mason) cut into its face
+  const MARKS = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK' };
+  function drawMark(g, w, h, kind) { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+    const cx = w / 2, cy = h * .46, cut = (fn) => { g.save(); g.translate(5, 6); g.strokeStyle = g.fillStyle = 'rgba(255,248,230,.85)'; fn(); g.restore(); g.save(); g.strokeStyle = g.fillStyle = 'rgba(70,50,34,.95)'; fn(); g.restore(); };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (kind === 'granary') cut(() => { g.lineWidth = 9; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(cx, cy + 80); g.quadraticCurveTo(cx + i * 14, cy - 10, cx + i * 36, cy - 90 + Math.abs(i) * 14); g.stroke();
+        g.beginPath(); g.ellipse(cx + i * 36, cy - 100 + Math.abs(i) * 14, 11, 24, i * .18, 0, 7); g.fill(); } g.lineWidth = 14; g.beginPath(); g.moveTo(cx - 36, cy + 52); g.lineTo(cx + 36, cy + 52); g.stroke(); });
+    else if (kind === 'timberwright') cut(() => { g.lineWidth = 9; [[-52, 50], [52, 50], [0, -22]].forEach(([x, y]) => { g.beginPath(); g.arc(cx + x, cy + y, 48, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + x, cy + y, 28, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + x, cy + y, 8, 0, 7); g.fill(); }); });
+    else cut(() => { g.lineWidth = 10; const a = 84; g.beginPath(); g.moveTo(cx, cy - a); g.lineTo(cx + a, cy - a / 2); g.lineTo(cx + a, cy + a / 2); g.lineTo(cx, cy + a); g.lineTo(cx - a, cy + a / 2); g.lineTo(cx - a, cy - a / 2); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(cx - a, cy - a / 2); g.lineTo(cx, cy); g.lineTo(cx + a, cy - a / 2); g.moveTo(cx, cy); g.lineTo(cx, cy + a); g.stroke(); });
+    carve(g, MARKS[kind], cx, h - 52, 46); }
+  const marks = {};
+  function mkStele(kind) { const g = new THREE.Group(), sl = bevBox(1.7, 2.5, .5, .06, M.limeBox); sl.position.y = 1.25; g.add(sl);
+    const face = textPlane(256, 380, 1.5, 2.25, drawMark); face.userData.redraw(kind); face.position.set(0, 1.25, .27); g.add(face); g.userData.face = face; g.scale.setScalar(1.15); return g; }
+  function mkHamlet(kind, tk) { const g = new THREE.Group();
+    for (const [x, z, s2] of [[-1.5, -.9, 1.1], [.2, -1.4, .95], [1.5, -.5, 1.0], [-.5, .1, .85]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2 * 1.25); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); }
+    if (kind === 'granary') for (let i = 0; i < 3; i++) g.add(box(1.5, .06, .32, M.ochre, 1.0, .03, .5 + i * .45)); // furrowed field
+    else if (kind === 'timberwright') for (let i = 0; i < 5; i++) g.add(cyl(.17, .17, 1.3, M.wood, -1.6 + (i % 3) * .36, .17 + Math.floor(i / 3) * .3, 1.0, 7)).rotation.z = Math.PI / 2;
+    else for (let i = 0; i < 4; i++) g.add(box(.6, .4, .45, M.stone, -1.6 + (i % 2) * .7, .2 + Math.floor(i / 2) * .4, 1.0));
+    const sm = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 7, 6), new THREE.MeshBasicMaterial({ color: '#efe6d2', transparent: true, depthWrite: false, fog: false })); m.renderOrder = 5; g.add(m); sm.push(m); }
+    g.userData.smoke = { sm, x: -1.5, y: 1.4, z: -.9 }; smokes.push(g.userData.smoke);
+    const fl = makeFlag(); fl.position.set(1.9, 0, -1.4); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
+    const st = mkStele(kind); st.position.set(0, 0, 2.05); g.add(st); g.userData.stele = st;
+    return shadowed(g); }
+  // founding tablet: rises beside a tapped empty tile
+  const tabC = document.createElement('canvas'); tabC.width = 768; tabC.height = 300; const tabTx = new THREE.CanvasTexture(tabC); tabTx.colorSpace = THREE.SRGBColorSpace;
+  const tablet = new THREE.Sprite(new THREE.SpriteMaterial({ map: tabTx, fog: false, depthTest: false, transparent: true })); tablet.renderOrder = 12; tablet.visible = false; tablet.center.set(.5, 0); reg.add(tablet);
+  let tabSig = '', selTl = null, tabT = -9;
+  function drawTablet(s) { const g = tabC.getContext('2d'), st = s.region.store, full = foundedCount(s) >= MAX_FOUNDED, ok = !full && (st.goods || 0) >= FOUND.goods && (st.timber || 0) >= FOUND.timber;
+    g.clearRect(0, 0, 768, 300); g.fillStyle = 'rgba(217,203,176,.97)'; g.beginPath(); g.roundRect(8, 8, 752, 284, 34); g.fill(); g.strokeStyle = ok ? PAL.ochre : PAL.loam; g.lineWidth = ok ? 12 : 7; g.stroke();
+    g.globalAlpha = ok ? 1 : .8; engrave(g, full ? 'REGION FULL' : 'FOUND', 384, 82, 104);
+    if (!full) { engrave(g, `GOODS ${st.goods || 0}/${FOUND.goods}`, 384, 168, 62); engrave(g, `TIMBER ${st.timber || 0}/${FOUND.timber}`, 384, 232, 62); } g.globalAlpha = 1; tabTx.needsUpdate = true; }
   // home hit (tap the live tile to zoom back in)
   const homeHit = new THREE.Mesh(new THREE.CylinderGeometry(RS * .95, RS * .95, 1.8, 6), new THREE.MeshBasicMaterial({ visible: false })); homeHit.position.y = .8; reg.add(homeHit);
   // roads: ribbons over the hex centres from the home tile's edge to the culture tile
@@ -116,7 +155,7 @@ export function createRegion(world, state) {
   const say = (txt, tl, t) => { let tx = sayCache[txt]; if (!tx) { const c = document.createElement('canvas'); c.width = 640; c.height = 128; const g = c.getContext('2d');
       g.fillStyle = 'rgba(217,203,176,.95)'; g.beginPath(); g.roundRect(6, 6, 628, 116, 26); g.fill(); g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke(); engrave(g, txt, 320, 68, 78); tx = sayCache[txt] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true })), p = rpos(tl.q, tl.r); sp.renderOrder = 11; sp.position.set(p.x, TOPR + 2, p.z); reg.add(sp); fx.push({ m: sp, t0: t, kind: 'say', p }); };
-  let roadSig = '', lastF = -1;
+  let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
     reg.visible = f > .005; if (!reg.visible) return;
     const rise = easeInOut(clamp((f - .15) / .4, 0, 1)); table.position.y = -(1 - rise) * (PH + 3);
@@ -134,13 +173,32 @@ export function createRegion(world, state) {
     for (const S of smokes) S.sm.forEach((m, i) => { const a = ((t * .28 + i / S.sm.length) % 1); m.visible = true; m.position.set(S.x + a * .5 + Math.sin(a * 6 + i) * .05, S.y + a * 1.1, S.z); m.scale.setScalar(.5 + a * 1.4); m.material.opacity = Math.min(1, a * 5) * (1 - a) * .55; });
     for (const k in roads) for (const w of roads[k].ws) { const ph = (w.u0 + t * w.spd) % 2, u = ph < 1 ? ph : 2 - ph, p = roads[k].curve.getPoint(Math.min(.98, Math.max(.02, u))), q = roads[k].curve.getPoint(Math.min(.99, u + .01));
       w.v.visible = settled; w.v.position.set(p.x, p.y, p.z); w.v.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (ph < 1 ? 0 : Math.PI); w.v.position.y += Math.abs(Math.sin(t * 7 + w.u0 * 9)) * .05; w.v.userData.tool.rotation.z = -.2 + Math.sin(t * 7 + w.u0 * 9) * .25; }
+    // store drums
+    for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + (k === 'stone' ? '' : '/' + D.need)); }
+      D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; }
+    const cur = {}; for (const tl of s.region.tiles) cur[tl.q + ',' + tl.r] = tl;
+    // home charter mark on the live tile's frame
+    { const hs = settlementOf(s, 0), hk = hs && hs.charter.kind; if (hk !== homeKind) { homeKind = hk; if (homeMark) { table.remove(homeMark); homeMark = null; } if (hk) { homeMark = mkStele(hk); homeMark.position.set(0, TOPR, RS * .93); table.add(homeMark); } }
+      if (homeMark) homeMark.scale.setScalar(.55 * Math.max(.001, easeOutBack(clamp((f - .85) / .15, 0, 1)))); }
     // tiles: culture tiles slide in from their forecourt plinths; sheets settle over empty tiles
-    for (const k in tiles) { const T = tiles[k], p = rpos(T.tl.q, T.tl.r);
+    for (const k in tiles) { const T = tiles[k]; T.tl = cur[k] || T.tl; const p = rpos(T.tl.q, T.tl.r);
+      if (T.tl.sid != null && T.tl.sid > 0 && !T.ham) { const st = settlementOf(s, T.tl.sid); T.ham = mkHamlet(st ? st.charter.kind : 'granary', T.tl.kind); T.top.add(T.ham); T.foundT = f > .97 && T.sheet ? t : -99; }
+      if (T.ham) { const a = clamp((t - T.foundT - .6) / .9, 0, 1); T.ham.scale.setScalar(Math.max(.001, easeOutBack(a)) * clamp((f - .78) / .2, 0, 1)); T.ham.visible = T.ham.scale.x > .002;
+        const u = T.ham.userData; u.flag.userData.cloth.rotation.y = Math.sin(t * 2.4 + T.idx) * .4; u.stele.position.y = 0; }
       if (T.tl.kind === 'river' || T.tl.kind === 'hills') { const C = world.CULT[T.tl.kind], a = clamp((f - .3) / .2, 0, 1), e = easeInOut(clamp((f - .5) / .5, 0, 1));
         T.g.visible = a > .01; T.g.position.set(C.x + (p.x - C.x) * e, -(1 - easeOut(a)) * 5 + Math.sin(e * Math.PI) * 1.4, C.z + (p.z - C.z) * e); T.g.scale.setScalar(.73 + .27 * e);
         const cg = T.top.children[T.top.children.length - 1], u = cg.userData; u.flag.userData.cloth.rotation.y = Math.sin(t * 2.4) * .4; u.v.userData.tool.rotation.z = -.2 + Math.sin(t * 1.6) * .15; u.v.rotation.y = Math.sin(t * .5) * .7 + Math.PI * .6; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
-      if (T.sheet) { const a = clamp((f - .78 - T.idx * .008) / .2, 0, 1), hp = t - T.hop, hop = hp >= 0 && hp < .5 ? Math.sin(hp / .5 * Math.PI) : 0; T.sheet.visible = a > .01; T.sheet.scale.setScalar(Math.max(.001, easeOutBack(a)) * (1 + hop * .06)); T.sheet.position.y = hop * .45; T.sheet.rotation.z = Math.sin(hp * 28) * .05 * hop + Math.sin(t * 1.5 + T.idx) * .015; T.sheet.rotation.x = Math.sin(t * 1.2 + T.idx * 2) * .012; } }
+      if (T.sheet) { const gone = T.tl.sid != null, ea = gone ? clamp((t - T.foundT) / .8, 0, 1) : 0; T.open += ((selTl === T.tl && !gone ? 1 : 0) - T.open) * Math.min(1, dt * 7);
+        const a = clamp((f - .78 - T.idx * .008) / .2, 0, 1), hp = t - T.hop, hop = hp >= 0 && hp < .5 ? Math.sin(hp / .5 * Math.PI) : 0; T.sheet.visible = a > .01 && ea < 1; T.sheet.scale.setScalar(Math.max(.001, easeOutBack(a)) * (1 + hop * .06) * (1 - easeInOut(ea)));
+        T.sheet.position.y = hop * .45 + T.open * .55 + easeIn(ea) * 4; T.sheet.rotation.z = Math.sin(hp * 28) * .05 * hop + Math.sin(t * 1.5 + T.idx) * .015 + T.open * .22 + ea * 1.2; T.sheet.rotation.x = Math.sin(t * 1.2 + T.idx * 2) * .012 - T.open * .1; } }
+    // tablet beside the selected empty tile
+    { const tl = selTl && cur[selTl.q + ',' + selTl.r]; if (tl && tl.sid != null) selTl = null; const show = !!selTl && f > .97;
+      if (show) { const sg = JSON.stringify(s.region.store) + foundedCount(s); if (sg !== tabSig) { tabSig = sg; drawTablet(s); } const p = rpos(selTl.q, selTl.r), e = easeOutBack(clamp((t - tabT) / .35, 0, 1));
+        tablet.scale.set(7.4 * e, 2.9 * e, 1); tablet.position.set(p.x, TOPR + 1.6, p.z + 1.4); }
+      tablet.visible = show; }
   }
+  const easeIn = u => u * u;
+  const select = (tl, t) => { selTl = tl; tabSig = ''; tabT = t; };
   const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) T.hop = t; };
-  return { sync, hits, homeHit, tapTile, pulse, say, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
+  return { sync, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, pulse, say, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
 }

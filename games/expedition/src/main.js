@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, matureNeeds } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z } from './world.js';
 import { createRegion } from './region.js';
@@ -11,7 +11,7 @@ await Promise.all(["40px 'IM Fell English SC'", "40px Alegreya", "700 40px Alegr
 let state = null;
 try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
-const act = a => { state = step(state, a); };
+const act = a => { const was = state.active; state = step(state, a); if (state.active !== was && true) world.reseed(state); };
 const world = createWorld(canvas, state), region = createRegion(world, state);
 const { camera, renderer } = world;
 world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (sfx[type]) sfx[type](); });
@@ -27,17 +27,17 @@ function fitDist() {
 // visit rig: camera glides over the sand until one culture fills the phone
 function visitRig(k) {
   const C = world.CULT[k], a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
-  return { x: C.x, y: .2, z: C.z + 3.9, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 4.6 / t) };
+  return { x: C.x, y: .2, z: C.z + 3.7, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 5.0 / t) };
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
-const rcam = { x: 0, z: 0, y: .2, pitch: 64, dist: 100, min: 60, max: 125 };
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 12.8 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+const rcam = { x: 0, z: 0, y: .2, pitch: 74, dist: 100, min: 60, max: 125 };
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 12.0 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
 function startFold() {
-  if (foldP > 0 || state.scale !== 'tile' || !isMature(state) || visit || ledger || vu > 0) return false;
-  act({ type: 'fold' }); foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); sfx.dawn(); save(); return true;
+  if (foldP > 0 || state.scale !== 'tile' || !canFold(state) || visit || ledger || vu > 0) return false;
+  act({ type: 'fold' }); foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.dawn(); save(); return true;
 }
-function endFold() { if (foldP < .999 || foldTo !== 1) return; act({ type: 'unfold' }); foldTo = 0; sfx.dusk(); save(); }
+function endFold(sid = 0) { if (foldP < .999 || foldTo !== 1) return; region.select(null, 0); act({ type: 'enter', sid }); selected = null; world.pegs.clear(); foldTo = 0; sfx.dusk(); save(); }
 function onResize() { world.resize(); fitDist(); fitRegion(); }
 addEventListener('resize', onResize); onResize();
 function applyCam(c) {
@@ -78,7 +78,7 @@ canvas.addEventListener('pointermove', e => {
     return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-    if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -7, 7); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -12, 12); } }
+    if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -8, 8); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -13, 13); } }
     else if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
@@ -106,7 +106,7 @@ function doImport() {
   if (!str) { status = 'Nothing loaded'; return; }
   const s = deserialize(str);
   if (!s) { status = 'That save was not readable'; return; }
-  state = s; setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
+  state = s; world.reseed(state); setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
 }
 
 function goHome() { if (!visit) return; visit = null; cultureSel = null; refreshCargo(); sfx.page(); }
@@ -123,9 +123,18 @@ function visitTap(e) {
 }
 function regionTap(e) {
   if (!settled() || foldP < 1) return;
-  if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(); return; }
+  if (region.tablet.visible && ray.intersectObject(region.tablet, false).length) { const tl = region.selected;
+    if (tl && canFound(state, tl.q, tl.r) && foundOk(state)) { act({ type: 'found', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.say('FOUNDED', tl, clock); sfx.build(); save(); }
+    else { region.pulse(tl.q, tl.r, clock); sfx.deny(); } return; }
+  if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(0); return; }
   const h = ray.intersectObjects(region.hits, false)[0];
-  if (h) { const tl = h.object.userData.tile; region.tapTile(tl, clock); region.pulse(tl.q, tl.r, clock); region.say(tl.kind === 'river' || tl.kind === 'hills' ? CULTURES[tl.kind].label : 'UNFOUNDED', tl, clock); sfx.select(); }
+  if (!h) { region.select(null, clock); return; }
+  const tl = state.region.tiles.find(t => t.q === h.object.userData.tile.q && t.r === h.object.userData.tile.r);
+  region.tapTile(tl, clock); region.pulse(tl.q, tl.r, clock); sfx.select();
+  if (tl.sid != null && tl.sid > 0) { region.select(null, clock); endFold(tl.sid); return; }
+  if (tl.kind === 'river' || tl.kind === 'hills') { region.select(null, clock); region.say(CULTURES[tl.kind].label, tl, clock); return; }
+  if (canFound(state, tl.q, tl.r)) { region.select(tl, clock); return; }
+  region.select(null, clock); region.say(foundedCount(state) >= MAX_FOUNDED ? 'REGION FULL' : 'ON THE ROAD', tl, clock);
 }
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
@@ -166,7 +175,7 @@ function tap(e) {
       if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
       act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
   if (screenDist(world.SEAL_POS, e) < TAP_R || screenDist(world.SEAL2_POS, e) < TAP_R) { world.sealTap(clock);
-    if (isMature(state)) { startFold(); return; }
+    if (canFold(state)) { startFold(); return; }
     world.floater('NEEDS ' + matureNeeds(state)[0], new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.deny(); return; }
   { const rf = state.refinery, near = screenDist(world.sitePosV(), e) < 54, hs = pixelToHex(...(g => g ? [g.x, g.z] : [99, 99])(groundHit())), onSite = hexAt(state, hs.q, hs.r)?.site;
     if (near || onSite) { const g = rf.good;
@@ -271,15 +280,15 @@ function frame(now) {
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
-  if (visitId) { ray.setFromCamera(new THREE.Vector2(.3, -.84), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
+  if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .4 : .3, -.84), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 210 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: isMature(state), status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, dusk: easeInOut(duskT), ledger, fold: foldP, mature: canFold(state), status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

@@ -35,4 +35,10 @@ export async function extra(page, shot) {
   if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');
+  // P3 M2: fill the store, found two settlements, dive into one, and pull back out.
+  await page.evaluate(() => { const g = window.__game; g.state.region.store = { goods: 40, timber: 90, stone: 10 }; const t = g.state.region.tiles; const pick = k => t.find(x => x.kind === k && x.sid == null && g.canFound(x.q, x.r));
+    g.act({ type: 'found', q: pick('forest').q, r: pick('forest').q === undefined ? 0 : pick('forest').r }); const p = pick('plains'); g.act({ type: 'found', q: p.q, r: p.r }); });
+  await page.waitForTimeout(2600); await shot('8-founded');
+  await page.evaluate(() => { const g = window.__game, t = g.state.region.tiles.find(x => x.sid === 1); g.enterTile(t); });
+  await page.waitForTimeout(2800); await shot('9-settlement');
 }

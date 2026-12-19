@@ -313,7 +313,7 @@ export function createWorld(canvas, state) {
   // props per hex
   const props = {}, buildingAnim = {}, nod = {}, treeFall = {}, treeGrow = {};
   let foldF = 0, onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null;
-  state.hexes.forEach(h => {
+  const buildProps = hexes => hexes.forEach(h => {
     const p = hexPos(h.q, h.r), g = new THREE.Group(); g.position.set(p.x, TOP, p.z); scene.add(g);
     seed = 31 + h.q * 13 + h.r * 7;
     const trees = new THREE.Group(); trees.userData.trees = true; g.add(trees);
@@ -335,6 +335,7 @@ export function createWorld(canvas, state) {
     g.userData.hd = Math.hypot(p.x, p.z);
     props[key(h.q, h.r)] = g;
   });
+  buildProps(state.hexes);
   const hallFlag = makeFlag(); hallFlag.position.set(0, 1.5, 0); hallFlag.scale.setScalar(1.3);
   const hallM = makeHall(); hallM.add(hallFlag); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
   // foundation stone shows the next level's cost
@@ -787,7 +788,7 @@ export function createWorld(canvas, state) {
   hintVill.rotation.x = -Math.PI / 2; hintVill.renderOrder = 8; hintVill.visible = false; scene.add(hintVill);
 
   function sync(s, dt, t, sel, ui = {}) {
-    ensureVillagers(s.villagers.length);
+    ensureVillagers(s.villagers.length); vill.forEach((m, i) => { const on = i < s.villagers.length; if (!on) { m.visible = false; m.userData.gone = true; flags[i].visible = false; } else if (m.userData.gone) { m.userData.gone = false; m.visible = true; } });
     for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; u.lab.position.z = .8 + .5 * e; u.plab.visible = e > .5; }
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
     // odometer counters
@@ -886,7 +887,7 @@ export function createWorld(canvas, state) {
         chisel.scale.setScalar(1.5); chisel.position.set(-w / 2 + w * reveal, .012 + tap * .04, BAND.z + .02); chisel.rotation.set(.5 + tap * .12, 0, phase === 2 ? -.4 : .12);
         const tk = Math.floor(t * 4); if (tk !== lastTick) { lastTick = tk; if (synced) onEvent('chisel'); } }
       const rf = s.refinery, on = rf.on && !!rf.good;
-      if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on && visitE < .5;
+      if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on && visitE < .5; padLabel.visible = visitE < .5;
       if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
       { const pt = on ? ({ granary: 'BAKE-OVEN', timberwright: 'SAW-PIT', mason: 'DERRICK' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
       if (on) {
@@ -1037,6 +1038,12 @@ export function createWorld(canvas, state) {
     const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
+  // P3 M2: a different settlement became the live tile: rebuild per-hex props and drop animation memory
+  function reseed(s) {
+    for (const k in props) { scene.remove(props[k]); delete props[k]; } for (const k in buildingAnim) { scene.remove(buildingAnim[k].mesh); delete buildingAnim[k]; }
+    for (const o of [lift, liftT, nod, treeFall, treeGrow]) for (const k in o) delete o[k];
+    buildProps(s.hexes); terrSig = ''; synced = false; lastMade = -1; rfOn = false; rfCur = null; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; foundSig = ''; lastS = -1; lastLevel = -1;
+    for (const k of ['grain', 'timber', 'stone']) disp[k] = s.stock[k]; disp.goods = disp.goodsTarget || 0; surplusG.clear(); for (const k in surplusCount) surplusCount[k] = -1; }
   const hopVillager = (i, t) => { if (vstate[i]) vstate[i].hop = t; };
   // ---- P3: the Fold. Static rim furniture (plinth, drums, panels, cultures, roads, sundial...) is reparented so it can sink away; the tile world then scales into the region's centre socket.
   const KT = .42, rimG = new THREE.Group(); scene.add(rimG);
@@ -1050,5 +1057,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; };
-  return { realScene, SEAL_POS, SEAL2_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { realScene, SEAL_POS, SEAL2_POS, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }
