@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: styling P4a stances (pending approval)
+Status: building P4a M1 (stance stones, Reform, Trade, Patron)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
