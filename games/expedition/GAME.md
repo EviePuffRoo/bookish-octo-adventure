@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: pitching P4 Paths
+Status: pitched P4a Stances → /style expedition stances
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -44,6 +44,7 @@ the one they need.
 - **first-tile** (P1): Hands. Villagers placed on hexes gather grain, timber and stone; adjacency bonuses; surplus stacks. → `systems/first-tile.md`
 - **export** (P2): Charter Caravans. A Hall charter and a refinery; carts take goods to two culture plinths; cultures drift toward what you ship. → `systems/export.md`
 - **first-fold** (P3): Settler Tiles + Roads. A matured settlement folds into the centre of a 19-hex region; routes become roads; found charter-seeded settlements on new tiles and zoom in to play them. → `systems/first-fold.md`
+- **stances** (P4a): Stances. Each culture holds a stance (Trade, Teach, Spy, Patron, Garrison) that changes what deliveries earn: blueprints, foresight and stolen tech, faster drift and perks, garrison strength. → `systems/stances.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
@@ -120,7 +121,14 @@ the one they need.
   - [x] M3 road building and lifting; adjacency bonuses; re-seed Reform. Plus: founding and store links need a road (per first-fold.md); one shared culture state across all settlements; a dissolve for the centre-tile swap when folding out of a founded settlement. M2 playtest fixes: (1) RIVER/HILLS region labels not cut off by tiles; visible idle motion (wind, walkers on roads); region fills more of portrait; roads read thicker; a visible response when a tile is founded; (2) carve the toast and GRANARY plaque into the stone; enlarge BELL, cost text and WAYSTATION in the settlement view.
   - [x] M4 playtest fixes; juice and sound for the fold and region. Plus: stone trickle (each road-linked settlement sends 1 stone from its stock to the store every 10s). M3 playtest fixes: (1) region fills more of portrait, thicker roads, a founding response visible ~0.4s after the tap (frame 8a-founding); (2) visit view: the toast clear of HOME and the cargo tags; WAYSTATION, BELL and cost text larger; (3) RIVER/HILLS plaques and the store drum labels (GOODS/TIMBER/STONE) larger and readable. Real fold and region sounds; dissolve polish.
   - [x] M4b P3 M4 playtest fixes: (1) settlement view: RIVER/HILLS plaques clear of the WAYSTATION sign; grain counter uncut; (2) visit view: WAYSTATION card not clipped at the right edge; PRICE text clear of the cart; (3) region: camera so the hexes fill more of portrait; a visible stone-trickle pulse along the roads to the store.
-- **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export.
+- **P4 Paths**: research, units, conflict, espionage, culture, all fed by the export. Split into sub-phases:
+- **P4a Stances**: a stance per culture; Teach blueprints, Spy, Patron perks, Garrison strength (stances.md).
+  - [ ] M1 stance stones per culture; stance Reform (60s); Trade and Patron (drift ×2, top-stage perks); save migration. Plus P3 carry-overs: WAYSTATION inside the frame in the opening shot and clear of RIVER in the visit view; visit tap shows the stack lift, not just a toast.
+  - [ ] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints.
+  - [ ] M3 Garrison strength from food in the last 5 minutes, shown in-world.
+  - [ ] M4 playtest fixes; juice and sound for stances.
+- **P4b Rival**: a third power contests tiles and stalls roads; fights auto-resolve against garrisons. Needs /pitch.
+- **P4c Command**: take command of any fight on a tactical hex board. Needs /pitch.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
 - **P6 Layers**: underground, sea, air and space as new map layers and folds.
 - **P7 Syndicates**: optional co-op guilds for bigger content. Needs a server.
