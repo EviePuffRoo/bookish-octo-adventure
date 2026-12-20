@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 const FONT_NUM_R = FONT_NUM;
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
+import { createBoard } from './board.js';
 import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, nextCaravan, BLOCK_T, FIGHT_T, FIGHT_HOLD, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
@@ -210,7 +211,7 @@ export function createRegion(world, state) {
       c.m.visible = true; c.m.position.set(x, y, z); c.m.scale.setScalar(.9 + .25 * Math.sin(a * Math.PI) + Math.sin(t * 14 + c.k) * .06); glowMat.opacity = .45; } }
   let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
-    reg.visible = f > .005; if (!reg.visible) return;
+    reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0);
     const rise = easeInOut(clamp((f - .15) / .4, 0, 1)); table.position.y = -(1 - rise) * (PH + 3);
     for (let i = fx.length - 1; i >= 0; i--) { const o = fx[i], a = (t - o.t0) / (o.kind === 'say' ? 1.6 : .9); o.m.visible = a >= 0; if (a < 0) continue;
       if (a >= 1) { reg.remove(o.m); o.m.material.dispose(); fx.splice(i, 1); continue; }
@@ -314,9 +315,20 @@ export function createRegion(world, state) {
     const up = new THREE.Mesh(new THREE.ConeGeometry(.28, .42, 10), glassMat), dn = new THREE.Mesh(new THREE.ConeGeometry(.28, .42, 10), glassMat); up.position.y = .76; up.rotation.x = Math.PI; dn.position.y = .3; gl.add(up, dn);
     const su = new THREE.Mesh(new THREE.ConeGeometry(.24, .38, 10), sandMat), sd = new THREE.Mesh(new THREE.ConeGeometry(.24, .38, 10), sandMat), th = cyl(.012, .012, .4, sandMat, 0, .53, 0, 4); su.position.y = .76; su.rotation.x = Math.PI; sd.position.y = .27; gl.add(su, sd, th); o.su = su; o.sd = sd; o.th = th; o.gl = gl; o.g.add(gl);
     shadowed(o.g); rival.add(o.g); return o; }
+  const board = createBoard({ table, capMat, rpos, RS, TOPR, mkMule, mkSpear, slabCard, tmat, roadMat: roadMats[0] });
+  // TAKE COMMAND stone: rises beside a halted caravan for 8s; a chiselled bar drains
+  const ofC = document.createElement('canvas'); ofC.width = 768; ofC.height = 300; const ofTx = new THREE.CanvasTexture(ofC); ofTx.colorSpace = THREE.SRGBColorSpace;
+  const offer = new THREE.Sprite(new THREE.SpriteMaterial({ map: ofTx, fog: false, depthTest: false, transparent: true })); offer.renderOrder = 12; offer.visible = false; offer.center.set(.5, 0); rival.add(offer);
+  let ofSig = '', ofT0 = -9, ofId = null;
+  function drawOffer(fr) { const g = ofC.getContext('2d'), w = 768, h = 300; g.clearRect(0, 0, w, h); slabCard(g, 8, 8, w - 16, h - 16, 38, true); engrave(g, 'TAKE COMMAND', w / 2, 112, 84);
+    g.fillStyle = 'rgba(80,60,40,.3)'; g.beginPath(); g.roundRect(70, 200, w - 140, 44, 20); g.fill(); g.fillStyle = PAL.ochre; g.beginPath(); g.roundRect(74, 204, Math.max(2, (w - 148) * fr), 36, 16); g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(60,44,30,.85)'; g.beginPath(); g.roundRect(70, 200, w - 140, 44, 20); g.stroke(); ofTx.needsUpdate = true; }
+  function syncOffer(s, t, f) { const o = s.salt && s.salt.offer, c = o && s.salt.caravans.find(x => x.id === o.id), on = !!c && !!c.fight && !s.command && f > .97 && !c.fight.res;
+    if (!on) { offer.visible = false; ofId = null; return; } if (ofId !== o.id) { ofId = o.id; ofT0 = t; ofSig = ''; }
+    const sg = String(Math.round(o.t / 8 * 40)); if (sg !== ofSig) { ofSig = sg; drawOffer(clamp(o.t / 8, 0, 1)); } const p = PT(c.fight.q, c.fight.r), a = easeOutBack(clamp((t - ofT0) / .45, 0, 1));
+    offer.visible = true; offer.scale.set(9.4 * a, 3.67 * a, 1); offer.position.set(p.x, TOPR + 1.2 + Math.sin(t * 3) * .12, p.z + 2.8); }
   let lastS = null;
   function syncRival(s, dt, t, f) {
-    lastS = s; const sl = s.salt, on = f > .97 && !!sl; rival.visible = f > .5;
+    lastS = s; const sl = s.salt, on = f > .97 && !!sl; rival.visible = f > .5; syncOffer(s, t, f); const cmdId = s.command ? s.command.fight : -1;
     // blocks
     const bl = on ? s.blocks || [] : [], bk = new Set(bl.map(b => key(b.q, b.r)));
     for (const b of bl) { const k = key(b.q, b.r); if (!bobj[k]) bobj[k] = mkBlock(b, t, true); const o = bobj[k]; o.gone = null; const fr = clamp(b.t / BLOCK_T, 0, 1), a = clamp((t - o.t0) / .5, 0, 1), drop = (1 - a * a) * 4.5, sq = a >= 1 && t - o.t0 < .8 ? 1 - Math.sin((t - o.t0 - .5) / .3 * Math.PI) * .05 : 1;
@@ -328,7 +340,7 @@ export function createRegion(world, state) {
       if (nc) { let n = 0; for (let i = 0; i < nc.path.length - 1; i++) { const a = PT(nc.path[i].q, nc.path[i].r), b = PT(nc.path[i + 1].q, nc.path[i + 1].r); for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(pdotGeo, pdotMat); m.position.lerpVectors(a, b, (j + .5) / 4); m.position.y = TOPR + .12; m.renderOrder = 4; pdotG.add(m); pdots.push(m); n++; } } } }
     pdotG.visible = !!nc; pdots.forEach((m, i) => { m.scale.setScalar(.7 + .5 * Math.max(0, Math.sin(t * 3.2 - i * .7))); });
     if (nc) { const a = PT(nc.path[0].q, nc.path[0].r), b = PT(nc.path[1].q, nc.path[1].r), sg = nc.str + '|' + nc.trade + '|' + Math.ceil(nc.in); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ str: nc.str, in: Math.ceil(nc.in), trade: nc.trade }); } plaque.position.set(a.x, TOPR + 2.4, a.z); }
-    plaque.visible = !!nc;
+    plaque.visible = !!nc && !s.command;
     // caravans
     const cs = on ? sl.caravans : [], ids = new Set(cs.map(c => c.id));
     for (const c of cs) { let o = robj[c.id]; if (!o) { const n = 2 + (c.str >= 5 ? 1 : 0) + (c.str >= 7 ? 1 : 0), g = new THREE.Group(); o = robj[c.id] = { g, mules: [], t0: t, fx: null, ret: null, h: [] }; rival.add(g);
@@ -349,6 +361,7 @@ export function createRegion(world, state) {
           m.visible = a > .01 || o.ret == null; m.position.set(sx + (tx - sx) * a, TOPR + .02 + (a > .01 && a < .99 ? Math.abs(Math.sin(t * 9 + i)) * .12 : 0), sz + (tz - sz) * a); m.rotation.y = Math.atan2(-ux, -uz) + (o.ret != null && a > .01 ? Math.PI : 0);
           m.rotation.x = X.shown && !F.win ? dip * .25 : 0; m.scale.setScalar(2.3 * Math.max(.001, a > .02 ? 1 : a * 50)); m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; });
         if (o.ret != null && t - o.ret > 1.6) { rival.remove(X.g); o.sp.forEach(m => rival.remove(m)); o.fx = null; o.fdone = true; } } // a caravan fights at most once
+      o.g.visible = c.id !== cmdId; if (c.id === cmdId && o.fx) { o.fx.g.visible = false; o.sp.forEach(m => { m.visible = false; }); } // commanded: the units are on the board
     }
     for (const id in robj) if (!ids.has(+id)) { const o = robj[id]; if (o.gone == null) o.gone = t; const a = clamp((t - o.gone) / .5, 0, 1); o.g.scale.setScalar(Math.max(.001, 1 - easeInOut(a))); if (o.fx) { o.fx.g.visible = false; o.sp.forEach(m => { m.visible = false; }); } if (a >= 1) { rival.remove(o.g); if (o.fx) { rival.remove(o.fx.g); o.sp.forEach(m => rival.remove(m)); } delete robj[id]; } }
   }
@@ -356,5 +369,5 @@ export function createRegion(world, state) {
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };
   const select = (tl, t) => { selTl = tl; tabSig = ''; tabT = t; };
   const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) T.hop = t; };
-  return { sync, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
+  return { sync, board, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
 }

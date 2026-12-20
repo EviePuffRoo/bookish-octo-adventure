@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 15;
+export const VERSION = 16;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -128,7 +128,7 @@ export function newState() {
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -218,6 +218,7 @@ export function deserialize(str) {
     if (s.version < 13) for (const c of s.cultures) Object.assign(c, { fed: [], garrison: 0 });
     if (s.version < 14) Object.assign(s, { salt: freshSalt(), saltT: 0, blocks: [] });
     if (s.version < 15) { if (s.salt) Object.assign(s.salt, { cT: 0, cid: 0 }); if (!s.blocks) s.blocks = []; }
+    s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
@@ -296,7 +297,7 @@ function arrive(s, sl, c) {
   const h = c.path[c.i];
   if (!c.trade && !c.fought && c.i >= 1 && c.i < c.path.length - 1 && isRoadHex(s, h.q, h.r)) { const cu = garrisonNear(s, h);
     if (cu) { const g = cu.garrison || 0, roll = () => Math.floor(nextRng(s) * 5) - 2, gr = g + roll(), cr = c.str + roll();
-      c.fought = true; c.ph = 'fight'; c.t = 0; c.f = 0; c.fight = { cid: cu.id, q: h.q, r: h.r, g, c: c.str, gr, cr, win: gr > cr, res: null }; return; } }
+      c.fought = true; c.ph = 'fight'; c.t = 0; c.f = 0; c.fight = { cid: cu.id, q: h.q, r: h.r, g, c: c.str, gr, cr, win: gr > cr, res: null }; sl.offer = { id: c.id, t: OFFER_T }; return; } }
   if (c.i >= c.path.length - 1) { if (c.trade) { const st = s.region.store, k = (st.timber || 0) <= (st.stone || 0) ? 'timber' : 'stone'; st[k] = (st[k] || 0) + TRADE_PAY; c.traded = k; }
     else setBlock(s, c.path[Math.max(0, c.path.length - 2)]); c.done = true; }
 }
@@ -304,9 +305,12 @@ function caravanTick(s, sl, dt) {
   sl.cT = (sl.cT || 0) + dt;
   if (sl.cT >= CARAVAN_T) { sl.cT -= CARAVAN_T; const path = saltPath(s); if (path && path.length > 1) sl.caravans.push({ id: sl.cid = (sl.cid || 0) + 1, path, i: 0, f: 0, dir: 1, ph: 'walk', str: caravanStr(s), trade: isSerai(s), fought: false, fight: null, t: 0, done: false }); }
   for (const c of sl.caravans) {
-    if (c.ph === 'fight') { c.t += dt; const F = c.fight;
+    if (c.ph === 'fight') { const F = c.fight;
+      if (s.command && !s.command.over && s.command.fight === c.id) continue; // commanded on the board: the caravan holds
+      if (sl.offer && sl.offer.id === c.id && !F.res) { sl.offer.t -= dt; if (sl.offer.t > 0) continue; delete sl.offer; } // TAKE COMMAND is offered for 8s; the fight waits
+      c.t += dt;
       if (!F.res && c.t >= FIGHT_T) { F.res = F.win ? 'win' : 'lose'; const cu = s.cultures.find(x => x.id === F.cid);
-        if (F.win) { s.blueprints = (s.blueprints || 0) + 1; sl.claims.pop(); } else { setBlock(s, F); if (cu) { (cu.dents = cu.dents || []).push(s.time); cu.garrison = garrisonOf(s, cu); } } }
+        if (F.win) { s.blueprints = (s.blueprints || 0) + (F.cmd ? 2 : 1); sl.claims.pop(); } else { setBlock(s, F); if (cu) { (cu.dents = cu.dents || []).push(s.time); cu.garrison = garrisonOf(s, cu); } } }
       if (c.t >= FIGHT_T + FIGHT_HOLD) { c.ph = 'walk'; c.dir = F.win ? -1 : 1; c.f = 0; }
       continue; }
     c.f += dt / CARAVAN_STEP;
@@ -320,6 +324,7 @@ function saltTick(s, dt) {
   const sl = s.salt; if (!sl) return;
   s.saltT = (s.saltT || 0) + dt;
   s.blocks = (s.blocks || []).map(b => ({ ...b, t: b.t - dt })).filter(b => b.t > 0);
+  if (s.command && s.command.over) { s.command.hold -= dt; if (s.command.hold <= 0) s.command = null; }
   if (!sl.camp) {
     if (s.saltT < SALT_ARRIVE) return;
     const c = s.region.tiles.filter(t => dist(t, { q: 0, r: 0 }) === REGION_R && saltFree(s, t)); if (!c.length) return;
@@ -332,6 +337,38 @@ function saltTick(s, dt) {
     if (sl.next <= 0) { const seeds = [sl.camp, ...sl.claims], c = s.region.tiles.filter(t => saltFree(s, t) && seeds.some(h => dist(h, t) === 1));
       if (c.length) { const t = c[Math.floor(nextRng(s) * c.length)]; sl.claims.push({ q: t.q, r: t.r }); sl.next = SALT_CLAIM_T; } } }
   caravanTick(s, sl, dt);
+}
+
+// P4c Command: take command of a caravan fight on a 7-hex board (the road hex and its 6 neighbours). Squads move or brace, then MARCH moves the mule trains along the road.
+export const OFFER_T = 8, CMD_TURNS = 6, CMD_HOLD = 2.6, UNIT_MAX = 3;
+const KIND_TERR = { forest: 'forest', uplands: 'rock', hills: 'rock', riverland: 'meadow', river: 'meadow' };
+const splitStr = n => { const o = []; for (let k = Math.max(1, n); k > 0; k -= UNIT_MAX) o.push(Math.min(UNIT_MAX, k)); return o; };
+const dirIdx = (a, b) => DIRS.findIndex(([dq, dr]) => a.q + dq === b.q && a.r + dr === b.r);
+export const boardHexes = c => [{ q: c.q, r: c.r }, ...DIRS.map(([dq, dr]) => ({ q: c.q + dq, r: c.r + dr }))];
+export const roadLine = cmd => [cmd.entry, { q: cmd.q, r: cmd.r }, cmd.exit];
+const onBoard = (cmd, q, r) => cmd.hexes.some(h => h.q === q && h.r === r);
+export const unitsAt = (cmd, q, r) => [...cmd.squads, ...cmd.trains].filter(u => u.q === q && u.r === r);
+export function squadMoves(s, id) {
+  const cmd = s.command, sq = cmd && !cmd.over && cmd.squads.find(u => u.id === id); if (!sq || sq.acted) return [];
+  return cmd.hexes.filter(h => dist(h, sq) === 1 && !cmd.squads.some(u => u.q === h.q && u.r === h.r) && !cmd.trains.some(u => u.q === h.q && u.r === h.r)).map(h => ({ q: h.q, r: h.r }));
+}
+function buildCommand(s, c) {
+  const F = c.fight, ctr = { q: F.q, r: F.r }, entry = c.path[c.i - 1], exit = c.path[c.i + 1], ei = dirIdx(ctr, entry), xi = dirIdx(ctr, exit), ring = (i, k) => { const [dq, dr] = DIRS[((i + k) % 6 + 6) % 6]; return { q: ctr.q + dq, r: ctr.r + dr }; };
+  const hexes = boardHexes(ctr).map(h => { const t = s.region.tiles.find(x => x.q === h.q && x.r === h.r), road = (h.q === ctr.q && h.r === ctr.r) || (h.q === entry.q && h.r === entry.r) || (h.q === exit.q && h.r === exit.r); return { q: h.q, r: h.r, t: road ? 'plain' : (t && KIND_TERR[t.kind]) || 'plain', road }; });
+  const squads = splitStr(F.g).map((n, i) => ({ id: i, ...ring(xi, [0, 1, -1, 2][i % 4]), str: n, max: n, brace: false, acted: false }));
+  const trains = splitStr(F.c).map((n, i) => ({ id: i, q: entry.q, r: entry.r, str: n, max: n }));
+  return { fight: c.id, cid: F.cid, q: ctr.q, r: ctr.r, entry: { q: entry.q, r: entry.r }, exit: { q: exit.q, r: exit.r }, hexes, turn: 1, turns: CMD_TURNS, squads, trains, log: [], over: null, hold: 0 };
+}
+function endCommand(s, win) {
+  const cmd = s.command, c = s.salt.caravans.find(x => x.id === cmd.fight); cmd.over = win ? 'win' : 'lose'; cmd.hold = CMD_HOLD;
+  if (c && c.fight) { Object.assign(c.fight, { win, cmd: true }); c.t = FIGHT_T; } // the fight resolves as usual next tick: win = 2 blueprints and a claim lifts; lose = block and garrison dent
+}
+function march(s) {
+  const cmd = s.command, line = roadLine(cmd), k = h => line.findIndex(l => l.q === h.q && l.r === h.r);
+  for (const t of cmd.trains) { const i = k(t); if (i < 0 || i >= 2) continue; const n = line[i + 1]; if (cmd.squads.some(u => u.q === n.q && u.r === n.r)) continue; t.q = n.q; t.r = n.r; }
+  for (const u of cmd.squads) { u.acted = false; u.brace = false; }
+  cmd.turn++;
+  if (cmd.trains.some(t => t.q === cmd.exit.q && t.r === cmd.exit.r)) endCommand(s, false); else if (cmd.turn > cmd.turns) endCommand(s, true);
 }
 
 export function step(state, action) {
@@ -371,10 +408,10 @@ export function step(state, action) {
     if (s.scale !== 'tile' || !canFold(s)) return s;
     swapTo(s, 0); s.scale = 'region'; s.folded = true; syncRoads(s);
   } else if (action.type === 'unfold') {
-    if (s.scale !== 'region') return s;
+    if (s.scale !== 'region' || s.command) return s;
     s.scale = 'tile';
   } else if (action.type === 'enter') { // dive into a settlement tile (sid 0 = home)
-    if (s.scale !== 'region' || !(action.sid === s.active || (s.settlements[action.sid] && !s.settlements[action.sid].dormant))) return s;
+    if (s.scale !== 'region' || s.command || !(action.sid === s.active || (s.settlements[action.sid] && !s.settlements[action.sid].dormant))) return s;
     swapTo(s, action.sid); s.scale = 'tile';
   } else if (action.type === 'found') {
     if (!canFound(s, action.q, action.r) || !foundOk(s)) return s;
@@ -401,6 +438,18 @@ export function step(state, action) {
   } else if (action.type === 'blueprint') { // spend blueprints on an upgrade from the home charter's list
     if (!canBuyUp(s, action.id)) return s;
     s.blueprints -= UPGRADES[action.id].cost; s.upgrades.push(action.id); if (action.id === 'paving' && s.active === 0 && s.region.roads.length) syncRoads(s);
+  } else if (action.type === 'command') { // tap TAKE COMMAND while its stone stands
+    const o = s.salt && s.salt.offer, c = o && s.salt.caravans.find(x => x.id === o.id);
+    if (!c || s.command || s.scale !== 'region' || c.ph !== 'fight' || c.fight.res) return s;
+    s.command = buildCommand(s, c); delete s.salt.offer;
+  } else if (action.type === 'cmdmove') {
+    if (!squadMoves(s, action.id).some(h => h.q === action.q && h.r === action.r)) return s;
+    const u = s.command.squads.find(x => x.id === action.id); u.q = action.q; u.r = action.r; u.acted = true;
+  } else if (action.type === 'cmdbrace') {
+    const u = s.command && !s.command.over && s.command.squads.find(x => x.id === action.id); if (!u || u.acted) return s;
+    u.brace = true; u.acted = true;
+  } else if (action.type === 'cmdmarch') {
+    if (!s.command || s.command.over) return s; march(s);
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {

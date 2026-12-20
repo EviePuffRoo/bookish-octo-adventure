@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
+import { BOARD_W, BOARD_Y } from './board.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -43,7 +44,8 @@ function startFold(after) {
   if (state.active !== 0) pendingSwap = swap; else swap();
   foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.foldOut(); save(); return true;
 }
-let pendingSwap = null;
+let pendingSwap = null, cmdU = 0;
+const boardRig = () => { const f = region.board.focus, a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); return { x: f.x, y: BOARD_Y, z: f.z, pitch: 58, dist: BOARD_W / (t * Math.min(a, 1)) }; };
 function endFold(sid = 0) { if (foldP < .999 || foldTo !== 1 || disDir) return; region.select(null, 0); selected = null; world.pegs.clear(); foldTo = 0; sfx.foldIn();
   if (sid !== state.active) swapDissolve(() => { act({ type: 'enter', sid }); selected = null; world.pegs.clear(); save(); }); else { act({ type: 'enter', sid }); save(); } }
 function onResize() { world.resize(); fitDist(); fitRegion(); }
@@ -80,6 +82,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (state.command || cmdU > .02) return;
   if (ptrs.size === 2 && pinch0 && !visit) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
     if (inRegion()) { if (settled()) { rcam.dist = clamp(raw, rcam.min * .8, rcam.max); if (raw < rcam.min * .8) { endFold(); pinch0 = null; drag = null; } } }
     else { cam.dist = clamp(raw, cam.minD, cam.maxD); if (raw > cam.maxD * 1.1 && startFold()) { pinch0 = null; drag = null; } }
@@ -96,7 +99,7 @@ const up = e => {
   if (wasTap && clock > INTRO) tap(e); if (ptrs.size === 0) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit) return;
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || state.command || cmdU > .02) return;
   if (inRegion()) { if (settled()) { const d = rcam.dist * Math.exp(e.deltaY * 0.001); if (d < rcam.min * .85) endFold(); else rcam.dist = clamp(d, rcam.min, rcam.max); } return; }
   const d = cam.dist * Math.exp(e.deltaY * 0.001); if (e.deltaY > 0 && cam.dist >= cam.maxD * .999) { overpull += e.deltaY; if (overpull > 240) { overpull = 0; startFold(); } } else overpull = 0;
   cam.dist = clamp(d, cam.minD, cam.maxD); }, { passive: false });
@@ -153,8 +156,22 @@ function visitTap(e) {
   const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
   if (ch) { world.tradeTap(visit === 'salt' ? 'SALT PAYS YOUR LEAST STOCK' : CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
 }
+// P4c: tap a squad to select it (chalk rings show where it can step), tap a ring to move, tap the squad again to brace, tap MARCH to end the turn
+function boardTap(e) {
+  const cmd = state.command, B = region.board; if (!cmd || cmdU < .95 || cmd.over) return;
+  const h = B.pick(ray, state);
+  if (!h || h.k === 'hex' || h.k === 'train') { B.select(null); return; }
+  if (h.k === 'march') { B.select(null); B.pressMarch(clock); act({ type: 'cmdmarch' }); sfx.stone(); return; }
+  if (h.k === 'ring') { const id = B.sel; B.select(null); act({ type: 'cmdmove', id, q: h.q, r: h.r }); sfx.crouch(); return; }
+  const sq = cmd.squads.find(x => x.id === h.id);
+  if (!sq) return;
+  if (sq.acted) { B.nudge(sq.id, clock); B.select(null); sfx.deny(); return; }
+  if (B.sel === sq.id) { act({ type: 'cmdbrace', id: sq.id }); B.select(null); sfx.crouch(); return; }
+  B.select(sq.id); sfx.select();
+}
 function regionTap(e) {
   if (!settled() || foldP < 1) return;
+  if (region.offer.visible && state.salt.offer && (ray.intersectObject(region.offer, false).length || screenDist(region.offer.position, e) < 70)) { act({ type: 'command' }); if (state.command) { region.board.select(null); sfx.stone(); } return; }
   if (region.tablet.visible && ray.intersectObject(region.tablet, false).length) { const tl = region.selected, hit = ray.intersectObject(region.tablet, false)[0], row = hit.uv ? (1 - hit.uv.y) * 440 : 0;
     if (region.tabMode === 'lift') { act({ type: 'lift', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.say('LIFTED', tl, clock); region.select(null, clock); sfx.lift(); save(); return; }
     if (row > 300) { if (canRoad(state, tl.q, tl.r) && roadOk(state)) { act({ type: 'road', q: tl.q, r: tl.r }); region.pulse(tl.q, tl.r, clock); region.pulse(tl.q, tl.r, clock + .25); region.say('ROAD LAID', tl, clock); region.select(null, clock); sfx.road(); save(); }
@@ -193,6 +210,7 @@ function tap(e) {
     }
     ledger = false; return;
   }
+  if (state.command || cmdU > .02) { boardTap(e); return; }
   if (inRegion()) { regionTap(e); return; }
   if (visit) { visitTap(e); return; }
   if (state.folded && screenDist(RACK_POS, e) < 56 && screenDist(RACK_POS, e) < screenDist(LEDGER_POS, e)) { bp = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); world.pulseAt(RACK_POS.x, RACK_POS.z, clock, '#C8963E', 1.2, .3); world.rackKick(clock); sfx.page(); return; }
@@ -314,7 +332,7 @@ function frame(now) {
  { const sl = state.salt, cv = sl ? sl.caravans : [];
     for (const c of cv) { const seen = cvSeen[c.id] || 0, res = c.fight && c.fight.res ? 2 : c.fight ? 1 : 0;
       if (!seen && foldP > .9) sfx.tablet();
-      if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.crouch(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +1 SCROLL' : 'ROAD BLOCKED', tl, clock); F.win ? sfx.filled() : sfx.deny(); } }
+      if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.crouch(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +' + (F.cmd ? 2 : 1) + ' SCROLL' + (F.cmd ? 'S' : '') : 'ROAD BLOCKED', tl, clock); F.win ? sfx.filled() : sfx.deny(); } }
       cvSeen[c.id] = 1 + res; }
     const nb = (state.blocks || []).length; if (nb > (cvSeen.nb || 0) && foldP > .9) sfx.stone(); cvSeen.nb = nb; }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
@@ -330,19 +348,21 @@ function frame(now) {
   let c = clock >= INTRO ? cam : introRig(clock / INTRO);
   if (vu > 0 && visitId) { const V = visitRig(visitId), e = easeInOut(vu), L = Math.sin(vu * Math.PI);
     c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2.5, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 6, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .22 }; }
+  cmdU = clamp(cmdU + (state.command ? 1 : -1) * dt / 1.2, 0, 1);
   if (pendingSwap && foldP > .45) { swapDissolve(pendingSwap); pendingSwap = null; }
   if (disDir) { dis = clamp(dis + disDir * dt / .5, 0, 1); if (disDir > 0 && dis >= 1) { disFn && disFn(); disFn = null; disDir = -1; } else if (disDir < 0 && dis <= 0) disDir = 0; }
   region.setDust(easeInOut(dis));
   if (foldP !== foldTo) foldP = clamp(foldP + Math.sign(foldTo - foldP) * dt / (foldTo > foldP ? FOLD_T : UNFOLD_T), 0, 1) , foldP = Math.abs(foldTo - foldP) < .0005 ? foldTo : foldP;
   if (inRegion()) { const ef = easeInOut(foldP), L = Math.sin(foldP * Math.PI);
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
+  if (cmdU > 0) { const B = boardRig(), e = easeInOut(cmdU), L = Math.sin(cmdU * Math.PI); c = { x: c.x + (B.x - c.x) * e, y: c.y + (B.y - c.y) * e + L * 2.5, z: c.z + (B.z - c.z) * e, pitch: c.pitch + (B.pitch - c.pitch) * e - L * 5, dist: c.dist + (B.dist - c.dist) * e }; }
   applyCam(c);
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
   if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
-  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP);
+  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
   renderer.render(world.scene, camera);
@@ -351,4 +371,4 @@ function frame(now) {
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

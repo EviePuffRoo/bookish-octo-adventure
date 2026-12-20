@@ -65,7 +65,16 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.waitForTimeout(2500); await shot('7f-caravan-walk');
   await page.waitForFunction(() => window.__game.state.salt.caravans.some(c => c.ph === 'fight'), null, { timeout: 40000 }).catch(() => console.log('no fight reached'));
   await page.waitForTimeout(2500); await shot('7g-fight');
-  await page.waitForTimeout(3500); await shot('7h-result');
+  // P4c M1: TAKE COMMAND stone, the board dive, a squad selected with chalk rings, a move, a brace, MARCH turns, the result.
+  await page.waitForTimeout(500); await shot('7g2-offer');
+  await page.evaluate(() => window.__game.act({ type: 'command' })); await page.waitForTimeout(1800); await shot('7g3-board');
+  await page.evaluate(() => { const g = window.__game; g.region.board.select(g.state.command.squads[0].id); }); await page.waitForTimeout(700); await shot('7g4-rings');
+  await page.evaluate(() => { const g = window.__game, c = g.state.command, m = g.squadMoves(c.squads[0].id)[0]; if (m) g.act({ type: 'cmdmove', id: c.squads[0].id, q: m.q, r: m.r }); if (c.squads[1]) g.act({ type: 'cmdbrace', id: c.squads[1].id }); g.region.board.select(null); });
+  await page.waitForTimeout(1300); await shot('7g5-moved');
+  await page.evaluate(() => { const g = window.__game; g.act({ type: 'cmdmarch' }); g.region.board.pressMarch(g.clock); }); await page.waitForTimeout(1500); await shot('7g6-march');
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 8 && g.state.command && !g.state.command.over; i++) g.act({ type: 'cmdmarch' }); });
+  await page.waitForTimeout(1200); await shot('7g7-over');
+  await page.waitForTimeout(4500); await shot('7h-result');
   await page.evaluate(() => { const st = window.__game.state; st.blocks = [{ q: 0, r: -1, t: 70 }]; });
   await page.waitForTimeout(2500); await shot('7i-block');
   // P3 M3: fill the store, found settlements by the roads, lay a road to a third, frame the region, then dive in and pull out.
