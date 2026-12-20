@@ -72,6 +72,8 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.evaluate(() => { const g = window.__game, c = g.state.command, m = g.squadMoves(c.squads[0].id)[0]; if (m) g.act({ type: 'cmdmove', id: c.squads[0].id, q: m.q, r: m.r }); if (c.squads[1]) g.act({ type: 'cmdbrace', id: c.squads[1].id }); g.region.board.select(null); });
   await page.waitForTimeout(1300); await shot('7g5-moved');
   await page.evaluate(() => { const g = window.__game; g.act({ type: 'cmdmarch' }); g.region.board.pressMarch(g.clock); }); await page.waitForTimeout(1500); await shot('7g6-march');
+  await page.evaluate(() => { const g = window.__game; if (g.state.command && !g.state.command.over) g.act({ type: 'cmdmarch' }); }); await page.waitForTimeout(1300); await shot('7g6b-clash');
+  await page.evaluate(() => { const g = window.__game; if (g.state.command && !g.state.command.over) { g.act({ type: 'cmdauto' }); g.region.board.pressAuto(g.clock); } });
   await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 8 && g.state.command && !g.state.command.over; i++) g.act({ type: 'cmdmarch' }); });
   await page.waitForTimeout(1200); await shot('7g7-over');
   await page.waitForTimeout(4500); await shot('7h-result');

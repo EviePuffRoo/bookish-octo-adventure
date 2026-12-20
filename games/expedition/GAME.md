@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P4c M2 (clashes, AUTO)
+Status: building P5 M1 (expeditions)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -139,7 +139,7 @@ the one they need.
   - [ ] M3 juice and sound for the rival.
 - **P4c Command**: take command of a caravan fight on a 7-hex tactical board (command.md).
   - [x] M1 TAKE COMMAND stone (8s); the board slab rises, camera dives; squads and mule trains placed; move and brace with chalk rings; MARCH stone and turn tally.
-  - [ ] M2 clashes with the tally stone, terrain and brace modifiers, routing, win/lose at 6 turns, AUTO stone; a mid-fight save auto-resolves on load.
+  - [x] M2 clashes with the tally stone, terrain and brace modifiers, routing, win/lose at 6 turns, AUTO stone; a mid-fight save auto-resolves on load.
   - [ ] M3 juice and sound for the board.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks (relics.md).
   - [ ] M1 expedition yard on the region's north rim; bearing dial, provisions, legs (2 min each, play time only); returns with sealed crates; charts drawn on the sand.
@@ -318,3 +318,4 @@ the one they need.
 - 
 - [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4. **Resolved (human): in M3 founding and store links need roads, one shared culture state, and a dissolve for the centre-tile swap.**
 - [builder] P4a M2: "builds 2x faster" (scaffolds) has nothing to speed up because buildings are instant, so it halves forest-clearing and razing time instead. Twin ovens adds a second oven chimney and paving lifts road level to 2; the other upgrades change numbers only (no new map prop). Spy steals the culture it is delivering to, every 5th Spy cart overall; the Surveyor, water mill (+1 cart) and terraces (+10%) are live. -> confirm, or name a better target for scaffolds and more map changes. **Resolved (human): approved as built.**
+- [builder] P4c M2: clashes resolve at the end of each MARCH, after the trains step, for every adjacent squad/train pair from a snapshot of strengths (+1 brace, +1 standing on rock); each pair costs the loser 1 (ties both), so a unit touching two enemies can lose 2 in a turn. A train that reaches the exit but is routed in that same clash does not count as a loss. Clashes show on a carved plaque over the pair (loser struck through); routed units walk off the slab edge. AUTO plays the rest from current strengths: free squads step toward the nearest train and brace every turn. The MARCH and turn tally stones were narrowed to fit the AUTO stone on the apron. Mid-fight saves were already dropped on load, so the fight auto-resolves as before. -> confirm or redirect.

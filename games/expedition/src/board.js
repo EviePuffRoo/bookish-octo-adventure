@@ -18,21 +18,36 @@ export function createBoard(kit) {
   const slab = new THREE.Mesh(new THREE.CylinderGeometry(SLAB_R, SLAB_R + .25, 3.7, 6), capMat); slab.rotation.y = Math.PI / 6; slab.position.y = Y0 - 1.85; slab.castShadow = slab.receiveShadow = true; stat.add(slab);
   const apron = bevBox(12.2, 3.7, 5.0, .1, capMat); apron.position.set(0, Y0 - 1.85, 10.6); stat.add(apron);
   // turn tally: six chiselled slots on the apron's left, the current one filled ochre, spent ones struck with chalk
-  const tally = textPlane(768, 300, 5.6, 2.19, (g, w, h, turn, over) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
+  const tally = textPlane(768, 300, 4.8, 1.88, (g, w, h, turn, over) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
     engrave(g, 'TURN', w / 2, 50, 62);
     for (let i = 0; i < CMD_TURNS; i++) { const x = 34 + i * 117, y = 100, cw = 98, ch = 170, now = i + 1 === turn && !over;
       g.fillStyle = now ? PAL.ochre : 'rgba(80,60,40,.22)'; g.beginPath(); g.roundRect(x, y, cw, ch, 14); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(60,44,30,.85)'; g.stroke();
       g.lineWidth = 3; g.strokeStyle = 'rgba(255,248,230,.8)'; g.beginPath(); g.roundRect(x + 3, y + 5, cw, ch, 14); g.stroke();
       engrave(g, String(i + 1), x + cw / 2, y + ch / 2 + 4, now ? 120 : 100, FONT_NUM, '700 ');
       if (i + 1 < turn) { g.strokeStyle = 'rgba(250,246,230,.9)'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 14, y + ch - 16); g.lineTo(x + cw - 14, y + 18); g.stroke(); } } });
-  tally.rotation.x = -Math.PI / 2 + .55; tally.position.set(-3.1, Y0 + .55, 10.3); tally.userData.sig = ''; stat.add(tally);
+  tally.rotation.x = -Math.PI / 2 + .55; tally.position.set(-3.7, Y0 + .55, 10.3); tally.userData.sig = ''; stat.add(tally);
   // MARCH stone: a carved block with the word cut into its sloped face; it sinks when pressed
-  const march = new THREE.Group(); march.position.set(3.2, 0, 10.4); stat.add(march);
-  const mBlock = bevBox(5.6, 1.2, 3.2, .14, capMat); mBlock.position.y = Y0 + .1; march.add(mBlock);
-  const mFace = textPlane(512, 256, 5.0, 2.5, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); if (!dim) { g.fillStyle = 'rgba(200,150,62,.4)'; g.fillRect(0, 0, w, h); }
+  const march = new THREE.Group(); march.position.set(1.5, 0, 10.4); stat.add(march);
+  const mBlock = bevBox(3.9, 1.2, 3.2, .14, capMat); mBlock.position.y = Y0 + .1; march.add(mBlock);
+  const mFace = textPlane(512, 256, 3.5, 1.75, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); if (!dim) { g.fillStyle = 'rgba(200,150,62,.4)'; g.fillRect(0, 0, w, h); }
     g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .46, word.length > 6 ? 92 : 128); g.fillStyle = 'rgba(60,44,30,.8)'; g.beginPath(); g.moveTo(w * .36, h * .8); g.lineTo(w * .64, h * .8); g.lineTo(w * .62, h * .72); g.moveTo(w * .64, h * .8); g.lineTo(w * .62, h * .88); g.lineWidth = 7; g.strokeStyle = 'rgba(60,44,30,.8)'; g.stroke(); });
   mFace.rotation.x = -Math.PI / 2 + .5; mFace.position.set(0, Y0 + .72, .1); mFace.userData.sig = ''; march.add(mFace);
-  const marchHit = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 4), new THREE.MeshBasicMaterial({ visible: false })); marchHit.position.set(0, Y0 + 1, 0); marchHit.userData = { k: 'march' }; march.add(marchHit);
+  const marchHit = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3, 4), new THREE.MeshBasicMaterial({ visible: false })); marchHit.position.set(0, Y0 + 1, 0); marchHit.userData = { k: 'march' }; march.add(marchHit);
+  // AUTO stone: a smaller block beside MARCH; resolves the rest of the fight from the current strengths
+  const auto = new THREE.Group(); auto.position.set(4.9, 0, 10.4); stat.add(auto);
+  const aBlock = bevBox(2.5, 1.0, 3.0, .12, capMat); aBlock.position.y = Y0 + .0; auto.add(aBlock);
+  const aFace = textPlane(384, 256, 2.2, 1.47, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .5, 96); });
+  aFace.rotation.x = -Math.PI / 2 + .5; aFace.position.set(0, Y0 + .55, .1); aFace.userData.redraw('AUTO'); auto.add(aFace);
+  const autoHit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3, 4), new THREE.MeshBasicMaterial({ visible: false })); autoHit.position.set(0, Y0 + 1, 0); autoHit.userData = { k: 'auto' }; auto.add(autoHit);
+  // clash tally stones: three carved plaques over the clashing pairs show both strengths; the loser's number is struck through
+  const clashPool = [0, 1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = 512; c.height = 200; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true })); sp.renderOrder = 12; sp.visible = false; sp.center.set(.5, 0); stat.add(sp); return { sp, c, tx, t0: -9, on: false }; });
+  function drawClash(o, cl) { const g = o.c.getContext('2d'), w = 512, h = 200; g.clearRect(0, 0, w, h); slabCard(g, 6, 6, w - 12, h - 12, 30, true);
+    for (const [side, x, col] of [[cl.a, 130, 'rgba(200,150,62,.5)'], [cl.b, 382, 'rgba(79,95,107,.45)']]) { g.fillStyle = col; g.beginPath(); g.roundRect(x - 100, 26, 200, h - 52, 18); g.fill();
+      engrave(g, String(side.v), x, h / 2 + 4, 120, FONT_NUM, '700 ');
+      if (side.loss) { g.strokeStyle = 'rgba(250,246,230,.95)'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 62, h - 46); g.lineTo(x + 62, 46); g.stroke(); } }
+    engrave(g, 'v', w / 2, h / 2 + 6, 56); o.tx.needsUpdate = true; }
+  let autoT = -9, cseqSeen = 0, cT0 = -9, pending = [];
   // result plaque over the board when the fight ends
   const rC = document.createElement('canvas'); rC.width = 768; rC.height = 300; const rTx = new THREE.CanvasTexture(rC); rTx.colorSpace = THREE.SRGBColorSpace;
   const result = new THREE.Sprite(new THREE.SpriteMaterial({ map: rTx, fog: false, depthTest: false, transparent: true })); result.renderOrder = 13; result.visible = false; result.center.set(.5, 0); stat.add(result);
@@ -47,10 +62,10 @@ export function createBoard(kit) {
   const haloGeo = new THREE.RingGeometry(1.25, 1.65, 28), haloMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const shieldMat = new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: .6 }), shieldRim = new THREE.MeshStandardMaterial({ color: '#7b5a3a', roughness: .8 });
   // ---- per-fight build ----
-  let cur = null, built = null, ctr = null, objs = {}, hexObj = {}, hexHits = [], rings = [], windy = [], sel = null, selT = -9, marchT = -9, shake = {}, u = 0, resT = -9, ringSig = '';
+  let cur = null, built = null, gone = [], ctr = null, objs = {}, hexObj = {}, hexHits = [], rings = [], windy = [], sel = null, selT = -9, marchT = -9, shake = {}, u = 0, resT = -9, ringSig = '';
   const lp = (q, r) => { const p = rpos(q - ctr.q, r - ctr.r); return { x: p.x, z: p.z }; };
   const topOf = h => Y0 + (h && h.t === 'rock' ? ROCK_H : HEX_H);
-  function clearDyn() { while (dyn.children.length) { const c = dyn.children.pop(); c.traverse(o => { if (o.material && o.material.map && o.material.map.userData.own) o.material.map.dispose(); }); } objs = {}; hexObj = {}; hexHits = []; rings = []; windy = []; sel = null; ringSig = ''; resSig = ''; }
+  function clearDyn() { while (dyn.children.length) { const c = dyn.children.pop(); c.traverse(o => { if (o.material && o.material.map && o.material.map.userData.own) o.material.map.dispose(); }); } objs = {}; gone = []; hexObj = {}; hexHits = []; rings = []; windy = []; sel = null; ringSig = ''; resSig = ''; }
   const hexGeo = n => { const g = new THREE.CylinderGeometry(RS * .97, RS * .99, n, 6); g.translate(0, n / 2, 0); return g; };
   const geoN = hexGeo(HEX_H), geoR = hexGeo(ROCK_H);
   const KIND = { meadow: 'riverland', forest: 'forest', rock: 'uplands', plain: 'plains' };
@@ -127,11 +142,20 @@ export function createBoard(kit) {
     // tally + march faces
     { const sg = cmd.turn + '|' + cmd.over; if (tally.userData.sig !== sg) { tally.userData.sig = sg; tally.userData.redraw(cmd.turn, !!cmd.over); } const sm = (cmd.over ? 'HOLD' : 'MARCH') + (cmd.over ? 1 : 0); if (mFace.userData.sig !== sm) { mFace.userData.sig = sm; mFace.userData.redraw(cmd.over ? 'HOLD' : 'MARCH', !!cmd.over); } }
     const mp = t - marchT, sink = mp >= 0 && mp < .5 ? Math.sin(mp / .5 * Math.PI) * .32 : 0; march.position.y = -sink; march.scale.setScalar(1 + (mp >= 0 && mp < .35 ? Math.sin(mp / .35 * Math.PI) * .03 : 0));
+    { const ap = t - autoT; auto.position.y = -(ap >= 0 && ap < .5 ? Math.sin(ap / .5 * Math.PI) * .3 : 0); aFace.visible = bd.visible; }
     // hex wind
     for (const g of windy) { const w = Math.sin(t * 2.2 + g.userData.ph) * .06; g.rotation.z = w; g.rotation.x = Math.cos(t * 1.7 + g.userData.ph) * .04; }
     // units
     for (const sq of cmd.squads) syncUnit(objs['sq' + sq.id], sq, cmd, t, dt, show);
     for (const tr of cmd.trains) syncUnit(objs['tr' + tr.id], tr, cmd, t, dt, show);
+    // routed units (gone from state) walk off the board's edge, then vanish
+    for (const [id, o] of Object.entries(objs)) { const list = o.isSq ? cmd.squads : cmd.trains; if (list.some(x => 'sq' + x.id === id || 'tr' + x.id === id)) continue; if (!o.out) { o.out = { t0: t, fx: o.pos.x, fz: o.pos.z, d: Math.atan2(o.pos.x, o.pos.z + (Math.abs(o.pos.x) + Math.abs(o.pos.z) < .1 ? 1 : 0)) }; o.anim = null; }
+      const a = clamp((t - o.out.t0 - .5) / 1.3, 0, 1), e = a * a; o.g.position.x = o.out.fx + Math.sin(o.out.d) * e * (SLAB_R + 3); o.g.position.z = o.out.fz + Math.cos(o.out.d) * e * (SLAB_R + 3); o.g.visible = show && a < 1; o.body.rotation.y = o.out.d; o.ps.visible = a < .02; if (o.halo) o.halo.visible = false;
+      o.men.forEach((m, i) => { m.visible = true; m.position.y = Math.abs(Math.sin(t * 8 + i)) * .07 * (a > 0 ? 1 : 0); }); }
+    // clashes: a tally plaque over each pair, the loser shakes
+    if (cmd.cseq !== cseqSeen) { pending = cmd.cseq > cseqSeen ? (cmd.clashes || []).slice(0, 4) : []; cT0 = t + .45; cseqSeen = cmd.cseq; clashPool.forEach(o => { o.on = false; }); pending.forEach((cl, i) => { const o = clashPool[i]; o.on = true; o.t0 = cT0 + i * .12; o.sp.userData.cl = cl; drawClash(o, cl); const a = lp(cl.a.q, cl.a.r), b = lp(cl.b.q, cl.b.r); o.sp.position.set((a.x + b.x) / 2, Y0 + 2.2, (a.z + b.z) / 2 + 1.2); o.sh = false; }); }
+    clashPool.forEach(o => { const a = (t - o.t0) / .35, fade = o.on ? clamp((o.t0 + 2.6 - t) / .5, 0, 1) : 0; o.sp.visible = o.on && show && a >= 0 && fade > 0; if (o.on && a >= 0 && !o.sh) { o.sh = true; const cl = o.sp.userData.cl; if (cl.a.loss) shake['sq' + cl.a.id] = t; if (cl.b.loss) shake['tr' + cl.b.id] = t; }
+      const k = easeOutBack(clamp(a, 0, 1)); o.sp.scale.set(4.4 * k, 1.72 * k, 1); o.sp.position.y = Y0 + 2.2 + easeOut(clamp(a, 0, 1)) * .5; o.sp.material.opacity = fade; });
     // chalk rings: hexes the selected squad can reach
     if (sel != null && cmd.over) sel = null;
     const mv = sel != null ? squadMoves(s, sel) : [], sg = sel + '|' + mv.map(h => key(h.q, h.r)).join();
@@ -144,9 +168,9 @@ export function createBoard(kit) {
   function pick(ray, s) {
     const cmd = s.command; if (!cmd || u < .95) return null;
     const sh = ray.intersectObjects(Object.values(objs).filter(o => o.isSq).map(o => o.hit), false)[0]; if (sh) return { k: 'squad', id: sh.object.userData.id };
-    const mh = ray.intersectObject(marchHit, false)[0]; if (mh) return { k: 'march' };
+    const mh = ray.intersectObject(marchHit, false)[0], ah = ray.intersectObject(autoHit, false)[0]; if (mh && (!ah || mh.distance <= ah.distance)) return { k: 'march' }; if (ah) return { k: 'auto' };
     const hh = ray.intersectObjects(hexHits, false)[0]; if (hh) { const d = hh.object.userData; if (sel != null && squadMoves(s, sel).some(h => h.q === d.q && h.r === d.r)) return { k: 'ring', q: d.q, r: d.r }; const un = [...cmd.squads].find(x => x.q === d.q && x.r === d.r); if (un) return { k: 'squad', id: un.id }; return { k: 'hex' }; }
     return null;
   }
-  return { sync, pick, bd, get sel() { return sel; }, select: id => { sel = id; selT = 0; }, pressMarch: t => { marchT = t; }, nudge: (id, t) => { shake['sq' + id] = t; }, get focus() { return ctr ? { x: bd.position.x, z: bd.position.z + 2.6 } : { x: 0, z: 0 }; }, get active() { return bd.visible; }, marchPos: () => march.getWorldPosition(new THREE.Vector3()) };
+  return { sync, pick, bd, get sel() { return sel; }, select: id => { sel = id; selT = 0; }, pressMarch: t => { marchT = t; }, pressAuto: t => { autoT = t; }, nudge: (id, t) => { shake['sq' + id] = t; }, get focus() { return ctr ? { x: bd.position.x, z: bd.position.z + 2.6 } : { x: 0, z: 0 }; }, get active() { return bd.visible; }, marchPos: () => march.getWorldPosition(new THREE.Vector3()) };
 }

@@ -162,6 +162,7 @@ function boardTap(e) {
   const h = B.pick(ray, state);
   if (!h || h.k === 'hex' || h.k === 'train') { B.select(null); return; }
   if (h.k === 'march') { B.select(null); B.pressMarch(clock); act({ type: 'cmdmarch' }); sfx.stone(); return; }
+  if (h.k === 'auto') { B.select(null); B.pressAuto(clock); act({ type: 'cmdauto' }); sfx.stone(); return; }
   if (h.k === 'ring') { const id = B.sel; B.select(null); act({ type: 'cmdmove', id, q: h.q, r: h.r }); sfx.crouch(); return; }
   const sq = cmd.squads.find(x => x.id === h.id);
   if (!sq) return;

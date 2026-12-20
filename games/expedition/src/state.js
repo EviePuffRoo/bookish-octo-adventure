@@ -357,18 +357,40 @@ function buildCommand(s, c) {
   const hexes = boardHexes(ctr).map(h => { const t = s.region.tiles.find(x => x.q === h.q && x.r === h.r), road = (h.q === ctr.q && h.r === ctr.r) || (h.q === entry.q && h.r === entry.r) || (h.q === exit.q && h.r === exit.r); return { q: h.q, r: h.r, t: road ? 'plain' : (t && KIND_TERR[t.kind]) || 'plain', road }; });
   const squads = splitStr(F.g).map((n, i) => ({ id: i, ...ring(xi, [0, 1, -1, 2][i % 4]), str: n, max: n, brace: false, acted: false }));
   const trains = splitStr(F.c).map((n, i) => ({ id: i, q: entry.q, r: entry.r, str: n, max: n }));
-  return { fight: c.id, cid: F.cid, q: ctr.q, r: ctr.r, entry: { q: entry.q, r: entry.r }, exit: { q: exit.q, r: exit.r }, hexes, turn: 1, turns: CMD_TURNS, squads, trains, log: [], over: null, hold: 0 };
+  return { fight: c.id, cid: F.cid, q: ctr.q, r: ctr.r, entry: { q: entry.q, r: entry.r }, exit: { q: exit.q, r: exit.r }, hexes, turn: 1, turns: CMD_TURNS, squads, trains, log: [], clashes: [], cseq: 0, over: null, hold: 0 };
 }
 function endCommand(s, win) {
   const cmd = s.command, c = s.salt.caravans.find(x => x.id === cmd.fight); cmd.over = win ? 'win' : 'lose'; cmd.hold = CMD_HOLD;
   if (c && c.fight) { Object.assign(c.fight, { win, cmd: true }); c.t = FIGHT_T; } // the fight resolves as usual next tick: win = 2 blueprints and a claim lifts; lose = block and garrison dent
 }
+const strOf = (cmd, u, isSq) => { const h = cmd.hexes.find(x => x.q === u.q && x.r === u.r); return u.str + (isSq && u.brace ? 1 : 0) + (h && h.t === 'rock' ? 1 : 0); }; // +1 bracing, +1 on rock
+// units that end a turn next to each other compare strength: the lower side loses 1 (ties: both); at 0 a unit is routed and leaves the board
+function clash(cmd) {
+  const out = [], loss = new Map();
+  for (const q of cmd.squads) for (const t of cmd.trains) if (dist(q, t) === 1) {
+    const a = strOf(cmd, q, true), b = strOf(cmd, t, false), la = a <= b, lb = b <= a;
+    out.push({ a: { id: q.id, q: q.q, r: q.r, v: a, loss: la }, b: { id: t.id, q: t.q, r: t.r, v: b, loss: lb } });
+    if (la) loss.set(q, (loss.get(q) || 0) + 1); if (lb) loss.set(t, (loss.get(t) || 0) + 1); }
+  for (const [u, n] of loss) u.str = Math.max(0, u.str - n);
+  cmd.squads = cmd.squads.filter(u => u.str > 0); cmd.trains = cmd.trains.filter(u => u.str > 0);
+  cmd.clashes = out; if (out.length) cmd.cseq = (cmd.cseq || 0) + 1; cmd.log.push({ turn: cmd.turn, n: out.length });
+}
 function march(s) {
   const cmd = s.command, line = roadLine(cmd), k = h => line.findIndex(l => l.q === h.q && l.r === h.r);
-  for (const t of cmd.trains) { const i = k(t); if (i < 0 || i >= 2) continue; const n = line[i + 1]; if (cmd.squads.some(u => u.q === n.q && u.r === n.r)) continue; t.q = n.q; t.r = n.r; }
+  for (const t of cmd.trains) { const i = k(t); if (i < 0 || i >= 2) continue; const n = line[i + 1], hx = cmd.hexes.find(x => x.q === n.q && x.r === n.r); if ((hx && hx.t === 'forest') || cmd.squads.some(u => u.q === n.q && u.r === n.r)) continue; t.q = n.q; t.r = n.r; }
+  clash(cmd);
   for (const u of cmd.squads) { u.acted = false; u.brace = false; }
   cmd.turn++;
-  if (cmd.trains.some(t => t.q === cmd.exit.q && t.r === cmd.exit.r)) endCommand(s, false); else if (cmd.turn > cmd.turns) endCommand(s, true);
+  if (!cmd.trains.length) endCommand(s, true); else if (cmd.trains.some(t => t.q === cmd.exit.q && t.r === cmd.exit.r)) endCommand(s, false); else if (cmd.turn > cmd.turns) endCommand(s, true);
+}
+// AUTO: play out the rest from the current strengths; each free squad closes on the nearest train and braces
+function autoCommand(s) {
+  const cmd = s.command;
+  while (!cmd.over) {
+    for (const u of cmd.squads) { if (u.acted) continue; const tr = cmd.trains.slice().sort((a, b) => dist(a, u) - dist(b, u))[0];
+      if (tr && dist(tr, u) > 1) { const mv = cmd.hexes.filter(h => dist(h, u) === 1 && !cmd.squads.some(x => x.q === h.q && x.r === h.r) && !cmd.trains.some(x => x.q === h.q && x.r === h.r)).sort((a, b) => dist(a, tr) - dist(b, tr))[0]; if (mv && dist(mv, tr) < dist(u, tr)) { u.q = mv.q; u.r = mv.r; } }
+      u.brace = true; u.acted = true; }
+    march(s); }
 }
 
 export function step(state, action) {
@@ -450,6 +472,8 @@ export function step(state, action) {
     u.brace = true; u.acted = true;
   } else if (action.type === 'cmdmarch') {
     if (!s.command || s.command.over) return s; march(s);
+  } else if (action.type === 'cmdauto') {
+    if (!s.command || s.command.over) return s; autoCommand(s);
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
