@@ -304,8 +304,9 @@ function vitTap(e) {
     act({ type: 'buyshard', id: h.id }); vit.fly(h.id, r.tier, clock, vit.urnWorld()); vit.kickUrn(clock); say('+1 SHARD · -' + BUY_COST[r.tier] + ' DUST', P); sfx.crate(r.tier); save(); return; }
 }
 // P6a: the strata drawer. Tap the brass STRATA pull on the rim; the drawer slides out and the camera follows. Tap a dark hex beside a lit one to tunnel it.
-function openDrawer() { drOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); bp = false; under.kickTab(clock); sfx.page(); world.pulseAt(under.TAB.x, under.TAB.z, clock, '#C8963E', 1.5, .3); }
-function closeDrawer() { drOpen = false; drSel = null; under.kickTab(clock); sfx.page(); }
+let oreN = -1;
+function openDrawer() { drOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); bp = false; under.kickTab(clock); sfx.drawer(); world.pulseAt(under.TAB.x, under.TAB.z, clock, '#C8963E', 1.5, .3); }
+function closeDrawer() { drOpen = false; drSel = null; under.kickTab(clock); sfx.drawer(); }
 function drawerTap(e) {
   if (drU < .9) return;
   const b = state.below;
@@ -568,8 +569,9 @@ function frame(now) {
   for (const q of hall.cues()) { if (q === 'bell') sfx.bell(); else if (q === 'chisel') sfx.chisel(); else if (q === 'done') { act({ type: 'rankseen' }); save(); } }
   if (state.exhibition && state.exhibition.season !== seasonSeen) { seasonSeen = state.exhibition.season; if (hallOpen) setPage(4); else sfx.bell(); save(); } // the season ends: the bell rings (in the Grand Hall it is the ceremony)
   digs.sync(state, dt, clock, selected, foldP); if (drSel && (!drOpen || !belowHex(state, drSel.q, drSel.r))) drSel = null; if (drSel) { const h = belowHex(state, drSel.q, drSel.r); if (!h.b) for (const o of drSel.opts) o.afford = canBuildBelow(state, h.q, h.r, o.kind); }
-  under.sync(state, dt, clock, drU, foldP, { sel: drSel });
-  { const n = exploredCount(state); if (litN >= 0 && n > litN) { const l = state.below.lit[state.below.lit.length - 1].split(',').map(Number), h = belowHex(state, l[0], l[1]); under.kickTab(clock); sfx.stone(); if (h && drU > .5) { const W = under.hexW(h.q, h.r, 0); world.floater('REVEALED: ' + BELOW_LABEL[h.k], new THREE.Vector3(W.x, W.y + 1.1, W.z), clock, undefined, true); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.4 * .8, W.y + .1); } save(); } litN = n; } vit.sync(state, dt, clock, vitOpen);
+  under.sync(state, dt, clock, drU, foldP, { sel: drSel, emit: q => sfx[q] && sfx[q]() });
+  { const o = Math.floor(state.stock.ore || 0); if (oreN >= 0 && o > oreN) { const from = drU > .5 ? under.hexW(0, 0, .6) : under.TAB; for (let i = 0; i < Math.min(3, o - oreN); i++) world.flyOre(from, clock + .15 + i * .1); } oreN = o; }
+  { const n = exploredCount(state); if (litN >= 0 && n > litN) { const l = state.below.lit[state.below.lit.length - 1].split(',').map(Number), h = belowHex(state, l[0], l[1]); under.kickTab(clock); sfx.reveal(h && h.k); if (h && drU > .5) { const W = under.hexW(h.q, h.r, 0); world.floater('REVEALED: ' + BELOW_LABEL[h.k], new THREE.Vector3(W.x, W.y + 1.1, W.z), clock, undefined, true); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.4 * .8, W.y + .1); } save(); } litN = n; } vit.sync(state, dt, clock, vitOpen);
   { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; world.vtabKick(clock); sfx.vtab(); } }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { vtabGlow: (state.relics.seq || 0) > (state.relics.seen || 0), visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });

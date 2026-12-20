@@ -113,5 +113,14 @@ export const sfx = {
   shield() { noise(.06, 2200, 1.4, .1); tone(260, .16, 'triangle', .13, 0, 200); tone(520, .2, 'sine', .05, .03, 600); },
   knock(hard = 1) { tone(100, .2, 'triangle', .26 * hard, 0, 55); noise(.09, 1300, 1.2, .14 * hard); noise(.2, 600, .8, .05, .08); },
   rout() { tone(392, .25, 'sine', .07, 0, 330); tone(294, .35, 'sine', .07, .14, 220); noise(.2, 1100, .8, .04, .1); },
+  // P6a M3: the underground. The drawer is a wooden rumble with a soft thud; picks ring on rock; the rope lift creaks; a reveal opens like a cave breath
+  drawer() { noise(1.1, 340, .6, .14); noise(.8, 1100, 1.2, .05, .15); tone(95, 1.0, 'triangle', .12, 0, 62); },
+  drawerThud() { tone(80, .3, 'triangle', .3, 0, 44); noise(.12, 500, .8, .14); },
+  pick() { noise(.04, 3200, 3, .1); tone(1250, .12, 'sine', .07, 0, 900); tone(190, .1, 'triangle', .1, 0, 120); },
+  ride() { noise(.7, 420, 2, .07); tone(150, .7, 'triangle', .06, 0, 110); tone(110, .5, 'triangle', .05, .25, 90); },
+  reveal(k) { noise(.5, 700, .5, .12); tone(140, .5, 'triangle', .2, 0, 80); const n = k === 'vein' ? [988, 1319, 1760] : k === 'cavern' ? [330, 440, 587] : k === 'seep' ? [880, 740] : [392, 523];
+    n.forEach((f, i) => tone(f, k === 'cavern' ? 1.6 : .9, 'sine', .07, .12 + i * .09)); if (k === 'vein') noise(.05, 5000, 3, .06, .15); },
+  oreClink() { tone(1560, .16, 'sine', .08, 0, 1300); tone(2350, .1, 'sine', .04, .02); noise(.03, 4200, 3, .06); },
+  mushPop() { tone(380, .12, 'sine', .08, 0, 620); tone(520, .08, 'sine', .05, .06, 700); },
   pip() { tone(700, .08, 'sine', .06, 0, 520); },
 };

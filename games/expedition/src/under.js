@@ -115,14 +115,15 @@ export function createUnder({ world }) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.2, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.kind = o.kind; hit.position.y = .1; gp.add(hit); optHits.push(hit); });
     shadowed(optG); optG.traverse(o => { if (o.isMesh && o.material.map) o.castShadow = false; }); }
   // ---- state of the drawing
-  let litSeen = null, rv = {}, tabIn = -1, tabKick = -9, lastDust = -9, trayZ0 = 0, curZ = 0, digPrev = null, opened = false;
+  let uPrev = 0, swingN = -1, liftSeen = '', litSeen = null, rv = {}, tabIn = -1, tabKick = -9, lastDust = -9, trayZ0 = 0, curZ = 0, digPrev = null, opened = false;
   const zClosed = UN.zFront - hdF - .16, zOpen = zClosed + UN.slideZ;
-  const trayAt = u => { const e = easeInOut(u), n = u > 0 && u < .16 ? -.22 * Math.sin(Math.PI * u / .16) : 0; return zClosed + UN.slideZ * e + n; }; // a small pull-back before it glides out
+  const trayAt = u => { const e = easeInOut(u), n = u > 0 && u < .16 ? -.22 * Math.sin(Math.PI * u / .16) : 0, o = u > .84 && u < 1 ? .2 * Math.sin(Math.PI * (u - .84) / .16) : 0; return zClosed + UN.slideZ * e + n + o; }; // pull-back first, a small overshoot and settle at the end // a small pull-back before it glides out
   tray.position.set(0, UN.y0, zClosed);
   const hexW = (q, r, y = 0) => { const p = pos({ q, r }); return V3(p.x, UN.y0 + y, curZ + p.z); };
   const sourceOf = (s, h) => { let best = null, bd = 1e9; for (const n of s.below.hexes) if (n.k !== 'seep' && isLit(s, n.q, n.r) && dist(n, h) === 1) { const d = dist(n, { q: 0, r: 0 }); if (d < bd) { bd = d; best = n; } } return best; };
 
   function sync(s, dt, t, u, fold, ui = {}) {
+    const emit = ui.emit || (() => {});
     const on = drawerOpen(s) && fold < .3; root.visible = on; if (!on) return;
     const b = s.below;
     if (tabIn < 0) tabIn = t - (ui.instant ? 9 : 0);
@@ -130,7 +131,8 @@ export function createUnder({ world }) {
     const kick = Math.max(0, 1 - (t - tabKick) / .5), idle = exploredCount(s) === 0 && u < .02 ? .5 + .5 * Math.sin(t * 3) : 0;
     brass.emissiveIntensity = Math.max(kick * 1.2, idle * .55, .14);
     tab.position.y = -Math.sin(Math.min(1, kick) * Math.PI) * .06 * (kick > 0 ? 1 : 0);
-    curZ = trayAt(u); tray.position.z = curZ; inner.visible = u > .002; tray.visible = true;
+    if (u >= .999 && uPrev < .999) emit('drawerThud'); else if (u <= .001 && uPrev > .001) emit('drawerThud');
+    uPrev = u; curZ = trayAt(u); tray.position.z = curZ; inner.visible = u > .002; tray.visible = true;
     if (!inner.visible) return;
     // reveals
     const lit = new Set(b.lit); if (!litSeen) { litSeen = new Set(lit); for (const k of lit) rv[k] = -99; }
@@ -146,8 +148,11 @@ export function createUnder({ world }) {
       else { platY = FLOOR.shaft + .08; diggerOn = true;
         const wk = p < WORK.out ? easeInOut((p - WORK.down) / (WORK.out - WORK.down)) : p > WORK.back ? 1 - easeInOut((p - WORK.back) / (WORK.home - WORK.back)) : 1;
         dgx = lerp(0, ex, wk); dgz = lerp(0, ez, wk); dgy = lerp(FLOOR.shaft + .02, sy, wk); if (p >= WORK.out && p <= WORK.back) swing = Math.sin(t * 9) * .7; if (wk < 1) face = Math.atan2(dgx - lerp(0, ex, Math.max(0, wk - .05)), dgz - lerp(0, ez, Math.max(0, wk - .05))); }
+      if (p > WORK.out && p < WORK.back) { const n = Math.floor(t * 9 / (2 * Math.PI)); if (swingN >= 0 && n !== swingN && u > .3) emit('pick'); swingN = n; }
+      const ls = p < WORK.down ? 'd' + dg.q + dg.r : p >= WORK.home ? 'u' + dg.q + dg.r : ''; if (ls && ls !== liftSeen && u > .3) emit('ride'); liftSeen = ls;
       if (p > WORK.out && p < WORK.back && t - lastDust > .85) { lastDust = t; const w = hexW(dg.q, dg.r, -.12); world.pulseAt(w.x, w.z, t, '#D9CBB0', .8, w.y + .08); }
     }
+    if (!below) { swingN = -1; liftSeen = ''; }
     // hexes
     let nd = 0, nc = 0, nr = 0, nv = 0, ns = 0, nw = 0, np = 0, nl = 0, nk = 0;
     for (const h of b.hexes) {
@@ -174,7 +179,7 @@ export function createUnder({ world }) {
       const big = h.k === 'cavern' ? 1.35 : h.k === 'shaft' ? 1.2 : 1;
       if (h.k !== 'seep') { // a lantern sits on the hex and throws a warm pool
         const fli = .92 + Math.sin(t * 7 + h.q * 3 + h.r) * .05 + Math.sin(t * 11.3 + h.r * 5) * .03;
-        dm.position.set(p0.x, fl + .035 + (1 - a) * .1, p0.z); dm.scale.set(2.5 * SC * big * a * fli, 1, 2.5 * SC * big * a * fli); dm.updateMatrix(); poolIM.setMatrixAt(np++, dm.matrix);
+        dm.position.set(p0.x, fl + .035 + (1 - a) * .1, p0.z); dm.scale.set(2.5 * SC * big * Math.max(.001, easeOutBack(a)) * fli, 1, 2.5 * SC * big * Math.max(.001, easeOutBack(a)) * fli); dm.updateMatrix(); poolIM.setMatrixAt(np++, dm.matrix);
         if (h.k !== 'shaft') { dm.position.set(p0.x + .38 * SC, fl + .12 * ps, p0.z + .3 * SC); dm.scale.setScalar(SC * ps * 1.2); dm.updateMatrix(); lampIM.setMatrixAt(nl++, dm.matrix); } }
     }
     for (const [im, n, col] of [[darkIM, nd, 1], [cutIM, nc, 1], [rubbleIM, nr], [stalIM, ns], [veinIM, nv], [waterIM, nw], [poolIM, np], [lampIM, nl], [chalkIM, nk]]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (col && im.instanceColor) im.instanceColor.needsUpdate = true; }
@@ -188,7 +193,7 @@ export function createUnder({ world }) {
       if (h.b && (!d || d.kind !== h.b)) { if (d) bldG.remove(d.g); d = blds[k] = mkBld(h.b); d.kind = h.b; d.t0 = bFirst ? t - 9 : t; d.made = h.made || 0; const p0 = pos(h); d.g.position.set(p0.x, FLOOR[h.k], p0.z); bldG.add(d.g); }
       else if (!h.b && d) { bldG.remove(d.g); delete blds[k]; continue; }
       if (!d) continue; const a = cl((t - d.t0) / .7), e = Math.max(.001, easeOutBack(a)); d.g.scale.set(SC * 1.5, SC * 1.5 * e, SC * 1.5);
-      if ((h.made || 0) > d.made) { d.made = h.made; d.kick = t; if (u > .5) { const w = hexW(h.q, h.r, FLOOR[h.k] + .9); world.floater(h.b === 'mine' ? '+1 ORE' : '+1 GRAIN', w, t, PAL.loam, false); } }
+      if ((h.made || 0) > d.made) { d.made = h.made; d.kick = t; emit(h.b === 'mine' ? 'oreClink' : 'mushPop'); if (u > .5) { const w = hexW(h.q, h.r, FLOOR[h.k] + .9); world.floater(h.b === 'mine' ? '+1 ORE' : '+1 GRAIN', w, t, PAL.loam, false); } }
       const kk = d.kick != null ? cl((t - d.kick) / .6) : 1, hop = Math.sin(kk * Math.PI);
       if (d.wheel) d.wheel.rotation.x = t * (s.paused ? 0 : 1.2) + hop * 2; if (d.cart) d.cart.position.z = .3 - hop * .35;
       if (d.caps) d.caps.forEach((m, i) => { m.scale.setScalar(1 + hop * .25 * (i % 3 === 0 ? 1 : .4) + Math.sin(t * 1.3 + i) * .02); }); }

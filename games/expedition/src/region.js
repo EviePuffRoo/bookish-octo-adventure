@@ -63,15 +63,15 @@ export function createRegion(world, state) {
   rose.userData.redraw(); rose.rotation.x = -Math.PI / 2; rose.position.set(0, .014, -16.9); table.add(rose);
   const northPlate = textPlane(2048, 160, 14, 1.1, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.45)'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); carve(g, 'ROADS REMEMBER EVERY CART', w / 2, h / 2 + 4, 96); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .014, -13.2); table.add(northPlate);
-  // south margin: three sockets hold the region store drums (goods, timber, stone)
-  const DRUMS = [['goods', 'GOODS', M.ochre, FOUND.goods], ['timber', 'TIMBER', M.wood, FOUND.timber], ['stone', 'STONE', M.stone, 40]], drumG = {};
-  DRUMS.forEach(([k, name, fm, need], i) => { const x = (i - 1) * 5.2, g = new THREE.Group(); g.position.set(x, 0, 17.8); table.add(g);
+  // south margin: four sockets hold the region store drums (goods, timber, stone, ore)
+  const DRUMS = [['goods', 'GOODS', M.ochre, FOUND.goods], ['timber', 'TIMBER', M.wood, FOUND.timber], ['stone', 'STONE', M.stone, 40], ['ore', 'ORE', mat('#6f604c', .8), 40]], drumG = {};
+  DRUMS.forEach(([k, name, fm, need], i) => { const x = (i - 1.5) * 3.9, g = new THREE.Group(); g.position.set(x, 0, 17.8); table.add(g);
     const soc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, .22, 24), mat('#a8977a', 1)); soc.position.y = -.02; soc.receiveShadow = true; g.add(soc);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, .12, 6, 28), capMat); ring.rotation.x = Math.PI / 2; ring.position.y = .1; ring.receiveShadow = true; g.add(ring);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.2, 1.7, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#7b5a3a', roughness: .9, side: THREE.DoubleSide })); body.position.y = .95; body.castShadow = body.receiveShadow = true; g.add(body);
     for (const y of [.35, 1.5]) { const band = new THREE.Mesh(new THREE.TorusGeometry(1.3 - (y < 1 ? .1 : 0) + .02, .07, 6, 24), M.dark); band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band); }
     const fill = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 18), fm); fill.castShadow = true; g.add(fill);
-    const lab = stoneLabel(5.0, 1.9); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .13, -3.15); g.add(lab);
+    const lab = stoneLabel(5.0, 1.9); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .13, -3.15); lab.scale.setScalar(.8); g.add(lab);
     drumG[k] = { g, fill, lab, need, name, sig: '', n: 0 }; });
   // rim plate carved into the south margin
   const plate = textPlane(2048, 160, 14, 1.1, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.45)'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12); carve(g, 'SURVEY OF THE FIRST REGION', w / 2, h / 2 + 4, 104); });
@@ -237,8 +237,8 @@ export function createRegion(world, state) {
       w.v.visible = settled; w.v.position.set(p.x, p.y, p.z); w.v.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (ph < 1 ? 0 : Math.PI); w.v.position.y += Math.abs(Math.sin(t * 7 + w.u0 * 9)) * .05; w.v.userData.tool.rotation.z = -.2 + Math.sin(t * 7 + w.u0 * 9) * .25; }
     { const n = s.region.trkN || 0; if (trkSeen === null) trkSeen = n; if (n > trkSeen && f > .9) launchTrickle(t); trkSeen = n; moveChips(t); }
     // store drums
-    for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + ''); }
-      D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; const bp = D.bump != null ? t - D.bump : 9; D.g.scale.setScalar(1 + (bp >= 0 && bp < .4 ? Math.sin(bp / .4 * Math.PI) * .08 : 0)); }
+    for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (D.prev == null) D.prev = n; if (n > D.prev && f > .9) D.bump = t; D.prev = n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + ''); }
+      D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; const bp = D.bump != null ? t - D.bump : 9; D.g.scale.setScalar(.88 * (1 + (bp >= 0 && bp < .4 ? Math.sin(bp / .4 * Math.PI) * .08 : 0))); }
     const cur = {}; for (const tl of s.region.tiles) cur[tl.q + ',' + tl.r] = tl;
     // home charter mark on the live tile's frame
     { const hs = settlementOf(s, 0), hk = hs && hs.charter.kind; if (hk !== homeKind) { homeKind = hk; if (homeMark) { table.remove(homeMark); homeMark = null; } if (hk) { homeMark = mkStele(hk); homeMark.position.set(0, TOPR, RS * .93); table.add(homeMark); } }
