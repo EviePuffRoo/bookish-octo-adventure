@@ -83,7 +83,7 @@ export async function extra(page, shot, motion = async () => {}) {
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.__game.state.salt.next = 0; }); await page.waitForTimeout(500); }
   await page.waitForTimeout(1500); await shot('7d-salt-claims');
   // P4b M2: the river holds Garrison (5), the next Salt caravan is spied, a caravan walks in and fights, then a lost fight blocks the road.
-  await page.evaluate(() => { const g = window.__game, st = g.state, r = st.cultures.find(c => c.id === 'river'), sa = st.cultures.find(c => c.id === 'salt'); for (const c of st.cultures) if (c.id !== 'salt') { c.reform = null; c.stance = 'garrison'; c.fed = [{ t: st.time, n: 50 }]; } sa.reform = null; sa.stance = 'spy'; st.salt.cT = 40; st.salt.next = 999; });
+  await page.evaluate(() => { const g = window.__game, st = g.state, r = st.cultures.find(c => c.id === 'river'), sa = st.cultures.find(c => c.id === 'salt'); for (const c of st.cultures) if (c.id !== 'salt') { c.reform = null; c.stance = 'garrison'; c.fed = [{ t: st.time, n: 50 }]; } sa.reform = null; sa.stance = 'spy'; st.salt.cT = 40; st.salt.next = 999; st.syndicate.members[0].favour.player = 5; st.syndicate.members[1].favour.player = 9; }); // P7d: two regarded allies will lend squads
   await page.waitForTimeout(1500); await shot('7e-salt-spy');
   await page.evaluate(() => { window.__game.state.salt.cT = 88.5; });
   await page.waitForFunction(() => window.__game.state.salt.caravans.length > 0, null, { timeout: 8000 }).catch(() => console.log('no caravan'));

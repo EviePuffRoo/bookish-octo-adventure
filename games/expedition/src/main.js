@@ -196,7 +196,7 @@ function boardTap(e) {
   if (h.k === 'ring') { const id = B.sel; B.select(null); act({ type: 'cmdmove', id, q: h.q, r: h.r }); sfx.crouch(); return; }
   const sq = cmd.squads.find(x => x.id === h.id);
   if (!sq) return;
-  if (sq.acted) { B.nudge(sq.id, clock); B.select(null); sfx.deny(); return; }
+  if (sq.acted || sq.ally) { B.nudge(sq.id, clock); B.select(null); sfx.deny(); return; }
   if (B.sel === sq.id) { act({ type: 'cmdbrace', id: sq.id }); B.select(null); sfx.crouch(); return; }
   B.select(sq.id); sfx.select();
 }

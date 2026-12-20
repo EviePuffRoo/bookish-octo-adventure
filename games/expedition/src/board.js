@@ -52,8 +52,8 @@ export function createBoard(kit) {
   const rC = document.createElement('canvas'); rC.width = 768; rC.height = 300; const rTx = new THREE.CanvasTexture(rC); rTx.colorSpace = THREE.SRGBColorSpace;
   const result = new THREE.Sprite(new THREE.SpriteMaterial({ map: rTx, fog: false, depthTest: false, transparent: true })); result.renderOrder = 13; result.visible = false; result.center.set(.5, 0); stat.add(result);
   let resSig = '';
-  function drawResult(o) { const g = rC.getContext('2d'); g.clearRect(0, 0, 768, 300); slabCard(g, 8, 8, 752, 284, 34, true);
-    engrave(g, o === 'win' ? 'ROAD HELD' : 'ROAD BLOCKED', 384, 120, 96); engrave(g, o === 'win' ? '+2 SCROLLS' : 'GARRISON -2', 384, 224, 76); rTx.needsUpdate = true; }
+  function drawResult(o, lent) { const g = rC.getContext('2d'); g.clearRect(0, 0, 768, 300); slabCard(g, 8, 8, 752, 284, 34, true);
+    const L = lent && lent.length, nm = L ? lent.map(l => l.name).join(' + ') + ' STOOD WITH YOU' : ''; engrave(g, o === 'win' ? 'ROAD HELD' : 'ROAD BLOCKED', 384, L ? 92 : 120, L ? 84 : 96); engrave(g, o === 'win' ? '+2 SCROLLS' : 'GARRISON -2', 384, L ? 170 : 224, L ? 66 : 76); if (L) engrave(g, nm, 384, 252, nm.length > 20 ? 44 : 54); rTx.needsUpdate = true; }
   // chalk ring texture: a rough dashed circle
   const chalkC = document.createElement('canvas'); chalkC.width = chalkC.height = 256; { const g = chalkC.getContext('2d'); let n = 7; const rn = () => (n = (n * 16807) % 2147483647) / 2147483647;
     g.lineCap = 'round'; for (let pass = 0; pass < 2; pass++) { g.strokeStyle = pass ? 'rgba(250,246,228,.95)' : 'rgba(250,246,228,.5)'; g.lineWidth = pass ? 11 : 20; for (let i = 0; i < 18; i++) { const a0 = i / 18 * 6.283 + rn() * .05, a1 = a0 + .27 + rn() * .05; g.beginPath(); g.arc(128, 128, 104 + rn() * 5, a0, a1); g.stroke(); } } }
@@ -93,19 +93,19 @@ export function createBoard(kit) {
     built = cmd.fight; for (const sq of cmd.squads) addUnit('sq' + sq.id, sq, true, cmd); for (const t of cmd.trains) addUnit('tr' + t.id, t, false, cmd);
   }
   // pip-stone: three carved sockets, filled for strength; an ochre band when braced
-  function pipFace(g, w, h, str, max, brace, isSq, now) { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.65)'; g.lineWidth = 9; g.strokeRect(7, 7, w - 14, h - 14);
-    g.fillStyle = isSq ? 'rgba(200,150,62,.55)' : 'rgba(79,95,107,.5)'; g.fillRect(14, 14, w - 28, 26);
+  function pipFace(g, w, h, str, max, brace, isSq, ally) { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.65)'; g.lineWidth = 9; g.strokeRect(7, 7, w - 14, h - 14);
+    g.fillStyle = ally ? 'rgba(126,139,94,.8)' : isSq ? 'rgba(200,150,62,.55)' : 'rgba(79,95,107,.5)'; g.fillRect(14, 14, w - 28, 26); if (ally) engrave(g, ally, w / 2, 28, 26);
     for (let i = 0; i < max; i++) { const x = w / 2 + (i - (max - 1) / 2) * 52, y = h * .62; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fillStyle = 'rgba(80,60,40,.25)'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(60,44,30,.85)'; g.stroke();
       if (i < str) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = isSq ? PAL.loam : PAL.slate; g.fill(); g.beginPath(); g.arc(x - 4, y - 5, 4, 0, 7); g.fillStyle = 'rgba(255,248,230,.5)'; g.fill(); } }
     if (brace) { engrave(g, '+1', w - 38, 28, 30, FONT_NUM, '700 '); g.strokeStyle = PAL.ochre; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); } }
   function addUnit(id, u0, isSq, cmd) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const o = { id, g, body, isSq, men: [], pos: null, anim: null, hk: null, sig: '', bra: 0, hop: -9 };
     const n = isSq ? 3 : 3;
-    for (let i = 0; i < n; i++) { const m = isSq ? mkSpear(isSq ? '#8f6a46' : '#777') : mkMule(); const off = isSq ? [[0, 0], [1.0, .5], [-1.0, .5]][i] : [[0, 0], [.2, -1.9], [-.2, 1.9]][i]; m.position.set(off[0], 0, off[1]); m.scale.setScalar(isSq ? 3.0 : 2.2); m.userData.ph = i * 1.3; body.add(m); o.men.push(m); }
+    for (let i = 0; i < n; i++) { const m = isSq ? mkSpear(u0.ally ? '#6f7d52' : isSq ? '#8f6a46' : '#777') : mkMule(); const off = isSq ? [[0, 0], [1.0, .5], [-1.0, .5]][i] : [[0, 0], [.2, -1.9], [-.2, 1.9]][i]; m.position.set(off[0], 0, off[1]); m.scale.setScalar(isSq ? 3.0 : 2.2); m.userData.ph = i * 1.3; body.add(m); o.men.push(m); }
     if (isSq) { const sh = new THREE.Group(); sh.add(cyl(.46, .46, .07, shieldMat, 0, 0, 0, 14), cyl(.5, .5, .04, shieldRim, 0, -.03, 0, 14), cyl(.1, .1, .1, shieldRim, 0, .06, 0, 8)); sh.rotation.x = Math.PI / 2; sh.position.set(0, .95, 1.0); sh.scale.setScalar(.001); body.add(sh); o.shield = sh;
-      const halo = new THREE.Mesh(haloGeo, haloMat.clone()); halo.rotation.x = -Math.PI / 2; halo.position.y = .05; halo.renderOrder = 6; g.add(halo); o.halo = halo; }
-    const ps = new THREE.Group(), stone = bevBox(1.7, .5, .9, .07, capMat); stone.position.y = .25; const face = textPlane(192, 128, 1.55, 1.0, (gg, w, h, str, max, brace) => pipFace(gg, w, h, str, max, brace, isSq)); face.rotation.x = -Math.PI / 2 + .6; face.position.set(0, .56, .03); ps.add(stone, face); ps.position.set(0, 0, isSq ? 2.2 : 2.6); ps.scale.setScalar(1.8); g.add(ps); o.face = face; o.ps = ps;
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.0; hit.userData = { k: isSq ? 'squad' : 'train', id: u0.id }; g.add(hit); o.hit = hit;
+      const halo = new THREE.Mesh(haloGeo, haloMat.clone()); if (u0.ally) halo.material.color.set(PAL.lichen); halo.rotation.x = -Math.PI / 2; halo.position.y = .05; halo.renderOrder = 6; g.add(halo); o.halo = halo; }
+    const ps = new THREE.Group(), stone = bevBox(1.7, .5, .9, .07, capMat); stone.position.y = .25; const face = textPlane(192, 128, 1.55, 1.0, (gg, w, h, str, max, brace) => pipFace(gg, w, h, str, max, brace, isSq, u0.name)); face.rotation.x = -Math.PI / 2 + .6; face.position.set(0, .56, .03); ps.add(stone, face); ps.position.set(0, 0, isSq ? 2.2 : 2.6); ps.scale.setScalar(1.8); g.add(ps); o.face = face; o.ps = ps;
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.0; hit.userData = { k: isSq ? 'squad' : 'train', id: u0.id, ally: !!u0.ally }; g.add(hit); o.hit = hit;
     shadowed(body); dyn.add(g); objs[id] = o; return o;
   }
   const stackOff = (cmd, uu, isSq) => { const list = (isSq ? cmd.squads : cmd.trains).filter(x => x.q === uu.q && x.r === uu.r); if (list.length < 2) return { x: 0, z: 0 }; const i = list.findIndex(x => x.id === uu.id), a = i / list.length * Math.PI * 2 + .6; return { x: Math.cos(a) * 1.5, z: Math.sin(a) * 1.0 }; };
@@ -129,9 +129,9 @@ export function createBoard(kit) {
       if (isSq) { m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; m.position.y = moving ? Math.abs(Math.sin(ph)) * .08 : 0; }
       else { m.position.y = moving ? Math.abs(Math.sin(ph)) * .05 : 0; m.userData.legs.forEach((lg, k) => { lg.rotation.x = moving ? Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? 1.6 : 0)) * .55 : 0; }); } });
     if (isSq) { const isSel = sel === uu.id, can = !uu.acted && !cmd.over; o.bra += ((uu.brace ? 1 : 0) - o.bra) * Math.min(1, dt * 9); o.shield.scale.setScalar(Math.max(.001, easeOutBack(clamp(o.bra, 0, 1)) * 1.9)); o.shield.visible = o.bra > .02; o.shield.position.y = .55 + o.bra * .55;
-      o.halo.visible = (isSel || can) && show; o.halo.material.opacity = isSel ? .95 : .3 + .2 * Math.sin(t * 3 + uu.id); o.halo.scale.setScalar((isSel ? 1.15 + Math.sin(t * 6) * .06 : 1) * (1 + .04 * Math.sin(t * 3)));
+      o.halo.visible = (isSel || can || !!uu.ally) && show; o.halo.material.opacity = isSel ? .95 : uu.ally ? .7 : .3 + .2 * Math.sin(t * 3 + uu.id); o.halo.scale.setScalar((isSel ? 1.15 + Math.sin(t * 6) * .06 : 1) * (1 + .04 * Math.sin(t * 3)));
       o.body.position.y = isSel ? .22 + Math.sin(t * 5) * .03 : 0; }
-    const sg = uu.str + '/' + uu.max + (uu.brace ? 'b' : ''); if (sg !== o.sig) { o.sig = sg; o.face.userData.redraw(uu.str, uu.max, uu.brace); }
+    const sg = uu.str + '/' + uu.max + (uu.brace ? 'b' : '') + (uu.name || ''); if (sg !== o.sig) { o.sig = sg; o.face.userData.redraw(uu.str, uu.max, uu.brace); }
   }
   // ---- sync every frame: u is the dive progress (0..1) ----
   function sync(s, dt, t, uProg) {
@@ -162,7 +162,7 @@ export function createBoard(kit) {
     if (sg !== ringSig) { ringSig = sg; rings.forEach((r, i) => { const h = mv[i]; r.on = !!h; if (h) { r.q = h.q; r.r = h.r; r.t0 = t + i * .05; const l = lp(h.q, h.r), hx = cmd.hexes.find(x => x.q === h.q && x.r === h.r); r.m.position.set(l.x, topOf(hx) + .09, l.z); } }); }
     rings.forEach((r, i) => { const a = clamp((t - r.t0) / .3, 0, 1); r.m.visible = r.on && show; const k = Math.max(.001, easeOutBack(a)) * (1 + Math.sin(t * 4 + i) * .035); r.m.scale.setScalar(k); r.m.rotation.z = Math.sin(t * .8 + i) * .08; });
     // result plaque
-    if (cmd.over) { if (resT < -8 || resSig !== cmd.over) { resSig = cmd.over; resT = t; drawResult(cmd.over); } const a = clamp((t - resT) / .5, 0, 1), fo = cmd.hold < .5 ? clamp(cmd.hold / .5, 0, 1) : 1; result.visible = true; result.scale.set(9.2 * easeOutBack(a), 3.6 * easeOutBack(a), 1); result.position.set(0, Y0 + 3.2 + easeOut(a) * .8, 0); result.material.opacity = fo; } else { result.visible = false; resT = -9; resSig = ''; }
+    if (cmd.over) { if (resT < -8 || resSig !== cmd.over) { resSig = cmd.over; resT = t; drawResult(cmd.over, cmd.lent); } const a = clamp((t - resT) / .5, 0, 1), fo = cmd.hold < .5 ? clamp(cmd.hold / .5, 0, 1) : 1; result.visible = true; result.scale.set(9.2 * easeOutBack(a), 3.6 * easeOutBack(a), 1); result.position.set(0, Y0 + 3.2 + easeOut(a) * .8, 0); result.material.opacity = fo; } else { result.visible = false; resT = -9; resSig = ''; }
   }
   // ---- picking ----
   function pick(ray, s) {

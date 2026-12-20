@@ -571,18 +571,40 @@ export const roadLine = cmd => [cmd.entry, { q: cmd.q, r: cmd.r }, cmd.exit];
 const onBoard = (cmd, q, r) => cmd.hexes.some(h => h.q === q && h.r === r);
 export const unitsAt = (cmd, q, r) => [...cmd.squads, ...cmd.trains].filter(u => u.q === q && u.r === r);
 export function squadMoves(s, id) {
-  const cmd = s.command, sq = cmd && !cmd.over && cmd.squads.find(u => u.id === id); if (!sq || sq.acted) return [];
+  const cmd = s.command, sq = cmd && !cmd.over && cmd.squads.find(u => u.id === id); if (!sq || sq.acted || sq.ally) return [];
   return cmd.hexes.filter(h => dist(h, sq) === 1 && !cmd.squads.some(u => u.q === h.q && u.r === h.r) && !cmd.trains.some(u => u.q === h.q && u.r === h.r)).map(h => ({ q: h.q, r: h.r }));
+}
+// P7d Co-op: an ally who holds you in regard (favour 1+) lends one squad to a board fight, at most 2 allies (highest regard first), strength 1 + 1 per 4 regard (max 3).
+// They stand on a free hex that is not the entry, centre or exit (rock first), and command themselves at MARCH (allyPlan). Reads the member, never touches its shared settlement.
+export const LEND_MIN = 1, LEND_MAX = 2, ALLY_ID = 20;
+export const lendStr = f => Math.min(UNIT_MAX, 1 + Math.floor(f / 4));
+function lendSquads(s, B, squads) {
+  const ms = ((s.syndicate && s.syndicate.members) || []).filter(m => (m.favour && m.favour.player || 0) >= LEND_MIN).sort((a, b) => b.favour.player - a.favour.player || a.id - b.id).slice(0, LEND_MAX), out = [];
+  const free = B.hexes.filter(h => !(h.q === B.entry.q && h.r === B.entry.r) && !(h.q === B.q && h.r === B.r) && !(h.q === B.exit.q && h.r === B.exit.r) && !squads.some(u => u.q === h.q && u.r === h.r))
+    .sort((a, b) => (b.t === 'rock') - (a.t === 'rock') || dist(a, B.exit) - dist(b, B.exit));
+  for (const m of ms) { const h = free.shift(); if (!h) break; const n = lendStr(m.favour.player);
+    out.push({ sq: { id: ALLY_ID + m.id, q: h.q, r: h.r, str: n, max: n, brace: false, acted: true, ally: m.id, name: m.name, bold: m.traits ? m.traits.boldness : .5 } }); }
+  return out;
+}
+// an ally squad's turn: close on the nearest mule train (bold: straight at it; careful: onto rock beside the road), then brace
+function allyPlan(cmd) {
+  for (const u of cmd.squads) { if (!u.ally || !cmd.trains.length) continue;
+    const tr = cmd.trains.slice().sort((a, b) => dist(a, u) - dist(b, u))[0], free = h => !cmd.squads.some(x => x.q === h.q && x.r === h.r) && !cmd.trains.some(x => x.q === h.q && x.r === h.r);
+    if (dist(tr, u) > 1) { const sc = h => dist(h, tr) * 2 - (h.t === 'rock' ? (u.bold < .5 ? 3 : 1) : 0), here = cmd.hexes.find(x => x.q === u.q && x.r === u.r);
+      const mv = cmd.hexes.filter(h => dist(h, u) === 1 && free(h)).sort((a, b) => sc(a) - sc(b))[0]; if (mv && sc(mv) < sc(here)) { u.q = mv.q; u.r = mv.r; } }
+    u.brace = true; u.acted = true; }
 }
 function buildCommand(s, c) {
   const F = c.fight, ctr = { q: F.q, r: F.r }, entry = c.path[c.i - 1], exit = c.path[c.i + 1], ei = dirIdx(ctr, entry), xi = dirIdx(ctr, exit), ring = (i, k) => { const [dq, dr] = DIRS[((i + k) % 6 + 6) % 6]; return { q: ctr.q + dq, r: ctr.r + dr }; };
   const hexes = boardHexes(ctr).map(h => { const t = s.region.tiles.find(x => x.q === h.q && x.r === h.r), road = (h.q === ctr.q && h.r === ctr.r) || (h.q === entry.q && h.r === entry.r) || (h.q === exit.q && h.r === exit.r); return { q: h.q, r: h.r, t: road ? 'plain' : (t && KIND_TERR[t.kind]) || 'plain', road }; });
   const squads = splitStr(F.g).map((n, i) => ({ id: i, ...ring(xi, [0, 1, -1, 2][i % 4]), str: n, max: n, brace: false, acted: false }));
   const trains = splitStr(F.c).map((n, i) => ({ id: i, q: entry.q, r: entry.r, str: n, max: n }));
-  return { fight: c.id, cid: F.cid, q: ctr.q, r: ctr.r, entry: { q: entry.q, r: entry.r }, exit: { q: exit.q, r: exit.r }, hexes, turn: 1, turns: CMD_TURNS, squads, trains, log: [], clashes: [], cseq: 0, over: null, hold: 0 };
+  const lent = lendSquads(s, { hexes, entry, exit, q: ctr.q, r: ctr.r }, squads); squads.push(...lent.map(l => l.sq));
+  return { lent: lent.map(l => ({ mid: l.sq.ally, name: l.sq.name, str: l.sq.str })), fight: c.id, cid: F.cid, q: ctr.q, r: ctr.r, entry: { q: entry.q, r: entry.r }, exit: { q: exit.q, r: exit.r }, hexes, turn: 1, turns: CMD_TURNS, squads, trains, log: [], clashes: [], cseq: 0, over: null, hold: 0 };
 }
 function endCommand(s, win) {
   const cmd = s.command, c = s.salt.caravans.find(x => x.id === cmd.fight); cmd.over = win ? 'win' : 'lose'; cmd.hold = CMD_HOLD;
+  for (const l of cmd.lent || []) { const m = s.syndicate && s.syndicate.members.find(x => x.id === l.mid); if (m) bumpFav(m, 'player', win ? 1 : .25); } // allies who stood with you think better of you
   if (c && c.fight) { Object.assign(c.fight, { win, cmd: true }); c.t = FIGHT_T; } // the fight resolves as usual next tick: win = 2 blueprints and a claim lifts; lose = block and garrison dent
 }
 const strOf = (cmd, u, isSq) => { const h = cmd.hexes.find(x => x.q === u.q && x.r === u.r); return u.str + (isSq && u.brace ? 1 : 0) + (h && h.t === 'rock' ? 1 : 0); }; // +1 bracing, +1 on rock
@@ -599,9 +621,10 @@ function clash(cmd) {
 }
 function march(s) {
   const cmd = s.command, line = roadLine(cmd), k = h => line.findIndex(l => l.q === h.q && l.r === h.r);
+  allyPlan(cmd);
   for (const t of cmd.trains) { const i = k(t); if (i < 0 || i >= 2) continue; const n = line[i + 1], hx = cmd.hexes.find(x => x.q === n.q && x.r === n.r); if ((hx && hx.t === 'forest') || cmd.squads.some(u => u.q === n.q && u.r === n.r)) continue; t.q = n.q; t.r = n.r; }
   clash(cmd);
-  for (const u of cmd.squads) { u.acted = false; u.brace = false; }
+  for (const u of cmd.squads) { u.acted = !!u.ally; u.brace = false; }
   cmd.turn++;
   if (!cmd.trains.length) endCommand(s, true); else if (cmd.trains.some(t => t.q === cmd.exit.q && t.r === cmd.exit.r)) endCommand(s, false); else if (cmd.turn > cmd.turns) endCommand(s, true);
 }
@@ -729,9 +752,9 @@ export function step(state, action) {
     s.command = buildCommand(s, c); delete s.salt.offer;
   } else if (action.type === 'cmdmove') {
     if (!squadMoves(s, action.id).some(h => h.q === action.q && h.r === action.r)) return s;
-    const u = s.command.squads.find(x => x.id === action.id); u.q = action.q; u.r = action.r; u.acted = true;
+    const u = s.command.squads.find(x => x.id === action.id); if (!u || u.ally) return s; u.q = action.q; u.r = action.r; u.acted = true;
   } else if (action.type === 'cmdbrace') {
-    const u = s.command && !s.command.over && s.command.squads.find(x => x.id === action.id); if (!u || u.acted) return s;
+    const u = s.command && !s.command.over && s.command.squads.find(x => x.id === action.id); if (!u || u.acted || u.ally) return s;
     u.brace = true; u.acted = true;
   } else if (action.type === 'cmdmarch') {
     if (!s.command || s.command.over) return s; march(s);
