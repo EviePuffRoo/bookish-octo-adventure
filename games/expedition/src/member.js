@@ -2,7 +2,7 @@
 // A utility AI scores every legal action, weighted by personality; it acts every 4-12s and takes a 20-60s break now and then.
 // Pure and deterministic: a member's hand is part of the member (seeded rng, saved), and it advances in fixed 0.25s steps whatever dt arrives.
 import { settlementOf, caps, FAV_MAX, step, BUILDINGS, COSTS, HALL, CHARTERS, RES_OF, isWorkable, canBuild, canAfford, canUpgrade, costOk, canCarve, canFold, canShip, cargoAvail, canWaystation, canStance,
-  canFound, foundOk, canRoad, roadOk, foundedCount, maxFounded, canSetOut, canBuyUp, upgradeList, stanceOf, priceOf, dist, hexAt, MAX_LEGS } from './state.js';
+  canFound, foundOk, canRoad, roadOk, foundedCount, maxFounded, canSetOut, canBuyUp, upgradeList, stanceOf, priceOf, dist, hexAt, maxLegs } from './state.js';
 
 export const HAND_STEP = 0.25, ACT_MIN = 4, ACT_MAX = 12, BREAK_MIN = 20, BREAK_MAX = 60, LOG_KEEP = 8;
 const nextR = h => { h.rng = (h.rng * 16807) % 2147483647; return h.rng / 2147483647; };
@@ -54,7 +54,7 @@ export function candidates(m, rnd) {
     else if (roadOk(s)) { const r = ts.find(t => canRoad(s, t.q, t.r)); if (r) push('found', { type: 'road', q: r.q, r: r.r }, .35 + .3 * T.boldness); } }
   // expedition: open sealed crates, or set out (bold members send longer trips)
   if (s.expedition && s.expedition.finds.length) push('expedition', { type: 'expopen', i: 0 }, .6);
-  { const legs = Math.max(1, Math.min(MAX_LEGS, 1 + Math.round(T.boldness * 2)));
+  { const legs = Math.max(1, Math.min(maxLegs(s), 1 + Math.round(T.boldness * 2)));
     if (s.folded && canSetOut(s, legs)) push('expedition', [{ type: 'explegs', n: legs }, { type: 'expdial', b: Math.floor(rnd() * 6) }, { type: 'expgo' }], .3 + .5 * T.boldness); }
   return out;
 }
@@ -78,14 +78,19 @@ function act(m) {
 }
 
 // what the main thread tells a member each tick: the player's need (null when comfortable), the member's regard for you, and parcels that reached its hall
-export const ctxFor = (m, c) => ({ need: c && c.need || null, fav: c && c.favs ? c.favs[m.id] || 0 : 0, give: c && c.give ? c.give.filter(g => g.mid === m.id) : [], works: c && c.works || [] });
-// a member fills your need in turn: sooner the higher its regard for you and its generosity, out of stock beyond a thrift-sized reserve
+// P7b M2: `favs[id]` is the member's whole favour table (player and each other member), `needs` lists every settlement that is running low (the player is id 0), `perks` the finished works
+export const ctxFor = (m, c) => { const fm = c && c.favs && c.favs[m.id] || {};
+  return { need: c && c.need || null, fav: fm.player || 0, favM: fm, others: c && c.needs ? c.needs.filter(n => n.id !== m.id) : [], give: c && c.give ? c.give.filter(g => g.mid === m.id) : [], works: c && c.works || [], perks: c && c.perks || null }; };
+// a member fills a need in turn: sooner the higher its regard for you and its generosity, out of stock beyond a thrift-sized reserve.
+// P7b M2: it helps whoever it holds in the highest regard among those running low (you, or another member), so favour decides who is helped.
 function gift(m, ctx) {
   const T = m.traits, fav = Math.max(0, Math.min(FAV_MAX, ctx.fav || 0)); m.gt = (150 - 80 * fav / FAV_MAX) / (.4 + T.generosity);
-  const c = ctx.need; if (!c) { m.gt = 30; return; }
+  const cs = []; if (ctx.need) cs.push({ to: 0, cargo: ctx.need, w: (ctx.fav || 0) + 1 }); // a small edge to the player, who is the one playing
+  for (const o of ctx.others || []) cs.push({ to: o.id, cargo: o.cargo, w: (ctx.favM && ctx.favM[o.id]) || 0 });
   const hs = settlementOf(m.state, 0), keep = 15 + 15 * T.thrift, n = T.generosity > .6 ? 20 : 10;
-  if (!hs || (hs.stock[c] || 0) - keep < n) { m.gt = 30; return; }
-  hs.stock[c] -= n; m.seq = (m.seq || 0) + 1; m.out.push({ seq: m.seq, cargo: c, n, t: Math.round(m.state.time * 10) / 10 }); if (m.out.length > 6) m.out.shift();
+  const ok = hs && cs.filter(c => c.w > -3 && (hs.stock[c.cargo] || 0) - keep >= n).sort((a, b) => b.w - a.w || a.to - b.to)[0];
+  if (!ok) { m.gt = 30; return; }
+  hs.stock[ok.cargo] -= n; m.seq = (m.seq || 0) + 1; m.out.push({ seq: m.seq, cargo: ok.cargo, n, to: ok.to, t: Math.round(m.state.time * 10) / 10 }); if (m.out.length > 6) m.out.shift();
 }
 // P7b: a member hands stock to a Great Work in turn: sooner the more generous, out of stock beyond a thrift-sized reserve, to the work it can fill best
 function workGive(m, ctx) {
@@ -100,6 +105,7 @@ function workGive(m, ctx) {
 export function tickMember(m0, dt, ctx = {}) {
   const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice(), out: (m0.out || []).slice(), wout: (m0.wout || []).slice() }, h = m.hand; h.acc += dt;
   if (ctx.give && ctx.give.length) { m.state = JSON.parse(JSON.stringify(m.state)); const hs = settlementOf(m.state, 0), cp = caps(hs).storage; for (const g of ctx.give) hs.stock[g.cargo] = Math.min(cp, (hs.stock[g.cargo] || 0) + g.qty); }
+  if (ctx.perks) m.state.perks = ctx.perks;
   if (m.gt == null) m.gt = 60 + (m.id * 17) % 40;
   if (m.wt == null) m.wt = 50 + (m.id * 23) % 40;
   while (h.acc >= HAND_STEP - 1e-9) {

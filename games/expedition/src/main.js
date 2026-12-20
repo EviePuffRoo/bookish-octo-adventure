@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST, canHarbour, harbourAt, harbourOk, HARBOUR, MAX_HARBOURS, SHIP_CAP, SHIP_T, isCoastal, canSail, sailBlock, canFish, fisheryAt, fisheryOk, FISHERY, PEARLS_PER_BP, isleCulture, fisherySites, playerNeed, memberNeed, canGift, parcelOf, GIFT_T } from './state.js';
+  canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST, canHarbour, harbourAt, harbourOk, HARBOUR, MAX_HARBOURS, shipCap, SHIP_T, isCoastal, canSail, sailBlock, canFish, fisheryAt, fisheryOk, FISHERY, PEARLS_PER_BP, isleCulture, fisherySites, playerNeed, memberNeed, canGift, parcelOf, GIFT_T } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createSyndicate } from './syndicate.js';
 import { createHall, HALLV, giveCargo } from './hall.js';
@@ -10,7 +10,7 @@ import { BOARD_W, BOARD_Y } from './board.js';
 import { createDigs } from './digs.js';
 import { createVitrine, VIT } from './vitrine.js';
 import { createUnder, UN } from './under.js';
-import { worksNeeds, WORKS, WORK_STAGES, workOf, canContribute, workLack, WORK_CARGOS, ROSTER } from './state.js';
+import { worksNeeds, WORKS, WORK_STAGES, workOf, canContribute, workLack, WORK_CARGOS, ROSTER, WORK_PERK } from './state.js';
 import { BELOW_BUILD, belowOpts, canBuildBelow, canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
 
 const SAVE_KEY = 'expedition.save';
@@ -21,7 +21,7 @@ try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
 const act = a => { const was = state.active; state = step(state, a); if (state.active !== was && true) world.reseed(state); };
 const synd = createSyndicate(() => state.syndicate.members, members => act({ type: 'members', members }),
-  () => { const Y = state.syndicate, n = playerNeed(state); return { need: n.low ? n.cargo : null, favs: Object.fromEntries(Y.members.map(m => [m.id, m.favour.player])), give: Y.pend.slice(), works: worksNeeds(state) }; },
+  () => { const Y = state.syndicate, n = playerNeed(state); return { need: n.low ? n.cargo : null, favs: Object.fromEntries(Y.members.map(m => [m.id, m.favour])), needs: Y.members.map(m => ({ id: m.id, ...memberNeed(m) })).filter(n => n.low), give: Y.pend.slice(), works: worksNeeds(state), perks: state.perks || null }; },
   () => { if (state.syndicate.pend.length) act({ type: 'pendclear' }); });
 const world = createWorld(canvas, state), region = createRegion(world, state), hall = createHall({ world });
 const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG }), under = createUnder({ world });
@@ -226,7 +226,7 @@ function regionTap(e) {
   { const S = region.sea, sv = state.sea;
     if (sv.on && S.isleTab.visible && ray.intersectObject(S.isleTab, false).length) { const hit = ray.intersectObject(S.isleTab, false)[0], b = S.isleHit(hit.uv), P = S.isleP(S.isleSel), say = txt => region.sayXZ(txt, P.x, P.z, clock, 3.8); if (!b) return;
       if (b.k === 'pearls') { if ((sv.pearls || 0) >= PEARLS_PER_BP) { act({ type: 'pearls' }); say('PEARLS BOUGHT A BLUEPRINT'); sfx.coin(); save(); } else { S.isleShake(clock); say('NEEDS ' + PEARLS_PER_BP + ' PEARLS'); sfx.deny(); } return; }
-      if (b.k === 'cargo') { const why = sailBlock(state, b.cargo); if (!why) { const n = Math.min(SHIP_CAP, state.region.store[b.cargo]); act({ type: 'sail', isle: S.isleSel, cargo: b.cargo }); say('SAILING · ' + n + ' ' + b.cargo.toUpperCase()); sfx.cartgo(); sfx.harbour(); save(); } else { S.isleShake(clock); say(why); sfx.deny(); } return; }
+      if (b.k === 'cargo') { const why = sailBlock(state, b.cargo); if (!why) { const n = Math.min(shipCap(state), state.region.store[b.cargo]); act({ type: 'sail', isle: S.isleSel, cargo: b.cargo }); say('SAILING · ' + n + ' ' + b.cargo.toUpperCase()); sfx.cartgo(); sfx.harbour(); save(); } else { S.isleShake(clock); say(why); sfx.deny(); } return; }
       if (b.k === 'stance') { const cu = isleCulture(state); if (canStance(state, 'isle', b.to)) { act({ type: 'stance', cid: 'isle', to: b.to }); say('REFORM · ' + b.to.toUpperCase() + ' · ' + STANCE_REFORM_T + 's'); sfx.stone(); save(); } else { S.isleShake(clock); say(cu && cu.reform ? 'REFORM UNDER WAY' : 'ALREADY ' + b.to.toUpperCase()); sfx.deny(); } return; }
       return; }
     if (sv.on && S.fishTab.visible && ray.intersectObject(S.fishTab, false).length) { const i = S.fishSel, P = S.ringP(i), say = txt => region.sayXZ(txt, P.x, P.z, clock, 3.4);
@@ -246,7 +246,7 @@ function regionTap(e) {
     let qt = state.sea.on ? S.pick(ray) : null; if (!qt && state.sea.on) { let bd = 30; for (const o of S.quayWorld()) { const d = screenDist(o.v, e); if (d < bd) { bd = d; qt = o.tl; } } }
     if (qt) { const tl = state.region.tiles.find(t => t.q === qt.q && t.r === qt.r); region.select(null, clock); region.pulse(tl.q, tl.r, clock); sfx.tablet();
       if (!(tl.sid > 0)) { S.select(null, clock); region.say('QUAY · FOUND A SETTLEMENT HERE FIRST', tl, clock); }
-      else if (harbourAt(state, tl.q, tl.r)) { S.select(null, clock); region.say('HARBOUR · SHIP ' + SHIP_CAP + ' UNITS · ' + SHIP_T + 's', tl, clock); }
+      else if (harbourAt(state, tl.q, tl.r)) { S.select(null, clock); region.say('HARBOUR · SHIP ' + shipCap(state) + ' UNITS · ' + SHIP_T + 's', tl, clock); }
       else if (state.sea.harbours.length >= MAX_HARBOURS) { S.select(null, clock); region.say('TWO HARBOURS STAND', tl, clock); }
       else S.select(tl, clock);
       return; }
@@ -337,7 +337,7 @@ function hallTap(e) {
     if (!w) return; if (w.stage >= WORK_STAGES) { say('THE ' + lab + ' STANDS FINISHED'); sfx.select(); return; }
     if (!c) { say('NOTHING THE ' + lab + ' NEEDS'); sfx.deny(); return; }
     const n = Math.min(CART_CAP, cargoAvail(state, c), workLack(w)[c]), st0 = w.stage; act({ type: 'contribute', kind, cargo: c }); hall.kickWork(kind, clock);
-    if (workOf(state, kind).stage > st0) { say('THE ' + lab + ' RAISED STAGE ' + workOf(state, kind).stage); sfx.upgrade(); } else { say('GAVE ' + n + ' ' + (c === 'goods' ? 'TOOLS' : c.toUpperCase()) + ' TO THE ' + lab); sfx.stone(); }
+    if (workOf(state, kind).stage > st0) { const fin = workOf(state, kind).stage >= WORK_STAGES; say(fin ? 'THE ' + lab + ' STANDS · ' + WORK_PERK[kind] : 'THE ' + lab + ' RAISED STAGE ' + workOf(state, kind).stage); sfx.upgrade(); } else { say('GAVE ' + n + ' ' + (c === 'goods' ? 'TOOLS' : c.toUpperCase()) + ' TO THE ' + lab); sfx.stone(); }
     save(); return; }
   if (h.k === 'send') { const need = memberNeed(m), par = parcelOf(state, m.id);
     if (par) { say('CART ON THE ROAD · ' + Math.max(1, Math.ceil(GIFT_T - par.t)) + 's'); sfx.select(); return; }

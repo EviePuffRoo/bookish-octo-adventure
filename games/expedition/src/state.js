@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 25;
+export const VERSION = 26;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -67,7 +67,7 @@ export const refineT = s => hasUp(s, 'twinovens') || hasUp(s, 'cuttingyard') || 
 export const homeCharter = s => { const h = s.active === 0 ? s : (s.settlements || [])[0]; return (h && h.charter && h.charter.kind) || null; };
 export const upgradeList = s => { const k = homeCharter(s) || 'granary'; return [...Object.keys(UPGRADES).filter(id => UPGRADES[id].charter === k), 'surveyor']; };
 export const canBuyUp = (s, id) => { const u = UPGRADES[id]; return !!u && !hasUp(s, id) && (s.blueprints || 0) >= u.cost && (id === 'surveyor' || u.charter === homeCharter(s)); };
-export const cartT = (s, cid) => (hasUp(s, 'wheelwright') ? 9 : CART_T) - (hasPerk(s.cultures.find(c => c.id === cid), 'shipwrights') ? 2 : 0);
+export const cartT = (s, cid) => Math.round(((hasUp(s, 'wheelwright') ? 9 : CART_T) - (hasPerk(s.cultures.find(c => c.id === cid), 'shipwrights') ? 2 : 0)) * (wperk(s, 'span') ? .8 : 1) * 100) / 100;
 export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && !((cid === 'salt' || cid === 'isle') && to === 'garrison') && stanceOf(cu) !== to && !cu.reform; };
 export const stageOf = (track, v) => Math.min(STAGES[track].length, DRIFT_AT.filter(a => v >= a).length);
 const genOrder = s => { const opts = ORDER_CARGOS; return { cargo: opts[Math.floor(nextRng(s) * opts.length)], qty: 5 + Math.floor(nextRng(s) * 11) }; };
@@ -284,6 +284,19 @@ export function needOf(st) { const hs = st.settlements && st.active ? settlement
 export const memberNeed = m => needOf(m.state), playerNeed = s => needOf(s);
 export const parcelOf = (s, mid) => s.syndicate && s.syndicate.parcels.find(p => p.mid === mid);
 export const canGift = (s, mid, cargo) => !!s.syndicate && s.syndicate.members.some(m => m.id === mid) && GIFT_CARGOS.includes(cargo) && (s.stock[cargo] || 0) > 0 && !parcelOf(s, mid);
+// P7b M2 finished works: each gives a perk to everyone (the settlements read `s.perks`; members get it with their tick context) and its relic look to you.
+// favour: m.favour.player is their regard for you, m.favour[id] their regard for another member (-10..10)
+export const WORK_RELIC = { span: 'ancient', lighthouse: 'lantern', observatory: 'nightsky' };
+export const WORK_PERK = { span: 'CARTS 20% FASTER', lighthouse: 'SHIPS +10 · EXPEDITIONS +1 LEG', observatory: 'SPY SEES 1 MORE ORDER' };
+export const wperk = (s, kind) => !!s.perks && !!s.perks[kind];
+export const perksOf = y => Object.fromEntries(y.works.map(w => [w.kind, w.stage >= WORK_STAGES]));
+export const shipCap = s => SHIP_CAP + (wperk(s, 'lighthouse') ? 10 : 0), maxLegs = s => MAX_LEGS + (wperk(s, 'lighthouse') ? 1 : 0), foresight = s => FORESIGHT + (wperk(s, 'observatory') ? 1 : 0);
+export const favOf = (m, who) => (m.favour && m.favour[who]) || 0;
+function bumpFav(m, who, d) { m.favour = m.favour || { player: 0 }; m.favour[who] = Math.max(-FAV_MAX, Math.min(FAV_MAX, Math.round(((m.favour[who] || 0) + d) * 100) / 100)); }
+function finishWorks(s) { const y = s.syndicate; if (!y) return;
+  for (const w of y.works) if (w.stage >= WORK_STAGES && !w.relic) { w.relic = true; const r = RELICS.find(x => x.id === WORK_RELIC[w.kind]);
+    if (r) { let n = 0; do addShard(s, r, 'work'); while (!s.relics.done.includes(r.id) && ++n < 4); } } // a new look, or dust when you already own it
+  s.perks = perksOf(y); }
 export const newState = () => ({ ...newCore(), syndicate: freshSyndicate() });
 function newCore() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
@@ -292,8 +305,8 @@ function newCore() {
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
-const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea', 'syndicate'];
+const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics', 'perks']; // global state that settlement ticks read and write
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea', 'syndicate', 'perks'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -654,10 +667,10 @@ export function step(state, action) {
   } else if (action.type === 'harbour') { // a quay becomes a harbour: 30 timber and 20 stone from the store; each harbour adds a ship
     if (!canHarbour(s, action.q, action.r)) return s;
     for (const [k, c] of Object.entries(HARBOUR)) s.region.store[k] -= c;
-    const id = (s.sea.ships.reduce((a, x) => Math.max(a, x.id), 0)) + 1; s.sea.harbours.push({ q: action.q, r: action.r, t: s.time }); s.sea.ships.push({ id, q: action.q, r: action.r, ph: 'idle', cap: SHIP_CAP });
+    const id = (s.sea.ships.reduce((a, x) => Math.max(a, x.id), 0)) + 1; s.sea.harbours.push({ q: action.q, r: action.r, t: s.time }); s.sea.ships.push({ id, q: action.q, r: action.r, ph: 'idle', cap: shipCap(s) });
   } else if (action.type === 'sail') { // a ship takes up to 25 units from the store to an isle
     if (!canSail(s, action.cargo)) return s;
-    const sh = shipIdle(s), cu = isleCulture(s), n = Math.min(SHIP_CAP, s.region.store[action.cargo]), pm = priceOf(cu, action.cargo), res = action.cargo === 'goods' ? (cargoRes(s, 'goods') || 'grain') : action.cargo;
+    const sh = shipIdle(s), cu = isleCulture(s), n = Math.min(shipCap(s), s.region.store[action.cargo]), pm = priceOf(cu, action.cargo), res = action.cargo === 'goods' ? (cargoRes(s, 'goods') || 'grain') : action.cargo;
     s.region.store[action.cargo] -= n; cu.price[action.cargo] = Math.max(PRICE_FLOOR, Math.round((pm - PRICE_CUT) * 100) / 100);
     Object.assign(sh, { ph: 'out', t: 0, cargo: action.cargo, qty: n, res, isle: action.isle || 0, pay: { res: 'pearls', n: pearlAmt(cu, action.cargo, n, pm), bonus: 0 }, t0: s.time });
   } else if (action.type === 'pearls') { // 5 pearls buy a blueprint
@@ -692,7 +705,7 @@ export function step(state, action) {
   } else if (action.type === 'expdial') {
     if (s.expedition.phase === 'idle' && s.folded && action.b >= 0 && action.b < 6) s.expedition.bearing = action.b | 0;
   } else if (action.type === 'explegs') {
-    if (s.expedition.phase === 'idle' && s.folded && action.n >= 1 && action.n <= MAX_LEGS) s.expedition.legs = action.n | 0;
+    if (s.expedition.phase === 'idle' && s.folded && action.n >= 1 && action.n <= maxLegs(s)) s.expedition.legs = action.n | 0;
   } else if (action.type === 'expgo') {
     if (!canSetOut(s)) return s;
     const ex = s.expedition, p = provPlan(s, ex.legs); s.stock.grain -= p.grain; s.region.store.goods -= p.sg; if (p.rg) s.refinery.goods -= p.rg; if (p.bread) s.refinery.goods -= p.bread;
@@ -729,12 +742,17 @@ export function step(state, action) {
       for (const nm of action.members) { const om = ms.find(x => x.id === nm.id); if (!om) { ms.push(nm); continue; }
         // the worker owns the member's settlement, hand and gifts; the favour, tallies and the stock gifts land in are ours
         om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out; om.wt = nm.wt; om.wseq = nm.wseq; om.wout = nm.wout || [];
-        for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; addToWork(s.syndicate, e.kind, e.cargo, e.n, om.name); }
-        for (const e of nm.out || []) if (e.seq > om.taken && hs) { om.taken = e.seq; hs.stock[e.cargo] = Math.min(cp, (hs.stock[e.cargo] || 0) + e.n); om.gaveYou += e.n; om.owe = Math.max(-FAV_MAX, Math.min(FAV_MAX, om.owe + e.n / 10)); } } }
+        for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; if (addToWork(s.syndicate, e.kind, e.cargo, e.n, om.name)) for (const o of ms) if (o !== om) bumpFav(o, om.id, e.n / 20); }
+        for (const e of nm.out || []) if (e.seq > om.taken) { om.taken = e.seq; const to = ms.find(x => x.id === e.to);
+          if (to) { s.syndicate.pend.push({ mid: to.id, cargo: e.cargo, qty: e.n }); bumpFav(to, om.id, e.n / 10); bumpFav(om, to.id, e.n / 40); } // a member helps another: it is thanked, and the giver warms to who it helps
+          else if (hs) { hs.stock[e.cargo] = Math.min(cp, (hs.stock[e.cargo] || 0) + e.n); om.gaveYou += e.n; om.owe = Math.max(-FAV_MAX, Math.min(FAV_MAX, om.owe + e.n / 10)); } } }
+      finishWorks(s) }
   } else if (action.type === 'contribute') { // a hand of stock to a Great Work, from you
     if (!canContribute(s, action.kind, action.cargo)) return s;
     const n = Math.min(CART_CAP, cargoAvail(s, action.cargo), workLack(workOf(s, action.kind))[action.cargo]), put = addToWork(s.syndicate, action.kind, action.cargo, n, 'YOU');
     if (action.cargo === 'goods') s.refinery.goods -= put; else s.stock[action.cargo] -= put;
+    for (const m of s.syndicate.members) bumpFav(m, 'player', put / 20); // members warm to whoever builds the works
+    finishWorks(s);
   } else if (action.type === 'pendclear') {
     if (s.syndicate) s.syndicate.pend = [];
   } else if (action.type === 'gift') { // a cart of food or building stock to a member's hall
@@ -748,6 +766,7 @@ export function step(state, action) {
   } else if (action.type === 'tick') {
     if (s.paused) return s;
     const dt = Math.min(action.dt, 0.25);
+    if (s.syndicate) finishWorks(s);
     if (s.settlements) {
       if (s.region) { setAdj(s);
         for (const t of s.region.tiles) if (t.reseed != null) { t.reseed -= dt; if (t.reseed <= 0) { delete t.reseed; s.settlements[t.sid] = seedSettlement(s, t); } } }
@@ -755,7 +774,7 @@ export function step(state, action) {
       if (s.region) { s.region.xfer += dt; if (s.region.xfer >= XFER_T) { s.region.xfer -= XFER_T; sweepStore(s); }
         s.region.trk = (s.region.trk || 0) + dt; if (s.region.trk >= TRICKLE_T) { s.region.trk -= TRICKLE_T; trickle(s); } } }
     if (s.syndicate && s.syndicate.parcels.length) { const y = s.syndicate;
-      y.parcels = y.parcels.filter(p => { p.t += dt; if (p.t < GIFT_T) return true;
+      y.parcels = y.parcels.filter(p => { p.t += dt * (wperk(s, 'span') ? 1.25 : 1); if (p.t < GIFT_T) return true;
         y.pend.push({ mid: p.mid, cargo: p.cargo, qty: p.qty }); const m = y.members.find(x => x.id === p.mid);
         if (m) { m.youGave += p.qty; m.favour.player = Math.max(-FAV_MAX, Math.min(FAV_MAX, Math.round((m.favour.player + p.qty / 10) * 100) / 100)); } return false; }); }
     s.time += dt;
@@ -786,7 +805,7 @@ export function step(state, action) {
       for (const t of ['food', 'wood', 'stone', 'metal']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
       if (cu.id === 'salt' || cu.id === 'isle') { const ss = stageOf('food', cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal); cu.stages = { food: ss, wood: 0, stone: 0, metal: 0 }; } // salt pans, smokehouses, caravanserai: one drift over all tracks
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone + (cu.stages.metal || 0);
-      if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] }); if (!cu.stolen) cu.stolen = []; if (!cu.queue) cu.queue = []; while (cu.queue.length < FORESIGHT) cu.queue.push(genOrder(s));
+      if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] }); if (!cu.stolen) cu.stolen = []; if (!cu.queue) cu.queue = []; while (cu.queue.length < foresight(s)) cu.queue.push(genOrder(s));
       cu.fed = (cu.fed || []).filter(f => s.time - f.t < GARRISON_WINDOW); if (cu.dents) cu.dents = cu.dents.filter(t => s.time - t < GARRISON_WINDOW); cu.garrison = garrisonOf(s, cu);
       if (cu.reform) { cu.reform.t += dt; if (cu.reform.t >= STANCE_REFORM_T) { cu.stance = cu.reform.to; cu.reform = null; } }
       if (cu.stance === 'patron') for (const t of ['food', 'wood', 'stone']) if (cu.stages[t] >= STAGES[t].length && !cu.perks.includes(PERK_AT[t])) cu.perks.push(PERK_AT[t]);

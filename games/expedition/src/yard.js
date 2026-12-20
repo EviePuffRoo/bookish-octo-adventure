@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 import { M, mat, box, cyl, cone, shadowed, textPlane, carve, engrave, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
-import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, MAX_LEGS } from './state.js';
+import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, maxLegs } from './state.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const YARD = { dial: { x: 0, z: -16.9 }, park: { x: 6.9, z: -19.3 }, gate: { x: 6.9, z: -20.75 }, slab: { x: 7.25, z: -15.85 }, sacks: [[-5.5, -15.5], [-8.2, -15.5], [-5.5, -18.3], [-8.2, -18.3]], crates: [-8.1, -6.6, -5.1, -3.6].map(x => [x, -20.05]) };
+export const YARD = { dial: { x: 0, z: -16.9 }, park: { x: 6.9, z: -19.3 }, gate: { x: 6.9, z: -20.75 }, slab: { x: 7.25, z: -15.85 }, sacks: [[-5.5, -15.5], [-8.2, -15.5], [-5.5, -18.3], [-8.2, -18.3], [-2.9, -18.3]], crates: [-8.1, -6.6, -5.1, -3.6].map(x => [x, -20.05]) };
 const TW = 14.95, TD = 20.75, RAMP_Z = -26.4, HEXR = 2.3, WIDE = 19.8;
 export const TIER_COL = ['#a9a392', '#7E8B5E', '#4F5F6B', '#C8963E'];
 
@@ -39,6 +39,7 @@ export function createYard({ world, table, reg, slabCard }) {
   let dAng = 0, dVel = 0, dKick = -9;
 
   // ---- provision sacks: 4 legs of 10 food each ----
+  let legCap = 4;
   const sacks = YARD.sacks.map(([x, z], i) => { const g = new THREE.Group(); g.position.set(x, 0, z); yard.add(g);
     const bm = mat('#b59a63', .95), body = new THREE.Mesh(new THREE.SphereGeometry(.82, 14, 10), bm); body.position.y = .55; g.add(body);
     const neck = cyl(.28, .46, .4, bm, 0, 1.12, 0, 10), tie = new THREE.Mesh(new THREE.TorusGeometry(.33, .07, 6, 14), M.ochre); tie.rotation.x = Math.PI / 2; tie.position.y = 1.0; g.add(neck, tie, cone(.28, .38, bm, 0, 1.42, 0, 8, 0));
@@ -130,7 +131,8 @@ export function createYard({ world, table, reg, slabCard }) {
     { const tgt = -ex.bearing * Math.PI / 3; let d = tgt - dAng; d = Math.atan2(Math.sin(d), Math.cos(d)); for (let n = 0, h = Math.min(dt, .1) / 4; n < 4; n++) { dVel += (d * 150 - dVel * 11) * h; dAng += dVel * h; d = tgt - dAng; d = Math.atan2(Math.sin(d), Math.cos(d)); } dialRot.rotation.y = dAng; const k = t - dKick; dialRot.position.y = .2 + (k >= 0 && k < .3 ? Math.sin(k / .3 * Math.PI) * .12 : 0); }
     const sel = ex.bearing + '|'; if (ringLab.userData.sig !== sel) { ringLab.userData.sig = sel; ringLab.userData.redraw(ex.bearing); }
     // sacks: filled up to `legs`; those the stores can't cover look drained
-    sacks.forEach((S, i) => { const want = i < ex.legs ? 1 : 0, ok = provPlan(s, i + 1).ok; for (let n = 0, h = Math.min(dt, .1) / 4; n < 4; n++) { S.vel += ((want - S.val) * 190 - S.vel * 12) * h; S.val += S.vel * h; } S.val = clamp(S.val, -.15, 1.25);
+    legCap = maxLegs(s); // the Lighthouse adds a fifth sack
+    sacks.forEach((S, i) => { S.g.visible = i < legCap; const want = i < ex.legs ? 1 : 0, ok = provPlan(s, i + 1).ok; for (let n = 0, h = Math.min(dt, .1) / 4; n < 4; n++) { S.vel += ((want - S.val) * 190 - S.vel * 12) * h; S.val += S.vel * h; } S.val = clamp(S.val, -.15, 1.25);
       const kk = t - S.kick, sq = kk >= 0 && kk < .3 ? Math.sin(kk / .3 * Math.PI) * -.12 : 0, v = S.val;
       S.body.scale.set(.82 + v * .26 - sq * .5, .34 + v * .66 + sq, .82 + v * .26 - sq * .5); S.body.position.y = .22 + S.body.scale.y * .42; S.neck.position.y = S.body.position.y + .46 * S.body.scale.y + .18; S.neck.scale.y = .5 + v * .5; S.tie.position.y = S.neck.position.y - .12; S.tie.visible = v > .3;
       S.bm.color.set(want ? (ok ? '#b59a63' : '#8e8470') : '#9a9078'); S.g.children[3].position.y = S.neck.position.y + .3; });
@@ -176,7 +178,7 @@ export function createYard({ world, table, reg, slabCard }) {
     firstSync = false;
   }
   const crateWorld = () => sealed.map(c => c.g.position.clone().setY(.7));
-  const pick = ray => { const h = ray.intersectObjects(hits, false)[0]; if (!h) return null; const d = h.object.userData.yard;
+  const pick = ray => { const h = ray.intersectObjects(hits.filter(m => !(m.userData.yard.k === 'sack' && m.userData.yard.i >= legCap)), false)[0]; if (!h) return null; const d = h.object.userData.yard;
     if (d.k === 'dial') { const dx = h.point.x - D.x, dz = h.point.z - D.z, r = Math.hypot(dx, dz); if (r < .8) return { k: 'dial', b: -1 }; const ang = Math.atan2(dx, -dz) * 180 / Math.PI; return { k: 'dial', b: ((Math.round(ang / 60) % 6) + 6) % 6 }; }
     return { ...d }; };
   return { sync, pick, hits, open, crateWorld, press: t => { pressT = t; }, shake: t => { shakeT = t; }, kickSack: (i, t) => { if (sacks[i]) sacks[i].kick = t; }, kickDial: t => { dKick = t; }, get sealedCount() { return sealed.length; }, pos: { slab: V3(SL.x, .9, SL.z), dial: V3(D.x, .4, D.z), sack: i => V3(YARD.sacks[i][0], 1, YARD.sacks[i][1]) } };

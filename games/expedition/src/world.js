@@ -807,9 +807,10 @@ export function createWorld(canvas, state) {
       const cut = (txt, x, y, f, al = 'left', c = 'rgba(70,50,34,.95)') => { g.font = `700 ${f}px ${FONT_NUM}`; g.textAlign = al; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,248,230,.75)'; g.fillText(txt, x + 2, y + 3, w - 90); g.fillStyle = c; g.fillText(txt, x, y, w - 90); };
       engrave(g, 'FORESIGHT', w / 2, 58, 58);
       const nm = q => q ? q.qty + ' ' + (q.cargo === 'goods' ? 'GOODS' : q.cargo.toUpperCase()) : '...';
-      cut('NEXT', 44, 132, 52, 'left', '#7a5420'); cut(nm(o.q[0]), 190, 132, 50); cut('THEN', 44, 204, 52, 'left', '#7a5420'); cut(nm(o.q[1]), 190, 204, 50);
-      cut('PRICE', 44, 276, 52, 'left', '#7a5420'); g.strokeStyle = 'rgba(70,50,34,.95)'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
-      if (o.up) { g.beginPath(); g.moveTo(236, 294); g.lineTo(236, 256); g.stroke(); g.beginPath(); g.moveTo(216, 270); g.lineTo(236, 248); g.lineTo(256, 270); g.stroke(); cut('RISING', 280, 276, 54); } else { g.beginPath(); g.moveTo(218, 276); g.lineTo(258, 276); g.stroke(); cut('STEADY', 280, 276, 54); }
+      const ob = o.q.length > 2, dy = ob ? -20 : 0, rows = ob ? [112, 166, 220] : [132, 204]; // the Observatory adds a third order (LATER)
+      ['NEXT', 'THEN', 'LATER'].slice(0, rows.length).forEach((w, i) => { cut(w, 44, rows[i], ob ? 44 : 52, 'left', '#7a5420'); cut(nm(o.q[i]), ob ? 200 : 190, rows[i], ob ? 44 : 50); });
+      g.save(); g.translate(0, ob ? -10 : 0); cut('PRICE', 44, 276, 52, 'left', '#7a5420'); g.strokeStyle = 'rgba(70,50,34,.95)'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+      if (o.up) { g.beginPath(); g.moveTo(236, 294); g.lineTo(236, 256); g.stroke(); g.beginPath(); g.moveTo(216, 270); g.lineTo(236, 248); g.lineTo(256, 270); g.stroke(); cut('RISING', 280, 276, 54); } else { g.beginPath(); g.moveTo(218, 276); g.lineTo(258, 276); g.stroke(); cut('STEADY', 280, 276, 54); } g.restore();
       cut(o.stolen ? 'STOLEN: ' + o.stolen : 'STEALS IN ' + o.left + ' CART' + (o.left === 1 ? '' : 'S'), w / 2, 340, 42, 'center', o.stolen ? '#7a5420' : 'rgba(70,50,34,.95)'); });
     { const sl = slabMesh(BW, BH, .14); sl.position.y = -.07; brd.add(sl); brdFace.rotation.x = -Math.PI / 2; brdFace.position.y = .004; brdFace.receiveShadow = false; brd.add(brdFace); shadowed(sl); brd.userData.redraw = o => brdFace.userData.redraw(o); }
     for (const lx of [-.5, .5]) { const lg = cyl(.03, .035, .7, M.wood, lx, -.42, -.12, 6); brd.add(lg); }

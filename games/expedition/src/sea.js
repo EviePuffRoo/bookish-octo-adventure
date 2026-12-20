@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 import { M, mat, box, cyl, cone, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
-import { HARBOUR, SEA_HEXES, MAX_HARBOURS, SHIP_CAP, SHIP_T, coastDir, harbourAt, harbourOk, canHarbour, seaRing, nearRing, harbourRing, isleCulture, fisheryAt, fisherySites, FISHERY, MAX_FISHERIES, FISH_T, ISLE_STAGES, STORE_SHIP, PEARLS_PER_BP, STANCES, stanceOf, STANCE_REFORM_T, canStance, payMult, shipIdle, DRIFT_AT, fisheryOk, cargoRes } from './state.js';
+import { HARBOUR, SEA_HEXES, MAX_HARBOURS, shipCap, SHIP_T, coastDir, harbourAt, harbourOk, canHarbour, seaRing, nearRing, harbourRing, isleCulture, fisheryAt, fisherySites, FISHERY, MAX_FISHERIES, FISH_T, ISLE_STAGES, STORE_SHIP, PEARLS_PER_BP, STANCES, stanceOf, STANCE_REFORM_T, canStance, payMult, shipIdle, DRIFT_AT, fisheryOk, cargoRes } from './state.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const SEA = { a: 20.0, b: 25.8, flood: 2.4, TW: 14.95, R: 4.3 }; // ring half-extents round the table (half 14.95 x 20.75); hex radius; flood seconds
@@ -103,7 +103,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   function drawTablet(s) { const g = tabC.getContext('2d'), st = s.region.store, ok = harbourOk(s); g.clearRect(0, 0, 768, 300); slabCard(g, 8, 8, 752, 284, 34, ok);
     engrave(g, 'BUILD HARBOUR', 384, 86, 92); g.globalAlpha = ok ? 1 : .8;
     engrave(g, 'TIMBER ' + (st.timber || 0) + '/' + HARBOUR.timber, 200, 172, 58, FONT_NUM, '700 '); engrave(g, 'STONE ' + (st.stone || 0) + '/' + HARBOUR.stone, 570, 172, 58, FONT_NUM, '700 ');
-    engrave(g, 'FROM THE STORE · ONE SHIP · ' + SHIP_CAP + ' UNITS', 384, 246, 40, FONT_NUM, '700 '); g.globalAlpha = 1; tabTx.needsUpdate = true; }
+    engrave(g, 'FROM THE STORE · ONE SHIP · ' + shipCap(s) + ' UNITS', 384, 246, 40, FONT_NUM, '700 '); g.globalAlpha = 1; tabTx.needsUpdate = true; }
 
   // ---- the Isle folk tablet (pearls, five cargos, four stances) and the fishery tablet; buttons are rectangles in canvas space, hit by uv ----
   const isleC = document.createElement('canvas'); isleC.width = 768; isleC.height = 660; const isleTx = new THREE.CanvasTexture(isleC); isleTx.colorSpace = THREE.SRGBColorSpace;
@@ -117,7 +117,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     engrave(g, 'ISLE FOLK', 384, 62, 84); engrave(g, (sg ? ISLE_STAGES[sg - 1].toUpperCase() + ' · ' : 'NO DRIFT YET · ') + Math.floor(tot) + (sg < 3 ? ' OF ' + DRIFT_AT[sg] : ''), 384, 122, 38, FONT_NUM, '700 ');
     const btn = (k, x, y, w, h, glow, lines, extra) => { slabCard(g, x, y, w, h, 22, glow); g.globalAlpha = glow ? 1 : .72; for (const [txt, yy, size, fam, wt] of lines) engrave(g, txt, x + w / 2, y + yy, size, fam, wt); g.globalAlpha = 1; IB.push({ k, x, y, w, h, ...extra }); };
     btn('pearls', 24, 150, 720, 96, n >= PEARLS_PER_BP, [['PEARLS ' + n + '  ·  ' + PEARLS_PER_BP + ' BUY A BLUEPRINT', 48, 44, FONT_NUM, '700 ']]);
-    engrave(g, 'SHIP A CARGO · ' + SHIP_CAP + ' UNITS · ' + SHIP_T + 's', 384, 276, 36, FONT_NUM, '700 ');
+    engrave(g, 'SHIP A CARGO · ' + shipCap(s) + ' UNITS · ' + SHIP_T + 's', 384, 276, 36, FONT_NUM, '700 ');
     const list = STORE_SHIP.filter(c => c !== 'ore' || s.oreSeen || (st.ore || 0) > 0), cw = Math.floor(720 / list.length) - 6;
     list.forEach((c, i) => btn('cargo', 24 + i * (cw + 6), 298, cw, 108, (st[c] || 0) > 0, [[CARGO_LABEL[c], 32, 28], [String(st[c] || 0), 76, 40, FONT_NUM, '700 ']], { cargo: c }));
     engrave(g, 'STANCE', 384, 436, 34, FONT_NUM, '700 ');
@@ -187,11 +187,11 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
       for (const i of sites) { const want = more && !ids2.has(i) && f > .9; let h = hints[i]; if (want && !h) { h = hints[i] = new THREE.Mesh(hintGeo, hintMat); h.position.set(pts[i].x, SEA_Y + .16, pts[i].z); h.renderOrder = 2; seaG.add(h); } if (h) { h.visible = want; h.scale.setScalar(1 + Math.sin(t * 2.4 + i) * .06); } } }
     // the harbour tablet over the selected quay
     { const show = !!sel && settled && !!s.region.tiles.length && !harbourAt(s, sel.q, sel.r) && (!!s.sea.on);
-      if (show) { const sg = JSON.stringify(s.region.store) + s.sea.harbours.length; if (sg !== tabSig) { tabSig = sg; drawTablet(s); } const q = quays.find(o => o.tl.q === sel.q && o.tl.r === sel.r), a = easeOutBack(clamp((t - selT) / .35, 0, 1)), sk = t - shakeT, sx = sk >= 0 && sk < .4 ? Math.sin(sk * 50) * .3 * (1 - sk / .4) : 0;
+      if (show) { const sg = JSON.stringify(s.region.store) + s.sea.harbours.length + shipCap(s); if (sg !== tabSig) { tabSig = sg; drawTablet(s); } const q = quays.find(o => o.tl.q === sel.q && o.tl.r === sel.r), a = easeOutBack(clamp((t - selT) / .35, 0, 1)), sk = t - shakeT, sx = sk >= 0 && sk < .4 ? Math.sin(sk * 50) * .3 * (1 - sk / .4) : 0;
         if (q) { tablet.scale.set(8.4 * a, 3.28 * a, 1); tablet.position.set(q.x - q.d * 6.4 + sx, TOPR + 1.8, q.z - 0.2); } }
       tablet.visible = show && !!sel; if (!show && sel && !s.sea.on) sel = null; }
     { const show = selIsle != null && settled && !!s.sea.isles && !!isleCulture(s);
-      if (show) { const sa = s.sea.ships.find(x => x.ph !== 'idle'), sg = JSON.stringify([s.region.store, s.sea.pearls, s.sea.ships.length, s.sea.ships.filter(x => x.ph === 'idle').length, sa && sa.ph, sa && Math.ceil(sa.t), s.oreSeen]) + JSON.stringify(isleCulture(s), (k, v) => k === 'queue' || k === 'fed' || k === 'price' || k === 'ot' ? undefined : (typeof v === 'number' ? Math.floor(v) : v));
+      if (show) { const sa = s.sea.ships.find(x => x.ph !== 'idle'), sg = JSON.stringify([s.region.store, s.sea.pearls, s.sea.ships.length, s.sea.ships.filter(x => x.ph === 'idle').length, sa && sa.ph, sa && Math.ceil(sa.t), s.oreSeen, shipCap(s)]) + JSON.stringify(isleCulture(s), (k, v) => k === 'queue' || k === 'fed' || k === 'price' || k === 'ot' ? undefined : (typeof v === 'number' ? Math.floor(v) : v));
         if (sg !== isleSig) { isleSig = sg; drawIsle(s); } const a = easeOutBack(clamp((t - isleT) / .35, 0, 1)), sk = t - isleShake, sx = sk >= 0 && sk < .4 ? Math.sin(sk * 50) * .5 * (1 - sk / .4) : 0;
         isleTab.scale.set(30 * a, 25.8 * a, 1); isleTab.position.set(sx, TOPR + 3.2, 2.5); }
       isleTab.visible = show; if (!show && selIsle != null && !s.sea.on) selIsle = null; }

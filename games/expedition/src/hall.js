@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
 import { mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
-import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute } from './state.js';
+import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf } from './state.js';
 
 export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 }; // wx: the Works page stands this far east of the members page
 const MS = .42, PT = 1.46, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,7 @@ const CLAB = c => CNAME[c] || String(c).toUpperCase();
 // the cargo a tap on a work would give right now (null when nothing fits)
 export const giveCargo = (s, kind) => WORK_CARGOS.find(c => canContribute(s, kind, c)) || null;
 const words = t => { const w = t.split(' '); if (t.length <= 24 || w.length < 3) return [t]; let best = 1, bd = 1e9; for (let k = 1; k < w.length; k++) { const d = Math.abs(w.slice(0, k).join(' ').length - w.slice(k).join(' ').length); if (d < bd) { bd = d; best = k; } } return [w.slice(0, best).join(' '), w.slice(best).join(' ')]; };
-export const workNote = e => e.done ? 'THE ' + WORKS[e.kind].label + ' RAISED STAGE ' + e.stage : e.who + ' GAVE ' + e.n + ' ' + CLAB(e.cargo) + ' TO THE ' + WORKS[e.kind].label;
+export const workNote = e => e.done ? (e.stage >= WORK_STAGES ? 'THE ' + WORKS[e.kind].label + ' STANDS · ' + WORK_PERK[e.kind] : 'THE ' + WORKS[e.kind].label + ' RAISED STAGE ' + e.stage) : e.who + ' GAVE ' + e.n + ' ' + CLAB(e.cargo) + ' TO THE ' + WORKS[e.kind].label;
 export const noteText = (name, e) => e.cat === 'gift' ? name + ' SENT ' + e.n + ' ' + CNAME[e.cargo] : e.cat === 'got' ? e.n + ' ' + CNAME[e.cargo] + ' REACHED ' + name
   : ({ build: name + ' BUILT A ' + String(e.kind || 'BUILDING').toUpperCase(), upgrade: e.type === 'fold' ? name + ' FOLDED' : e.type === 'charter' ? name + ' CARVED A CHARTER' : name + ' RAISED THE HALL', ship: name + ' SHIPPED ' + String(e.cargo || 'GOODS').toUpperCase(),
     stance: name + ' CHANGED A STANCE', found: e.type === 'road' ? name + ' LAID A ROAD' : name + ' FOUNDED A TILE', expedition: name + ' SET OUT' })[e.cat] || null;
@@ -85,8 +85,9 @@ export function createHall({ world }) {
       for (let i = 0; i <= 20; i++) { const x = x0 + (x1 - x0) * i / 20; c.beginPath(); c.moveTo(x, y - (i % 10 ? 8 : 16)); c.lineTo(x, y + (i % 10 ? 8 : 16)); c.stroke(); }
       const mx = x0 + (x1 - x0) * (clamp(v, -FAV_MAX, FAV_MAX) + FAV_MAX) / (FAV_MAX * 2); c.fillStyle = colr; c.beginPath(); c.arc(mx, y, 21, 0, 7); c.fill(); c.strokeStyle = 'rgba(60,44,30,.9)'; c.lineWidth = 5; c.stroke();
       engrave(c, (v > 0 ? '+' : '') + (Math.round(v * 10) / 10), mx, y - 44, 36, FONT_NUM, '700 '); };
-    track(190, 'THEIR REGARD', m.fav, m.fav >= 0 ? PAL.lichen : PAL.slate); track(290, 'YOUR REGARD', m.owe, m.owe >= 0 ? PAL.lichen : PAL.slate);
-    engrave(c, 'YOU SENT ' + m.youGave + ' · THEY SENT ' + m.gaveYou, w / 2, 385, 46, FONT_NUM, '700 '); });
+    track(178, 'THEIR REGARD', m.fav, m.fav >= 0 ? PAL.lichen : PAL.slate); track(262, 'YOUR REGARD', m.owe, m.owe >= 0 ? PAL.lichen : PAL.slate);
+    engrave(c, 'YOU SENT ' + m.youGave + ' · THEY SENT ' + m.gaveYou, w / 2, 336, 42, FONT_NUM, '700 ');
+    engrave(c, m.others, w / 2, 394, 44, FONT_NUM, '700 '); });
   plaque.rotation.x = -Math.PI / 2; plaque.position.set(0, .34 + .37, 8.15); g.add(plaque); plaque.receiveShadow = true;
   // --- the beam and two hanging slate need tablets (chalk)
   const BY = 5.7, BZ = -3.9;
@@ -184,7 +185,7 @@ export function createHall({ world }) {
       engrave(c, o.label, w / 2, 92, 140);
       for (let i = 0; i < WORK_STAGES; i++) { const x = w / 2 - 150 + i * 100, y = 205; c.beginPath(); c.moveTo(x, y - 36); c.lineTo(x + 36, y); c.lineTo(x, y + 36); c.lineTo(x - 36, y); c.closePath();
         c.fillStyle = i < o.stage ? PAL.lichen : 'rgba(80,60,40,.18)'; c.fill(); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.stroke(); }
-      if (o.stage >= WORK_STAGES) { engrave(c, 'FINISHED', w / 2, 420, 150); engrave(c, o.foot, w / 2, 640, 70); return; }
+      if (o.stage >= WORK_STAGES) { engrave(c, 'FINISHED', w / 2, 380, 150); engrave(c, o.perk, w / 2, 505, 64, FONT_NUM, '700 '); engrave(c, 'LOOK · ' + o.look, w / 2, 595, 58, FONT_NUM, '700 '); engrave(c, o.foot, w / 2, 705, 60); return; }
       engrave(c, 'STAGE ' + ROM[o.stage] + ' OF IV', w / 2, 290, 72);
       o.rows.forEach((r, i) => { const y = 400 + i * 118; engrave(c, r.name, 185, y, 62); const x0 = 360, x1 = 800; c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(x0, y - 26, x1 - x0, 52);
         c.fillStyle = r.have >= r.need ? PAL.lichen : PAL.ochre; c.fillRect(x0, y - 26, (x1 - x0) * Math.min(1, r.have / r.need), 52); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.strokeRect(x0, y - 26, x1 - x0, 52);
@@ -200,7 +201,7 @@ export function createHall({ world }) {
     for (const w of y.works) { const o = works[w.kind]; if (!o) continue;
       const need = workReq(w.kind, Math.min(w.stage, WORK_STAGES - 1)), gc = giveCargo(s, w.kind), lb = lastBy(y, w.kind);
       const foot = w.stage >= WORK_STAGES ? 'RAISED BY ALL HANDS' : gc ? 'TAP · GIVE ' + Math.min(CART_CAP, gc === 'goods' ? s.refinery.goods : s.stock[gc], workLack(w)[gc]) + ' ' + CLAB(gc) : lb ? 'LAST: ' + lb.who + ' ' + lb.n + ' ' + CLAB(lb.cargo) : 'NOTHING IN STOCK TO GIVE';
-      const sg = JSON.stringify([w.stage, w.given, foot]); if (sg !== o.sig) { o.sig = sg; o.panel.userData.redraw({ label: WORKS[w.kind].label, stage: w.stage, foot, rows: WORK_CARGOS.map(c => ({ name: CLAB(c), have: w.given[c] || 0, need: need[c] })) }); }
+      const sg = JSON.stringify([w.stage, w.given, foot]); if (sg !== o.sig) { o.sig = sg; o.panel.userData.redraw({ label: WORKS[w.kind].label, stage: w.stage, foot, perk: WORK_PERK[w.kind], look: (RELICS.find(r => r.id === WORK_RELIC[w.kind]) || {}).label || '', rows: WORK_CARGOS.map(c => ({ name: CLAB(c), have: w.given[c] || 0, need: need[c] })) }); }
       // the part being built rises with what has arrived; finished parts stand; scaffolding climbs after it
       const req = Object.values(need).reduce((a, b) => a + b, 0), got = Object.values(w.given).reduce((a, b) => a + b, 0), prog = w.stage >= WORK_STAGES ? 0 : got / req, k = 1 - Math.exp(-dt * 3.2);
       let top = 0;
@@ -214,9 +215,11 @@ export function createHall({ world }) {
   }
   // --- sync
   let kickT = -9, bump = -9, lastAct = new Map(), plSig = '', warmed = false;
+  let allM = [];
   function noteFrom(m, t, quiet) { // new log entries and gifts become note-stones (the first look just remembers what was already there)
     for (const e of m.log) { const key = m.id + ':' + e.t + e.type; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && !quiet && e.cat !== 'assign') addNote(noteText(m.name, { ...e, cat: e.cat }), t); }
-    for (const o of m.out || []) { const key = m.id + ':out' + o.seq; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && !quiet) { addNote(noteText(m.name, { cat: 'gift', n: o.n, cargo: o.cargo }), t); if (ally && m.id === ally.id) outRun = { t0: t, dur: 8, cargo: o.cargo }; } }
+    for (const o of m.out || []) { const key = m.id + ':out' + o.seq; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && !quiet) { const to = o.to ? allM.find(x => x.id === o.to) : null;
+      if (to) addNote(noteText(m.name, { cat: 'gift', n: o.n, cargo: o.cargo }) + ' TO ' + to.name, t); else { addNote(noteText(m.name, { cat: 'gift', n: o.n, cargo: o.cargo }), t); if (ally && m.id === ally.id) outRun = { t0: t, dur: 8, cargo: o.cargo }; } } }
     if (noteSeen.size > 700) { let k = 0; for (const x of noteSeen) { noteSeen.delete(x); if (++k > 300) break; } }
   }
   const wSeen = new Set();
@@ -227,7 +230,7 @@ export function createHall({ world }) {
   function sync(s, dt, t, f, u, open, page = 0) {
     const ms = s.syndicate && s.syndicate.members, m = ms && (ms[sel] || ms[0]); g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
     if (!m) return;
-    wg.visible = page > .02;
+    allM = ms; wg.visible = page > .02;
     if (cue.visible) { const glow = !ms.some(x => x.youGave || x.gaveYou), sg = 'c' + glow; if (sg !== cueSig) { cueSig = sg; cueFace.userData.redraw({ glow }); }
       // chevrons march east in turn (a slight crouch west first), brightest when you have never visited
       chevs.forEach((m, i) => { const ph = (t * .5 + i / 3) % 1, k = easeInOut(ph); m.position.set(-.6 + k * 1.2 + (ph < .1 ? -.08 * Math.sin(ph / .1 * Math.PI) : 0), .52, -.3); m.material.opacity = Math.sin(ph * Math.PI) * (glow ? 1 : .65); });
@@ -241,7 +244,7 @@ export function createHall({ world }) {
     { const sg = m.id + st.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.level || 0) + (h.site ? 's' : '')).join('') + st.hall.level + st.charter.kind; if (sg !== sigM) { sigM = sg; rebuild(st); } }
     villagers(st, dt, t); flag.userData.cloth.rotation.y = Math.sin(t * 3) * .35;
     mini.scale.y = 1 + Math.max(0, Math.sin(clamp((t - bump) / .5, 0, 1) * Math.PI)) * .12;
-    { const sg = [m.id, Math.round(m.favour.player * 10), Math.round(m.owe * 10), Math.round(m.youGave), Math.round(m.gaveYou), st.hall.level, m.charter].join(); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ name: m.name, charter: m.charter, hall: st.hall.level, fav: m.favour.player, owe: m.owe, youGave: m.youGave, gaveYou: m.gaveYou }); } }
+    { const oth = ms.filter(x => x.id !== m.id).map(x => x.name + ' ' + (favOf(m, x.id) > 0 ? '+' : '') + Math.round(favOf(m, x.id))).join(' · '), sg = [m.id, oth, Math.round(m.favour.player * 10), Math.round(m.owe * 10), Math.round(m.youGave), Math.round(m.gaveYou), st.hall.level, m.charter].join(); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ name: m.name, charter: m.charter, hall: st.hall.level, fav: m.favour.player, owe: m.owe, youGave: m.youGave, gaveYou: m.gaveYou, others: 'REGARD · ' + oth }); } }
     { const T = tabText(s, m), sl = JSON.stringify(T.l), sr = JSON.stringify(T.r); if (sl !== tl.sig) { tl.sig = sl; tl.face.userData.redraw(T.l); } if (sr !== tr.sig) { tr.sig = sr; tr.face.userData.redraw(T.r); }
       for (const [o, ph] of [[tl, 0], [tr, 1.9]]) { const k = t - (o === tl ? kickT : -9), sw = k >= 0 && k < 1.6 ? Math.sin(k * 9) * .12 * Math.exp(-k * 2.2) : 0; o.pv.rotation.z = Math.sin(t * .9 + ph) * .012 + sw; o.pv.rotation.x = -.5 + Math.sin(t * .7 + ph) * .012; } }
     // notes: surface, hold, sink
