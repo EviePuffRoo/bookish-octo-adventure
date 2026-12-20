@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST } from './state.js';
+  canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST, canHarbour, harbourAt, harbourOk, HARBOUR, MAX_HARBOURS, SHIP_CAP, SHIP_T, isCoastal } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
@@ -36,7 +36,9 @@ function visitRig(k) {
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
 const rcam = { x: 0, z: 1.2, y: .2, pitch: 65, dist: 100, min: 60, max: 125 };
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); rcam.dist = 10.2 / (t * Math.min(a, 1)); rcam.max = rcam.dist * 1.15; rcam.min = rcam.dist * .45; }
+// P6b: once the sea has risen the region camera sits 1.6x further back so the table, its quays and the ring of sea hexes fit the phone
+function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360), base = 10.2 / (t * Math.min(a, 1)), m = state.sea && state.sea.on ? 1.6 : 1; rcam.dist = base * m; rcam.max = base * m * 1.15 * (m > 1 ? 1.3 : 1); rcam.min = base * .45; seaPull = null; }
+let seaPull = null, seaSeen = !!(state.sea && state.sea.on);
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
 // the centre tile swaps between settlements behind a dissolve: the live tile fades out, the state swaps, the new one fades in
 let dis = 0, disDir = 0, disFn = null;
@@ -123,7 +125,7 @@ function doImport() {
   if (!str) { status = 'Nothing loaded'; return; }
   const s = deserialize(str);
   if (!s) { status = 'That save was not readable'; return; }
-  state = s; world.reseed(state); setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
+  state = s; seaSeen = !!(s.sea && s.sea.on); fitRegion(); world.reseed(state); setMuted(!!s.muted, true); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); duskT = state.paused ? 1 : 0; save(); status = 'Save loaded';
 }
 
 function buyUp(id, P) { const u = UPGRADES[id];
@@ -203,6 +205,19 @@ function regionTap(e) {
       else { region.pulse(tl.q, tl.r, clock); region.say('NEEDS ' + ROAD_COST.stone + ' STONE', tl, clock); sfx.deny(); } return; }
     if (canFound(state, tl.q, tl.r) && foundOk(state)) { act({ type: 'found', q: tl.q, r: tl.r }); region.foundFx(tl, clock); region.say('FOUNDED', tl, clock); region.select(null, clock); sfx.found(); save(); }
     else { region.pulse(tl.q, tl.r, clock); sfx.deny(); } return; }
+  { const S = region.sea, tl0 = S.sel;
+    if (tl0 && S.tablet.visible && ray.intersectObject(S.tablet, false).length) {
+      if (canHarbour(state, tl0.q, tl0.r)) { act({ type: 'harbour', q: tl0.q, r: tl0.r }); for (let i = 0; i < 3; i++) region.pulse(tl0.q, tl0.r, clock + i * .25); region.say('HARBOUR BUILT', tl0, clock); S.select(null, clock); sfx.harbour(); save(); }
+      else { S.shake(clock); region.say(!harbourOk(state) ? 'STORE NEEDS ' + HARBOUR.timber + ' TIMBER · ' + HARBOUR.stone + ' STONE' : 'NO HARBOUR HERE', tl0, clock); sfx.deny(); }
+      return; }
+    let qt = state.sea.on ? S.pick(ray) : null; if (!qt && state.sea.on) { let bd = 30; for (const o of S.quayWorld()) { const d = screenDist(o.v, e); if (d < bd) { bd = d; qt = o.tl; } } }
+    if (qt) { const tl = state.region.tiles.find(t => t.q === qt.q && t.r === qt.r); region.select(null, clock); region.pulse(tl.q, tl.r, clock); sfx.tablet();
+      if (!(tl.sid > 0)) { S.select(null, clock); region.say('QUAY · FOUND A SETTLEMENT HERE FIRST', tl, clock); }
+      else if (harbourAt(state, tl.q, tl.r)) { S.select(null, clock); region.say('HARBOUR · SHIP ' + SHIP_CAP + ' UNITS · ' + SHIP_T + 's', tl, clock); }
+      else if (state.sea.harbours.length >= MAX_HARBOURS) { S.select(null, clock); region.say('TWO HARBOURS STAND', tl, clock); }
+      else S.select(tl, clock);
+      return; }
+    S.select(null, clock); }
   { const yh = region.yard.pick(ray); if (yh) { yardTap(yh, e); return; } if (crateTap(e)) return; }
   if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(0); return; }
   const h = ray.intersectObjects(region.hits, false)[0];
@@ -419,6 +434,8 @@ function frame(now) {
       if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.crouch(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +' + (F.cmd ? 2 : 1) + ' SCROLL' + (F.cmd ? 'S' : '') : 'ROAD BLOCKED', tl, clock); F.win ? sfx.filled() : sfx.deny(); } }
       cvSeen[c.id] = 1 + res; }
     const nb = (state.blocks || []).length; if (nb > (cvSeen.nb || 0) && foldP > .9) sfx.stone(); cvSeen.nb = nb; }
+  if (state.sea && state.sea.on && !seaSeen) { seaSeen = true; sfx.flood(); world.floater('THE GALLERY FLOODS', new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); if (inRegion()) seaPull = rcam.dist * 1.6; else fitRegion(); }
+  if (seaPull) { rcam.dist += (seaPull - rcam.dist) * Math.min(1, dt * 1.6); rcam.max = Math.max(rcam.max, seaPull * 1.5); if (Math.abs(seaPull - rcam.dist) < .1) { rcam.min = Math.min(rcam.min, rcam.dist * .3); seaPull = null; } }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);

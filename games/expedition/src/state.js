@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 20;
+export const VERSION = 21;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -179,6 +179,12 @@ export function canTunnel(s, q, r) {
   return DIRS.some(([dq, dr]) => { const n = belowHex(s, q + dq, r + dr); return n && n.k !== 'seep' && isLit(s, n.q, n.r); });
 }
 
+// P6b Sea: once any settlement has explored SEA_NEED hexes below, the gallery floods (once). A ring of 24 sea hexes surrounds the region table;
+// outer tiles with an open east or west edge become coastal and get quays. A harbour on a founded coastal tile adds a ship.
+export const SEA_NEED = 10, SEA_HEXES = 24, HARBOUR = { timber: 30, stone: 20 }, MAX_HARBOURS = 2, SHIP_CAP = 25, SHIP_T = 30;
+export const freshSea = () => ({ on: false, t0: null, harbours: [], ships: [], isles: null });
+const seaReady = s => [s, ...(s.settlements || [])].some(o => o && o.below && o.below.lit && o.below.lit.length - 1 >= SEA_NEED);
+
 // P3 First Fold: a matured settlement folds into the centre of a 19-hex region; culture routes become roads.
 export const REGION_R = 2, ROAD_AT = [1, 10, 30], CULT_AT = { river: { q: 0, r: -2 }, hills: { q: 2, r: -2 } };
 export const isMature = s => s.hall.level >= 3 && !!s.charter.kind && s.cultures.some(c => Object.values(c.stages).some(v => v >= 2));
@@ -200,6 +206,13 @@ function regionTiles() {
   }
   return out;
 }
+// the quay faces east (+1) or west (-1) when the outer tile has an open edge that way; the two centre tiles of the north and south rows stay inland
+export const coastDir = (q, r) => dist({ q, r }, { q: 0, r: 0 }) !== REGION_R ? 0 : dist({ q: q + 1, r }, { q: 0, r: 0 }) > REGION_R ? 1 : dist({ q: q - 1, r }, { q: 0, r: 0 }) > REGION_R ? -1 : 0;
+export const isCoastal = (s, q, r) => !!s.sea && s.sea.on && !!coastDir(q, r) && s.region.tiles.some(t => t.q === q && t.r === r && t.kind !== 'river' && t.kind !== 'hills');
+export const harbourAt = (s, q, r) => !!s.sea && s.sea.harbours.find(h => h.q === q && h.r === r);
+export const harbourOk = s => Object.entries(HARBOUR).every(([k, v]) => (s.region.store[k] || 0) >= v);
+export function canHarbour(s, q, r) { const t = s.region.tiles.find(x => x.q === q && x.r === r);
+  return !!t && s.scale === 'region' && isCoastal(s, q, r) && t.sid != null && t.sid > 0 && t.reseed == null && !harbourAt(s, q, r) && s.sea.harbours.length < MAX_HARBOURS && harbourOk(s); }
 const freshRegion = () => ({ tiles: regionTiles(), roads: [], built: [], store: { goods: 0, timber: 0, stone: 0, ore: 0 }, xfer: 0 });
 export const roadPathTo = cid => { const to = CULT_AT[cid], path = [{ q: 0, r: 0 }]; while (dist(path[path.length - 1], to) > 0) path.push(stepToward(path[path.length - 1], to)); return path; };
 function syncRoads(s) { if (s.active !== 0) return; s.region.roads = BASE_CULTURES.map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length, hasUp(s, 'paving') ? 2 : 1) })); }
@@ -216,13 +229,13 @@ function baseHexes() {
 }
 export function newState() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
-    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), sea: freshSea(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0, ore: 0 }, surplus: { grain: 0, timber: 0, stone: 0, ore: 0 } };
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -317,6 +330,7 @@ export function deserialize(str) {
       const fix = o => { if (!o) return; if (o.stock) o.stock.ore = o.stock.ore || 0; if (o.surplus) o.surplus.ore = o.surplus.ore || 0; };
       fix(s); for (const o of s.settlements || []) fix(o); if (s.region && s.region.store) s.region.store.ore = s.region.store.ore || 0;
       for (const c of s.cultures || []) { c.tracks.metal = c.tracks.metal || 0; c.stages.metal = c.stages.metal || 0; } }
+    if (s.version < 21) s.sea = freshSea();
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
@@ -554,6 +568,10 @@ export function step(state, action) {
     const o = s.settlements[sid], st = s.region.store; if (!o) return s;
     st.timber += o.stock.timber + o.surplus.timber; st.stone += o.stock.stone + o.surplus.stone; st.goods += o.refinery.goods; st.ore = (st.ore || 0) + (o.stock.ore || 0) + (o.surplus.ore || 0);
     Object.assign(o, { dormant: true, stock: { grain: 0, timber: 0, stone: 0, ore: 0 }, surplus: { grain: 0, timber: 0, stone: 0, ore: 0 }, adj: { ref: 0, yld: 0 } }); o.refinery.goods = 0; tl.reseed = RESEED_T;
+  } else if (action.type === 'harbour') { // a quay becomes a harbour: 30 timber and 20 stone from the store; each harbour adds a ship
+    if (!canHarbour(s, action.q, action.r)) return s;
+    for (const [k, c] of Object.entries(HARBOUR)) s.region.store[k] -= c;
+    const id = (s.sea.ships.reduce((a, x) => Math.max(a, x.id), 0)) + 1; s.sea.harbours.push({ q: action.q, r: action.r, t: s.time }); s.sea.ships.push({ id, q: action.q, r: action.r, ph: 'idle', cap: SHIP_CAP });
   } else if (action.type === 'stance') { // Reform: the culture grinds to a new stance over 60s; the old one holds until then
     if (!canStance(s, action.cid, action.to)) return s;
     s.cultures.find(c => c.id === action.cid).reform = { to: action.to, t: 0 };
@@ -642,6 +660,7 @@ export function step(state, action) {
     digTick(s, dt);
     if (!s.inner && s.folded) saltTick(s, dt);
     if (!s.inner) expTick(s, dt);
+    if (!s.inner && s.sea && !s.sea.on && seaReady(s)) { s.sea.on = true; s.sea.t0 = s.time; } // the flood, once
     if (!s.inner) for (const cu of s.cultures) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       if (cu.tracks.metal == null) { cu.tracks.metal = 0; cu.stages.metal = 0; }

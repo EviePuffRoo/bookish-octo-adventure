@@ -130,4 +130,21 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.evaluate(() => window.__game.closeVit()); await page.waitForTimeout(1800);
   // P4b M1: visit the SALT camp plinth (stance stone, cargo stacks, drift).
   await page.evaluate(() => window.__game.visit('salt')); await page.waitForTimeout(2200); await shot('10-salt-visit');
+  // P6b M1: the flood (10 hexes explored below), then a harbour on a coastal tile with its ship.
+  await page.evaluate(() => window.__game.visit(null)); await page.waitForTimeout(2200);
+  { let ok = false; for (let i = 0; i < 12 && !ok; i++) { ok = await page.evaluate(() => { const g = window.__game; return g.foldP >= 1 || g.startFold(); }); if (!ok) await page.waitForTimeout(1000); } }
+  await page.waitForTimeout(3200);
+  await page.evaluate(() => { const g = window.__game, s = g.state, b = [s, ...s.settlements].find(x => x && x.below).below; for (let i = 0; i < 12; i++) { const k = '6,' + i; if (!b.lit.includes(k)) b.lit.push(k); } });
+  await page.waitForTimeout(900); await shot('11a-flood');
+  await page.waitForTimeout(3000); await shot('11b-sea');
+  await motion('11b-sea');
+  await page.evaluate(() => { const g = window.__game, st = g.state, T = st.region.tiles; st.region.store = { goods: 80, timber: 140, stone: 90, ore: 0 };
+    for (const [q, r] of [[2, 0], [-2, 1], [1, 1], [-2, 0], [2, -1], [0, 2]]) { if (st.region.tiles.find(t => t.q === q && t.r === r && t.sid > 0)) break;
+      if (!g.canFound(q, r)) for (const [dq, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]) if (g.canRoad(q - dq, r - dr)) { g.act({ type: 'road', q: q - dq, r: r - dr }); if (g.canFound(q, r)) break; }
+      if (g.canFound(q, r)) { g.act({ type: 'found', q, r }); break; } }
+    const c = g.state.region.tiles.find(t => t.sid > 0 && [[2, 0], [-2, 1], [1, 1], [-2, 0], [2, -1], [0, 2]].some(([q, r]) => q === t.q && r === t.r)); window.__coast = c ? { q: c.q, r: c.r } : null; });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { const g = window.__game, c = window.__coast; if (c) g.region.sea.select(c, g.clock); }); await page.waitForTimeout(900); await shot('11c-harbour-tablet');
+  await page.evaluate(() => { const g = window.__game, c = window.__coast; if (c) { g.act({ type: 'harbour', q: c.q, r: c.r }); g.region.sea.select(null, g.clock); } }); await page.waitForTimeout(2200); await shot('11d-harbour');
+  await page.evaluate(() => { const g = window.__game, c = window.__coast, p = c && g.region.sea.quayPos(c.q, c.r); if (p) { g.rcam.x = p.x * .6; g.rcam.z = p.z * .5; g.rcam.dist *= .6; } }); await page.waitForTimeout(1500); await shot('11e-harbour-close');
 }

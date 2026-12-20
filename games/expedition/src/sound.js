@@ -80,5 +80,8 @@ export const sfx = {
   wear(tier = 0) { if (tier < 0) { tone(300, .18, 'triangle', .1, 0, 180); noise(.1, 700, .8, .07); return; } noise(.14, 2600, .6, .08); tone(180, .14, 'triangle', .12, 0, 120);
     [523, 659, 784, 988].slice(0, 2 + tier).forEach((f, i) => tone(f, .8, 'sine', .08, .08 + i * .08)); if (tier >= 2) tone(1568, 1, 'sine', .04, .3); },
   vtab() { tone(1175, .9, 'sine', .07); tone(1760, .7, 'sine', .035, .03); noise(.03, 4500, 3, .05); },
+  // P6b: the flood is a slow swell of water under a low hum; a harbour is mallet thuds and a ship's bell
+  flood() { noise(2.6, 360, .5, .1); noise(2.2, 1200, .6, .05, .4); tone(70, 2.4, 'triangle', .16, 0, 110); [262, 330, 392].forEach((f, i) => tone(f, 1.6, 'sine', .06, 1.1 + i * .2)); },
+  harbour() { tone(120, .16, 'triangle', .28, 0, 70); noise(.1, 800, .8, .16); tone(140, .16, 'triangle', .22, .22, 80); tone(988, 1.1, 'sine', .08, .55); tone(1480, .8, 'sine', .04, .57); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

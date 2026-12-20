@@ -7,6 +7,7 @@ const FONT_NUM_R = FONT_NUM;
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
 import { createBoard } from './board.js';
 import { createYard } from './yard.js';
+import { createSea } from './sea.js';
 import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, nextCaravan, BLOCK_T, FIGHT_T, FIGHT_HOLD, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
@@ -214,10 +215,10 @@ export function createRegion(world, state) {
       if (e < seg) { const p = c.curve.getPoint(1 - e / seg); x = p.x; z = p.z; y = p.y + .5; }
       else { const u = (e - seg) / (1 - seg), h = c.curve ? c.curve.getPoint(0) : V3(0, TOPR, 0), uu = u * u * (3 - 2 * u); x = h.x + (dr.x - h.x) * uu; z = h.z + (dr.z - h.z) * uu; y = TOPR + .5 + Math.sin(u * Math.PI) * 1.4; }
       c.m.visible = true; c.m.position.set(x, y, z); c.m.scale.setScalar(.9 + .25 * Math.sin(a * Math.PI) + Math.sin(t * 14 + c.k) * .06); glowMat.opacity = .45; } }
-  const yard = createYard({ world, table, reg, slabCard });
+  const yard = createYard({ world, table, reg, slabCard }), sea = createSea({ world, table, reg, slabCard, rpos, RS, TOPR });
   let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
-    reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0); yard.sync(s, dt, t, f);
+    sea.sync(s, dt, t, f); reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0); yard.sync(s, dt, t, f);
     const rise = easeInOut(clamp((f - .15) / .4, 0, 1)); table.position.y = -(1 - rise) * (PH + 3);
     for (let i = fx.length - 1; i >= 0; i--) { const o = fx[i], a = (t - o.t0) / (o.kind === 'say' ? 1.6 : .9); o.m.visible = a >= 0; if (a < 0) continue;
       if (a >= 1) { reg.remove(o.m); o.m.material.dispose(); fx.splice(i, 1); continue; }
@@ -375,5 +376,5 @@ export function createRegion(world, state) {
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };
   const select = (tl, t) => { selTl = tl; tabSig = ''; tabT = t; };
   const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) T.hop = t; };
-  return { sync, board, yard, sayXZ, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
+  return { sync, board, yard, sea, sayXZ, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
 }
