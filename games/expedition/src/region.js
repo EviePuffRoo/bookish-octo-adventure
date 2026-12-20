@@ -332,7 +332,7 @@ export function createRegion(world, state) {
   function syncOffer(s, t, f) { const o = s.salt && s.salt.offer, c = o && s.salt.caravans.find(x => x.id === o.id), on = !!c && !!c.fight && !s.command && f > .97 && !c.fight.res;
     if (!on) { offer.visible = false; ofId = null; return; } if (ofId !== o.id) { ofId = o.id; ofT0 = t; ofSig = ''; }
     const sg = String(Math.round(o.t / 8 * 40)); if (sg !== ofSig) { ofSig = sg; drawOffer(clamp(o.t / 8, 0, 1)); } const p = PT(c.fight.q, c.fight.r), a = easeOutBack(clamp((t - ofT0) / .45, 0, 1));
-    offer.visible = true; offer.scale.set(9.4 * a, 3.67 * a, 1); offer.position.set(p.x, TOPR + 1.2 + Math.sin(t * 3) * .12, p.z + 2.8); }
+    offer.visible = true; const ur = o.t < 2.5 ? 1 + .04 * Math.sin(t * 16) : 1; offer.scale.set(9.4 * a * ur, 3.67 * a * ur, 1); offer.position.set(p.x, TOPR + 1.2 + Math.sin(t * (o.t < 2.5 ? 9 : 3)) * .12, p.z + 2.8); }
   let lastS = null;
   function syncRival(s, dt, t, f) {
     lastS = s; const sl = s.salt, on = f > .97 && !!sl; rival.visible = f > .5; syncOffer(s, t, f); const cmdId = s.command ? s.command.fight : -1;

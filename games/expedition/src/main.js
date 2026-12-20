@@ -71,6 +71,7 @@ function applyCam(c) {
   const p = c.pitch * Math.PI / 180;
   camera.position.set(c.x, c.y + Math.sin(p) * c.dist, c.z + Math.cos(p) * c.dist);
   camera.lookAt(c.x, c.y, c.z);
+  if (cmdU > .5) camera.position.y += region.board.jolt;
 }
 
 // signature moment: start level with the carved title, crane up as the sun rises
@@ -519,8 +520,9 @@ function frame(now) {
       if (!seen && foldP > .9) c.trade ? sfx.traders() : sfx.horn();
       if (foldP > .9 && c.ph === 'walk' && cvSeen['i' + c.id] !== c.i) { sfx.hoof(); } cvSeen['i' + c.id] = c.i;
       if (c.traded && !cvSeen['t' + c.id]) { cvSeen['t' + c.id] = 1; if (foldP > .9) sfx.coin(); }
-      if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.clash(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +' + (F.cmd ? 2 : 1) + ' SCROLL' + (F.cmd ? 'S' : '') : 'ROAD BLOCKED', tl, clock); setTimeout(() => F.win ? sfx.held() : sfx.broke(), 650); } }
+      if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.clash(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +' + (F.cmd ? 2 : 1) + ' SCROLL' + (F.cmd ? 'S' : '') : 'ROAD BLOCKED', tl, clock); if (!F.cmd) setTimeout(() => F.win ? sfx.held() : sfx.broke(), 650); } }
       cvSeen[c.id] = 1 + res; }
+    { const of = state.salt && state.salt.offer ? state.salt.offer.id : null; if (of != null && of !== cvSeen.of && foldP > .9) sfx.offer(); cvSeen.of = of; }
     const nb = (state.blocks || []).length; if (nb > (cvSeen.nb || 0) && foldP > .9) sfx.logdrop(); cvSeen.nb = nb; }
   if (state.sea && state.sea.on && !seaSeen) { seaSeen = true; sfx.flood(); world.floater('THE GALLERY FLOODS', new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); if (inRegion()) seaPull = rcam.dist * 1.6; else fitRegion(); }
   { const pn = state.sea ? state.sea.pearls || 0 : 0; if (pn > pearlsSeen && foldP > .9) { const L = state.sea.last, sh = L && state.sea.ships.find(x => x.id === L.id), q = sh && region.sea.quayPos(sh.q, sh.r); sfx.coin(); if (q) region.sayXZ('+' + (pn - pearlsSeen) + ' PEARLS', q.x, q.z, clock, 3.2); } pearlsSeen = pn; }

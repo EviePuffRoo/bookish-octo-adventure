@@ -103,4 +103,15 @@ export const sfx = {
   logdrop() { tone(80, .25, 'triangle', .38, 0, 45); noise(.16, 450, .7, .22); tone(70, .2, 'triangle', .18, .22, 48); noise(.08, 1200, 1, .08, .22); },
   traders() { [1175, 1568, 1760].forEach((f, i) => tone(f, .5, 'sine', .06, i * .1)); tone(180, .3, 'triangle', .08); noise(.04, 4500, 3, .05, .05); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
+  // P4c M3: the tactical board. The slab grinds up and settles; units drop and step on stone; a clash is a stone knock; a rout is a falling pair of notes
+  slabUp() { noise(1.0, 230, .7, .18); tone(60, 1.0, 'triangle', .16, 0, 44); tone(70, .4, 'triangle', .3, 1.0, 38); noise(.2, 420, .8, .16, 1.0); },
+  slabDown() { noise(.9, 260, .7, .14); tone(88, .9, 'triangle', .14, 0, 46); },
+  offer() { tone(147, .5, 'triangle', .09, 0, 130); tone(196, .4, 'triangle', .07, .02, 180); tone(880, .8, 'sine', .05, .25); },
+  drop() { tone(120, .12, 'triangle', .16, 0, 70); noise(.07, 700, .8, .1); },
+  ally() { [523, 659, 784].forEach((f, i) => tone(f, .6, 'sine', .07, .05 + i * .08)); tone(140, .15, 'triangle', .1, 0, 90); },
+  step() { tone(150, .07, 'triangle', .1, 0, 100); noise(.05, 900, 1, .07); },
+  shield() { noise(.06, 2200, 1.4, .1); tone(260, .16, 'triangle', .13, 0, 200); tone(520, .2, 'sine', .05, .03, 600); },
+  knock(hard = 1) { tone(100, .2, 'triangle', .26 * hard, 0, 55); noise(.09, 1300, 1.2, .14 * hard); noise(.2, 600, .8, .05, .08); },
+  rout() { tone(392, .25, 'sine', .07, 0, 330); tone(294, .35, 'sine', .07, .14, 220); noise(.2, 1100, .8, .04, .1); },
+  pip() { tone(700, .08, 'sine', .06, 0, 520); },
 };

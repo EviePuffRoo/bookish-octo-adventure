@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: all Roadmap phases built. Deferred polish: P4a M4, P4b M3 built; building P4c M3 (juice and sound for the board).
+Status: all Roadmap phases built. Deferred polish: P4a M4, P4b M3, P4c M3 built; building P6a M3 (underground juice, sound, ORE drums).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -140,7 +140,7 @@ the one they need.
 - **P4c Command**: take command of a caravan fight on a 7-hex tactical board (command.md).
   - [x] M1 TAKE COMMAND stone (8s); the board slab rises, camera dives; squads and mule trains placed; move and brace with chalk rings; MARCH stone and turn tally.
   - [x] M2 clashes with the tally stone, terrain and brace modifiers, routing, win/lose at 6 turns, AUTO stone; a mid-fight save auto-resolves on load.
-  - [ ] M3 juice and sound for the board.
+  - [x] M3 juice and sound for the board.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks (relics.md).
   - [x] M1 expedition yard on the region's north rim; bearing dial, provisions, legs (2 min each, play time only); returns with sealed crates; charts drawn on the sand.
   - [x] M2 dig mounds in settlements; shards, 12 relics, dust and buy-a-shard; the vitrine west of the plinth.

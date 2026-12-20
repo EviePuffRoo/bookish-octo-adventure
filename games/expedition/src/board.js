@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 import { textPlane, carve, engrave, stoneLabel, bevBox, M, box, cyl, cone, shadowed, easeInOut, easeOut, easeOutBack } from './world.js';
+import { sfx } from './sound.js';
 import { roadLine, squadMoves, CMD_TURNS, key } from './state.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), SQ3 = Math.sqrt(3);
@@ -61,18 +62,23 @@ export function createBoard(kit) {
   const chalkGeo = new THREE.PlaneGeometry(RS * 1.55, RS * 1.55), chalkMat = new THREE.MeshBasicMaterial({ map: chalkTx, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   const haloGeo = new THREE.RingGeometry(1.25, 1.65, 28), haloMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false });
   const shieldMat = new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: .6 }), shieldRim = new THREE.MeshStandardMaterial({ color: '#7b5a3a', roughness: .8 });
+  // flat expanding rings: dust where units land, an ochre flash where a clash lands, a lichen flare for allies
+  const fxGeo = new THREE.RingGeometry(.55, 1, 28), fxPool = []; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ color: PAL.limestone, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 8; stat.add(m); fxPool.push({ m, t0: -9, dur: 1, size: 1, on: false }); }
+  let fxN = 0, jt = -9, jamp = 0, jolt = 0, tallySeen = null, tallyT = -9, risen = false, sunk = false, entN = 0;
+  function ringFx(x, y, z, col, size, dur, t) { const f = fxPool[fxN++ % fxPool.length]; f.on = true; f.t0 = t; f.dur = dur; f.size = size; f.m.material.color.set(col); f.m.position.set(x, y, z); f.m.visible = true; }
+  function landFx(o, isSq, t, ent) { const col = o.ally ? PAL.lichen : PAL.limestone; ringFx(o.pos.x, o.pos.y + .1, o.pos.z, col, isSq ? 2.6 : 2.2, .55, t); if (ent && o.ally) { ringFx(o.pos.x, o.pos.y + .12, o.pos.z, PAL.lichen, 4.2, .9, t); sfx.ally(); } else if (ent) sfx.drop(); else isSq ? sfx.step() : sfx.hoof(); }
   // ---- per-fight build ----
   let cur = null, built = null, gone = [], ctr = null, objs = {}, hexObj = {}, hexHits = [], rings = [], windy = [], sel = null, selT = -9, marchT = -9, shake = {}, u = 0, resT = -9, ringSig = '';
   const lp = (q, r) => { const p = rpos(q - ctr.q, r - ctr.r); return { x: p.x, z: p.z }; };
   const topOf = h => Y0 + (h && h.t === 'rock' ? ROCK_H : HEX_H);
-  function clearDyn() { while (dyn.children.length) { const c = dyn.children.pop(); c.traverse(o => { if (o.material && o.material.map && o.material.map.userData.own) o.material.map.dispose(); }); } objs = {}; gone = []; hexObj = {}; hexHits = []; rings = []; windy = []; sel = null; ringSig = ''; resSig = ''; }
+  function clearDyn() { while (dyn.children.length) { const c = dyn.children.pop(); c.traverse(o => { if (o.material && o.material.map && o.material.map.userData.own) o.material.map.dispose(); }); } objs = {}; gone = []; hexObj = {}; hexHits = []; rings = []; windy = []; sel = null; ringSig = ''; resSig = ''; fxPool.forEach(f => { f.on = false; f.m.visible = false; }); }
   const hexGeo = n => { const g = new THREE.CylinderGeometry(RS * .97, RS * .99, n, 6); g.translate(0, n / 2, 0); return g; };
   const geoN = hexGeo(HEX_H), geoR = hexGeo(ROCK_H);
   const KIND = { meadow: 'riverland', forest: 'forest', rock: 'uplands', plain: 'plains' };
   function mkTree(x, y, z, s, ph) { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.add(cyl(.07, .1, .45, M.wood, 0, .22, 0, 5)); for (let j = 0; j < 3; j++) g.add(cone(.46 - j * .1, .75, M.leaf, 0, .66 + j * .4, 0, 6, 0)); g.userData.ph = ph; windy.push(g); return g; }
   function mkRockProp(x, z, s) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.5 * s), M.stone); m.position.set(x, .25 * s, z); m.scale.y = .75; m.castShadow = true; return m; }
   function build(cmd) {
-    clearDyn(); ctr = { q: cmd.q, r: cmd.r }; const p = rpos(cmd.q, cmd.r); bd.position.set(p.x, 0, p.z);
+    clearDyn(); entN = 0; tallySeen = null; risen = false; sunk = false; sfx.slabUp(); ctr = { q: cmd.q, r: cmd.r }; const p = rpos(cmd.q, cmd.r); bd.position.set(p.x, 0, p.z);
     cmd.hexes.forEach((h, i) => { const g = new THREE.Group(), l = lp(h.q, h.r); g.position.set(l.x, Y0, l.z); dyn.add(g);
       const body = new THREE.Mesh(h.t === 'rock' ? geoR : geoN, tmat(KIND[h.t] || 'plains')); body.castShadow = body.receiveShadow = true; g.add(body);
       const top = h.t === 'rock' ? ROCK_H : HEX_H;
@@ -99,7 +105,7 @@ export function createBoard(kit) {
       if (i < str) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = isSq ? PAL.loam : PAL.slate; g.fill(); g.beginPath(); g.arc(x - 4, y - 5, 4, 0, 7); g.fillStyle = 'rgba(255,248,230,.5)'; g.fill(); } }
     if (brace) { engrave(g, '+1', w - 38, 28, 30, FONT_NUM, '700 '); g.strokeStyle = PAL.ochre; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); } }
   function addUnit(id, u0, isSq, cmd) {
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const o = { id, g, body, isSq, men: [], pos: null, anim: null, hk: null, sig: '', bra: 0, hop: -9 };
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const o = { id, g, body, isSq, men: [], pos: null, anim: null, hk: null, sig: '', bra: 0, hop: -9, ally: !!u0.ally, in: null, entered: false, pop: null, wasBr: false, delay: u0.ally ? .95 + .3 * (entN++) : isSq ? .1 * (entN++ % 4) : .45 + .12 * (u0.id || 0) };
     const n = isSq ? 3 : 3;
     for (let i = 0; i < n; i++) { const m = isSq ? mkSpear(u0.ally ? '#6f7d52' : isSq ? '#8f6a46' : '#777') : mkMule(); const off = isSq ? [[0, 0], [1.0, .5], [-1.0, .5]][i] : [[0, 0], [.2, -1.9], [-.2, 1.9]][i]; m.position.set(off[0], 0, off[1]); m.scale.setScalar(isSq ? 3.0 : 2.2); m.userData.ph = i * 1.3; body.add(m); o.men.push(m); }
     if (isSq) { const sh = new THREE.Group(); sh.add(cyl(.46, .46, .07, shieldMat, 0, 0, 0, 14), cyl(.5, .5, .04, shieldRim, 0, -.03, 0, 14), cyl(.1, .1, .1, shieldRim, 0, .06, 0, 8)); sh.rotation.x = Math.PI / 2; sh.position.set(0, .95, 1.0); sh.scale.setScalar(.001); body.add(sh); o.shield = sh;
@@ -113,14 +119,18 @@ export function createBoard(kit) {
     const isSq = o.isSq, h = cmd.hexes.find(x => x.q === uu.q && x.r === uu.r), l = lp(uu.q, uu.r), so = stackOff(cmd, uu, isSq), tx = l.x + so.x, tz = l.z + so.z, ty = topOf(h), hk = key(uu.q, uu.r);
     if (!o.pos) { o.pos = { x: tx, z: tz, y: ty }; o.hk = hk; o.tgt = { x: tx, z: tz, y: ty }; }
     if (hk !== o.hk || Math.abs(tx - o.tgt.x) > .01 || Math.abs(tz - o.tgt.z) > .01) { o.anim = { fx: o.pos.x, fz: o.pos.z, fy: o.pos.y, tx, tz, ty, t0: t, mv: isSq ? MOVE : .9, pre: isSq ? PRE : .12 }; o.tgt = { x: tx, z: tz, y: ty }; o.hk = hk; }
-    let crouch = 0, hop = 0, hd = null;
+    let crouch = 0, hop = 0, hd = null, land = false;
     if (o.anim) { const A = o.anim, a = t - A.t0, mv = A.mv, tot = A.pre + mv + POST;
-      if (a >= tot) { o.pos = { x: A.tx, z: A.tz, y: A.ty }; o.anim = null; }
+      if (a >= tot) { o.pos = { x: A.tx, z: A.tz, y: A.ty }; o.anim = null; if (!A.landed) land = true; }
       else if (a < A.pre) { crouch = Math.sin(a / A.pre * Math.PI / 2); o.pos = { x: A.fx, z: A.fz, y: A.fy }; }
       else if (a < A.pre + mv) { const e = easeInOut((a - A.pre) / mv); crouch = 1 - e; hop = Math.sin(e * Math.PI) * (isSq ? .5 : .12); hd = Math.atan2(A.tx - A.fx, A.tz - A.fz); o.pos = { x: A.fx + (A.tx - A.fx) * e, z: A.fz + (A.tz - A.fz) * e, y: A.fy + (A.ty - A.fy) * e }; }
-      else { const e = (a - A.pre - mv) / POST; crouch = -Math.sin(e * Math.PI) * .35 * (1 - e); o.pos = { x: A.tx, z: A.tz, y: A.ty }; } }
+      else { const e = (a - A.pre - mv) / POST; crouch = -Math.sin(e * Math.PI) * .35 * (1 - e); o.pos = { x: A.tx, z: A.tz, y: A.ty }; if (!A.landed) { A.landed = true; land = true; } } }
+    if (land && show && o.entered) landFx(o, isSq, t, false);
+    if (o.in == null && show) o.in = t + o.delay; const ea = o.in == null ? 0 : clamp((t - o.in) / .5, 0, 1), yoff = (1 - ea * ea) * 4.5;
+    if (ea >= 1 && !o.entered) { o.entered = true; if (show) landFx(o, isSq, t, true); }
+    if (ea >= 1 && o.entered) { const la = (t - o.in - .5) / .3; if (la >= 0 && la < 1) crouch = Math.max(crouch, Math.sin(la * Math.PI) * .8); }
     const moving = !!o.anim && t - o.anim.t0 > o.anim.pre && t - o.anim.t0 < o.anim.pre + o.anim.mv;
-    o.g.position.set(o.pos.x, o.pos.y + hop, o.pos.z); o.g.visible = show;
+    o.g.position.set(o.pos.x, o.pos.y + hop + yoff, o.pos.z); o.g.visible = show && ea > 0;
     // face: squads toward the nearest mule train, trains along the road toward home
     let fa = o.fa == null ? 0 : o.fa; if (hd != null) fa = hd; else if (isSq) { const tr = cmd.trains.slice().sort((a, b) => Math.hypot(a.q - uu.q, a.r - uu.r) - Math.hypot(b.q - uu.q, b.r - uu.r))[0]; if (tr) { const a = lp(tr.q, tr.r); if (Math.hypot(a.x - l.x, a.z - l.z) > .1) fa = Math.atan2(a.x - l.x, a.z - l.z); else fa = Math.atan2(lp(cmd.entry.q, cmd.entry.r).x - l.x, lp(cmd.entry.q, cmd.entry.r).z - l.z); } } else { const ln = roadLine(cmd), i = ln.findIndex(x => x.q === uu.q && x.r === uu.r), n = ln[Math.min(2, i + 1)] || ln[2], a = lp(n.q, n.r); if (Math.hypot(a.x - l.x, a.z - l.z) > .1) fa = Math.atan2(a.x - l.x, a.z - l.z); else fa = Math.atan2(lp(cmd.exit.q, cmd.exit.r).x - l.x, lp(cmd.exit.q, cmd.exit.r).z - l.z); }
     o.fa = o.fa == null ? fa : o.fa + Math.atan2(Math.sin(fa - o.fa), Math.cos(fa - o.fa)) * Math.min(1, dt * 9); o.body.rotation.y = o.fa; o.body.scale.y = 1 - crouch * .16; o.body.scale.x = o.body.scale.z = 1 + crouch * .05;
@@ -128,10 +138,11 @@ export function createBoard(kit) {
     o.men.forEach((m, i) => { const vis = i < Math.min(3, uu.str); m.visible = vis; const ph = t * 8 + m.userData.ph;
       if (isSq) { m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; m.position.y = moving ? Math.abs(Math.sin(ph)) * .08 : 0; }
       else { m.position.y = moving ? Math.abs(Math.sin(ph)) * .05 : 0; m.userData.legs.forEach((lg, k) => { lg.rotation.x = moving ? Math.sin(ph + (k % 2 ? Math.PI : 0) + (k > 1 ? 1.6 : 0)) * .55 : 0; }); } });
-    if (isSq) { const isSel = sel === uu.id, can = !uu.acted && !cmd.over; o.bra += ((uu.brace ? 1 : 0) - o.bra) * Math.min(1, dt * 9); o.shield.scale.setScalar(Math.max(.001, easeOutBack(clamp(o.bra, 0, 1)) * 1.9)); o.shield.visible = o.bra > .02; o.shield.position.y = .55 + o.bra * .55;
+    if (isSq) { if (uu.brace && !o.wasBr && show && o.entered) { sfx.shield(); ringFx(o.pos.x, o.pos.y + .14, o.pos.z, uu.ally ? PAL.lichen : PAL.ochre, 3.2, .5, t); } o.wasBr = !!uu.brace; const isSel = sel === uu.id, can = !uu.acted && !cmd.over; o.bra += ((uu.brace ? 1 : 0) - o.bra) * Math.min(1, dt * 9); o.shield.scale.setScalar(Math.max(.001, easeOutBack(clamp(o.bra, 0, 1)) * 1.9)); o.shield.visible = o.bra > .02; o.shield.position.y = .55 + o.bra * .55;
       o.halo.visible = (isSel || can || !!uu.ally) && show; o.halo.material.opacity = isSel ? .95 : uu.ally ? .7 : .3 + .2 * Math.sin(t * 3 + uu.id); o.halo.scale.setScalar((isSel ? 1.15 + Math.sin(t * 6) * .06 : 1) * (1 + .04 * Math.sin(t * 3)));
       o.body.position.y = isSel ? .22 + Math.sin(t * 5) * .03 : 0; }
-    const sg = uu.str + '/' + uu.max + (uu.brace ? 'b' : '') + (uu.name || ''); if (sg !== o.sig) { o.sig = sg; o.face.userData.redraw(uu.str, uu.max, uu.brace); }
+    const sg = uu.str + '/' + uu.max + (uu.brace ? 'b' : '') + (uu.name || ''); if (sg !== o.sig) { if (o.sig && show) { o.pop = t; sfx.pip(); } o.sig = sg; o.face.userData.redraw(uu.str, uu.max, uu.brace); }
+    { const pa = o.pop != null ? clamp((t - o.pop) / .45, 0, 1) : 1, pk = Math.sin(pa * Math.PI); o.ps.scale.setScalar(1.8 * (1 + .3 * pk)); o.ps.position.y = pk * .5; }
   }
   // ---- sync every frame: u is the dive progress (0..1) ----
   function sync(s, dt, t, uProg) {
@@ -140,6 +151,10 @@ export function createBoard(kit) {
     if (s.command) cur = s.command; if (built !== cmd.fight) build(cmd);
     bd.visible = true; const e = easeOutBack(clamp(u * 1.15, 0, 1)); stat.position.y = dyn.position.y = -(1 - Math.min(1.08, e)) * 6.6; const show = u > .45;
     // tally + march faces
+    if (show && !risen && u > .9) { risen = true; ringFx(0, Y0 + .08, 0, PAL.limestone, SLAB_R * 1.5, .9, t); }
+    if (!s.command && show && !sunk && u < .9) { sunk = true; sfx.slabDown(); }
+    if (show && tallySeen !== cmd.turn) { if (tallySeen != null) { tallyT = t; sfx.chisel(); } tallySeen = cmd.turn; }
+    { const ta = (t - tallyT) / .5; tally.scale.setScalar(ta >= 0 && ta < 1 ? 1 + Math.sin(ta * Math.PI) * .09 : 1); tally.position.y = Y0 + .55 + (ta >= 0 && ta < 1 ? Math.sin(ta * Math.PI) * .3 : 0); }
     { const sg = cmd.turn + '|' + cmd.over; if (tally.userData.sig !== sg) { tally.userData.sig = sg; tally.userData.redraw(cmd.turn, !!cmd.over); } const sm = (cmd.over ? 'HOLD' : 'MARCH') + (cmd.over ? 1 : 0); if (mFace.userData.sig !== sm) { mFace.userData.sig = sm; mFace.userData.redraw(cmd.over ? 'HOLD' : 'MARCH', !!cmd.over); } }
     const mp = t - marchT, sink = mp >= 0 && mp < .5 ? Math.sin(mp / .5 * Math.PI) * .32 : 0; march.position.y = -sink; march.scale.setScalar(1 + (mp >= 0 && mp < .35 ? Math.sin(mp / .35 * Math.PI) * .03 : 0));
     { const ap = t - autoT; auto.position.y = -(ap >= 0 && ap < .5 ? Math.sin(ap / .5 * Math.PI) * .3 : 0); aFace.visible = bd.visible; }
@@ -149,20 +164,23 @@ export function createBoard(kit) {
     for (const sq of cmd.squads) syncUnit(objs['sq' + sq.id], sq, cmd, t, dt, show);
     for (const tr of cmd.trains) syncUnit(objs['tr' + tr.id], tr, cmd, t, dt, show);
     // routed units (gone from state) walk off the board's edge, then vanish
-    for (const [id, o] of Object.entries(objs)) { const list = o.isSq ? cmd.squads : cmd.trains; if (list.some(x => 'sq' + x.id === id || 'tr' + x.id === id)) continue; if (!o.out) { o.out = { t0: t, fx: o.pos.x, fz: o.pos.z, d: Math.atan2(o.pos.x, o.pos.z + (Math.abs(o.pos.x) + Math.abs(o.pos.z) < .1 ? 1 : 0)) }; o.anim = null; }
+    for (const [id, o] of Object.entries(objs)) { const list = o.isSq ? cmd.squads : cmd.trains; if (list.some(x => 'sq' + x.id === id || 'tr' + x.id === id)) continue; if (!o.out) { if (show) { sfx.rout(); ringFx(o.pos.x, o.pos.y + .1, o.pos.z, PAL.limestone, 3, .6, t); } o.out = { t0: t, fx: o.pos.x, fz: o.pos.z, d: Math.atan2(o.pos.x, o.pos.z + (Math.abs(o.pos.x) + Math.abs(o.pos.z) < .1 ? 1 : 0)) }; o.anim = null; }
       const a = clamp((t - o.out.t0 - .5) / 1.3, 0, 1), e = a * a; o.g.position.x = o.out.fx + Math.sin(o.out.d) * e * (SLAB_R + 3); o.g.position.z = o.out.fz + Math.cos(o.out.d) * e * (SLAB_R + 3); o.g.visible = show && a < 1; o.body.rotation.y = o.out.d; o.ps.visible = a < .02; if (o.halo) o.halo.visible = false;
       o.men.forEach((m, i) => { m.visible = true; m.position.y = Math.abs(Math.sin(t * 8 + i)) * .07 * (a > 0 ? 1 : 0); }); }
     // clashes: a tally plaque over each pair, the loser shakes
     if (cmd.cseq !== cseqSeen) { pending = cmd.cseq > cseqSeen ? (cmd.clashes || []).slice(0, 4) : []; cT0 = t + .45; cseqSeen = cmd.cseq; clashPool.forEach(o => { o.on = false; }); pending.forEach((cl, i) => { const o = clashPool[i]; o.on = true; o.t0 = cT0 + i * .12; o.sp.userData.cl = cl; drawClash(o, cl); const a = lp(cl.a.q, cl.a.r), b = lp(cl.b.q, cl.b.r); o.sp.position.set((a.x + b.x) / 2, Y0 + 2.2, (a.z + b.z) / 2 + 1.2); o.sh = false; }); }
-    clashPool.forEach(o => { const a = (t - o.t0) / .35, fade = o.on ? clamp((o.t0 + 2.6 - t) / .5, 0, 1) : 0; o.sp.visible = o.on && show && a >= 0 && fade > 0; if (o.on && a >= 0 && !o.sh) { o.sh = true; const cl = o.sp.userData.cl; if (cl.a.loss) shake['sq' + cl.a.id] = t; if (cl.b.loss) shake['tr' + cl.b.id] = t; }
+    clashPool.forEach(o => { const a = (t - o.t0) / .35, fade = o.on ? clamp((o.t0 + 2.6 - t) / .5, 0, 1) : 0; o.sp.visible = o.on && show && a >= 0 && fade > 0; if (o.on && a >= 0 && !o.sh) { o.sh = true; const cl = o.sp.userData.cl; { const A = lp(cl.a.q, cl.a.r), B = lp(cl.b.q, cl.b.r), both = cl.a.loss && cl.b.loss, my = Y0 + HEX_H + .15; ringFx((A.x + B.x) / 2, my, (A.z + B.z) / 2, PAL.ochre, 3.4, .5, t); ringFx((A.x + B.x) / 2, my + .02, (A.z + B.z) / 2, PAL.limestone, 5, .8, t); sfx.knock(both ? 1.2 : 1); jt = t; jamp = Math.max(jamp * .5, both ? .3 : .2); } if (cl.a.loss) shake['sq' + cl.a.id] = t; if (cl.b.loss) shake['tr' + cl.b.id] = t; }
       const k = easeOutBack(clamp(a, 0, 1)); o.sp.scale.set(4.4 * k, 1.72 * k, 1); o.sp.position.y = Y0 + 2.2 + easeOut(clamp(a, 0, 1)) * .5; o.sp.material.opacity = fade; });
     // chalk rings: hexes the selected squad can reach
     if (sel != null && cmd.over) sel = null;
     const mv = sel != null ? squadMoves(s, sel) : [], sg = sel + '|' + mv.map(h => key(h.q, h.r)).join();
     if (sg !== ringSig) { ringSig = sg; rings.forEach((r, i) => { const h = mv[i]; r.on = !!h; if (h) { r.q = h.q; r.r = h.r; r.t0 = t + i * .05; const l = lp(h.q, h.r), hx = cmd.hexes.find(x => x.q === h.q && x.r === h.r); r.m.position.set(l.x, topOf(hx) + .09, l.z); } }); }
     rings.forEach((r, i) => { const a = clamp((t - r.t0) / .3, 0, 1); r.m.visible = r.on && show; const k = Math.max(.001, easeOutBack(a)) * (1 + Math.sin(t * 4 + i) * .035); r.m.scale.setScalar(k); r.m.rotation.z = Math.sin(t * .8 + i) * .08; });
+    // fx rings and the camera jolt
+    for (const f of fxPool) { if (!f.on) continue; const a = (t - f.t0) / f.dur; if (a >= 1) { f.on = false; f.m.visible = false; continue; } f.m.visible = show; f.m.scale.setScalar(f.size * (.35 + easeOut(a) * .65)); f.m.material.opacity = (1 - a) * (1 - a) * .85; }
+    { const ja = t - jt; jolt = ja >= 0 && ja < 1 ? jamp * Math.exp(-ja * 7) * Math.sin(ja * 55) : 0; }
     // result plaque
-    if (cmd.over) { if (resT < -8 || resSig !== cmd.over) { resSig = cmd.over; resT = t; drawResult(cmd.over, cmd.lent); } const a = clamp((t - resT) / .5, 0, 1), fo = cmd.hold < .5 ? clamp(cmd.hold / .5, 0, 1) : 1; result.visible = true; result.scale.set(9.2 * easeOutBack(a), 3.6 * easeOutBack(a), 1); result.position.set(0, Y0 + 3.2 + easeOut(a) * .8, 0); result.material.opacity = fo; } else { result.visible = false; resT = -9; resSig = ''; }
+    if (cmd.over) { if (resT < -8 || resSig !== cmd.over) { resSig = cmd.over; resT = t; drawResult(cmd.over, cmd.lent); if (cmd.over === 'win') { sfx.held(); ringFx(0, Y0 + HEX_H + .2, 0, PAL.ochre, 11, 1.2, t); } else { sfx.broke(); jt = t; jamp = .45; ringFx(0, Y0 + HEX_H + .2, 0, PAL.limestone, 11, 1.2, t); } } const a = clamp((t - resT) / .5, 0, 1), fo = cmd.hold < .5 ? clamp(cmd.hold / .5, 0, 1) : 1; result.visible = true; result.scale.set(9.2 * easeOutBack(a), 3.6 * easeOutBack(a), 1); result.position.set(0, Y0 + 3.2 + easeOut(a) * .8 + Math.sin(t * 2.2) * .08 * a, 0); result.material.opacity = fo; } else { result.visible = false; resT = -9; resSig = ''; }
   }
   // ---- picking ----
   function pick(ray, s) {
@@ -172,5 +190,5 @@ export function createBoard(kit) {
     const hh = ray.intersectObjects(hexHits, false)[0]; if (hh) { const d = hh.object.userData; if (sel != null && squadMoves(s, sel).some(h => h.q === d.q && h.r === d.r)) return { k: 'ring', q: d.q, r: d.r }; const un = [...cmd.squads].find(x => x.q === d.q && x.r === d.r); if (un) return { k: 'squad', id: un.id }; return { k: 'hex' }; }
     return null;
   }
-  return { sync, pick, bd, get sel() { return sel; }, select: id => { sel = id; selT = 0; }, pressMarch: t => { marchT = t; }, pressAuto: t => { autoT = t; }, nudge: (id, t) => { shake['sq' + id] = t; }, get focus() { return ctr ? { x: bd.position.x, z: bd.position.z + 2.6 } : { x: 0, z: 0 }; }, get active() { return bd.visible; }, marchPos: () => march.getWorldPosition(new THREE.Vector3()) };
+  return { sync, pick, bd, get sel() { return sel; }, select: id => { sel = id; selT = 0; }, pressMarch: t => { marchT = t; }, pressAuto: t => { autoT = t; }, nudge: (id, t) => { shake['sq' + id] = t; }, get focus() { return ctr ? { x: bd.position.x, z: bd.position.z + 2.6 } : { x: 0, z: 0 }; }, get jolt() { return jolt; }, get active() { return bd.visible; }, marchPos: () => march.getWorldPosition(new THREE.Vector3()) };
 }
