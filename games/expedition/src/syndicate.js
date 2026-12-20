@@ -1,7 +1,7 @@
 // Main-thread side of the member engine: feeds play time to the worker (ticks only while you play) and hands the members back to the state.
 // Off screen the members tick at 1 Hz; on screen (setOnScreen) every frame. Falls back to running inline when a module worker is unavailable.
-import { tickMember } from './member.js';
-export function createSyndicate(getMembers, apply) {
+import { tickMember, ctxFor } from './member.js';
+export function createSyndicate(getMembers, apply, getCtx = () => null, ack = () => {}) {
   let worker = null, busy = false, acc = 0, gen = 0, onScreen = false, inline = false;
   const clone = o => JSON.parse(JSON.stringify(o));
   function boot() {
@@ -19,8 +19,9 @@ export function createSyndicate(getMembers, apply) {
       if (paused || !getMembers().length) return; acc += dt;
       if (acc < (onScreen ? .03 : 1) || busy) return;
       const d = acc; acc = 0;
-      if (inline) { apply(getMembers().map(m => tickMember(clone(m), d))); return; }
-      busy = true; worker.postMessage({ type: 'tick', gen, dt: d }); },
+      const ctx = getCtx(); ack();
+      if (inline) { apply(getMembers().map(m => tickMember(clone(m), d, ctxFor(m, ctx)))); return; }
+      busy = true; worker.postMessage({ type: 'tick', gen, dt: d, ctx }); },
     reset() { boot(); },
     setOnScreen(v) { onScreen = !!v; },
     get inline() { return inline; },

@@ -213,14 +213,14 @@ export function createWorld(canvas, state) {
   realScene.background = col(BG); realScene.fog = new THREE.Fog(BG, 70, 170);
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 300);
   const hemi = new THREE.HemisphereLight('#efe2c6', PAL.slate, 0.75); realScene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffd9a0', 2.6); realScene.add(sun, sun.target); sun.target.position.set(0, 0, CENTER_Z); let focusZ = CENTER_Z;
+  const sun = new THREE.DirectionalLight('#ffd9a0', 2.6); realScene.add(sun, sun.target); sun.target.position.set(0, 0, CENTER_Z); let focusZ = CENTER_Z, focusX = 0;
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0006;
   const SUNCOL = col('#ffd9a0'), DUSKCOL = col('#ff9a5a'), tmpC = new THREE.Color();
   let sunElev = SUN_ELEV, dusk = 0, night = 0; const NIGHTCOL = col('#38434d');
   const applySun = () => {
     const e = (sunElev + (4 - sunElev) * dusk) * Math.PI / 180, a = 235 * Math.PI / 180;
-    sun.position.set(Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, focusZ + Math.cos(e) * Math.cos(a) * 35);
+    sun.position.set(focusX + Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, focusZ + Math.cos(e) * Math.cos(a) * 35);
     sun.color.copy(SUNCOL).lerp(DUSKCOL, dusk); sun.intensity = 2.6 - dusk * 1.5; hemi.intensity = .75 - dusk * .35;
     realScene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk).lerp(NIGHTCOL, night); realScene.fog.color.copy(realScene.background);
     sun.intensity *= 1 - night * .18;
@@ -1324,7 +1324,7 @@ export function createWorld(canvas, state) {
     const a = easeInOut(Math.min(1, f / .35)), k = 1 + (KT - 1) * easeInOut(Math.max(0, Math.min(1, (f - .2) / .8)));
     rimG.position.y = -a * 5; rimG.visible = a < 1; scene.scale.setScalar(k); scene.position.y = 0;
   }
-  function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
+  function setFocus(z, ext, e, x = 0) { focusZ = z; focusX = x; sun.target.position.z = z; sun.target.position.x = x; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
   return { setFlood: k => { floodK = k; }, rimG, realScene, VTAB_POS, vtabKick: t => { vtabKick = t; }, wearKick: (sl, t) => { kick[sl] = t; }, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

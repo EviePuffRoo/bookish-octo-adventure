@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 23;
+export const VERSION = 24;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -257,9 +257,17 @@ export function mkMember(id, seed, name, charter) {
   let r = (seed * 48271) % 2147483647 || 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, tr = () => Math.round(rnd() * 100) / 100;
   const traits = { thrift: tr(), boldness: tr(), generosity: tr(), focus: tr() }, st = newCore();
   st.rng = 1 + (seed * 7919) % 2147483000; st.seedB = seed;
-  return { id, name, charter, traits, favour: { player: 0 }, seed, state: st, log: [], hand: { t: 4 + Math.round(rnd() * 800) / 100, brk: 0, acc: 0, rng: 1 + (seed * 104729) % 2147483000, acts: 0, cat: null } };
+  // P7a M2: favour.player = their regard for you (-10..10); owe = your regard for them; youGave/gaveYou count units; gt = their gift timer; out = gifts they sent you (seq numbered), taken = last seq you received
+  return { id, name, charter, traits, favour: { player: 0 }, owe: 0, youGave: 0, gaveYou: 0, taken: 0, seq: 0, gt: null, out: [], seed, state: st, log: [], hand: { t: 4 + Math.round(rnd() * 800) / 100, brk: 0, acc: 0, rng: 1 + (seed * 104729) % 2147483000, acts: 0, cat: null } };
 }
-export const freshSyndicate = () => ({ members: [mkMember(1, 7101, 'WREN', 'timberwright')], works: [], needs: [] });
+export const freshSyndicate = () => ({ members: [mkMember(1, 7101, 'WREN', 'timberwright')], works: [], needs: [], parcels: [], pend: [], pseq: 0 });
+// P7a M2: needs board. A settlement's need is its scarcest of grain / timber / stone against a comfortable level; gifts are one cart (10 units) over GIFT_T seconds.
+export const GIFT_CARGOS = ['grain', 'timber', 'stone'], NEED_AT = { grain: 30, timber: 30, stone: 20 }, NEED_N = 20, GIFT_T = 12, FAV_MAX = 10;
+export function needOf(st) { const hs = st.settlements && st.active ? settlementOf(st, 0) : st; let best = 'timber', bs = 1e9;
+  for (const c of GIFT_CARGOS) { const r = ((hs && hs.stock && hs.stock[c]) || 0) / NEED_AT[c]; if (r < bs) { bs = r; best = c; } } return { cargo: best, n: NEED_N, low: bs < 1 }; }
+export const memberNeed = m => needOf(m.state), playerNeed = s => needOf(s);
+export const parcelOf = (s, mid) => s.syndicate && s.syndicate.parcels.find(p => p.mid === mid);
+export const canGift = (s, mid, cargo) => !!s.syndicate && s.syndicate.members.some(m => m.id === mid) && GIFT_CARGOS.includes(cargo) && (s.stock[cargo] || 0) > 0 && !parcelOf(s, mid);
 export const newState = () => ({ ...newCore(), syndicate: freshSyndicate() });
 function newCore() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
@@ -367,6 +375,8 @@ function migrate(s) {
     if (s.version < 21) s.sea = freshSea();
     if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
     if (s.version < 23 && !s.syndicate) s.syndicate = freshSyndicate();
+    if (s.syndicate) { const y = s.syndicate; y.parcels = y.parcels || []; y.pend = y.pend || []; y.pseq = y.pseq || 0;
+      for (const m of y.members) { m.owe = m.owe || 0; m.youGave = m.youGave || 0; m.gaveYou = m.gaveYou || 0; m.taken = m.taken || 0; m.seq = m.seq || 0; if (m.gt === undefined) m.gt = null; m.out = m.out || []; } }
     if (s.syndicate && s.version < VERSION) for (const m of s.syndicate.members) if (m.state && m.state.version < VERSION) m.state = migrate(m.state) || newCore();
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
@@ -697,7 +707,17 @@ export function step(state, action) {
   } else if (action.type === 'vitseen') {
     s.relics.seen = s.relics.seq || 0;
   } else if (action.type === 'members') { // the member worker hands back its settlements (it owns them between ticks)
-    if (s.syndicate && Array.isArray(action.members)) s.syndicate.members = action.members;
+    if (s.syndicate && Array.isArray(action.members)) { const ms = s.syndicate.members, hs = settlementOf(s, 0), cp = hs && caps(hs).storage;
+      for (const nm of action.members) { const om = ms.find(x => x.id === nm.id); if (!om) { ms.push(nm); continue; }
+        // the worker owns the member's settlement, hand and gifts; the favour, tallies and the stock gifts land in are ours
+        om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out;
+        for (const e of nm.out || []) if (e.seq > om.taken && hs) { om.taken = e.seq; hs.stock[e.cargo] = Math.min(cp, (hs.stock[e.cargo] || 0) + e.n); om.gaveYou += e.n; om.owe = Math.max(-FAV_MAX, Math.min(FAV_MAX, om.owe + e.n / 10)); } } }
+  } else if (action.type === 'pendclear') {
+    if (s.syndicate) s.syndicate.pend = [];
+  } else if (action.type === 'gift') { // a cart of food or building stock to a member's hall
+    if (!canGift(s, action.mid, action.cargo)) return s;
+    const n = Math.min(CART_CAP, s.stock[action.cargo]); s.stock[action.cargo] -= n; s.syndicate.pseq++;
+    s.syndicate.parcels.push({ id: s.syndicate.pseq, mid: action.mid, cargo: action.cargo, qty: n, t: 0 });
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -711,6 +731,10 @@ export function step(state, action) {
       s.settlements = s.settlements.map(o => { if (!o || o.dormant) return o; const inp = { ...o, inner: true, paused: s.paused }; for (const k of SHARED) inp[k] = s[k]; const r = step(inp, { type: 'tick', dt }); for (const k of SHARED) { s[k] = r[k]; delete r[k]; } delete r.paused; delete r.inner; return r; });
       if (s.region) { s.region.xfer += dt; if (s.region.xfer >= XFER_T) { s.region.xfer -= XFER_T; sweepStore(s); }
         s.region.trk = (s.region.trk || 0) + dt; if (s.region.trk >= TRICKLE_T) { s.region.trk -= TRICKLE_T; trickle(s); } } }
+    if (s.syndicate && s.syndicate.parcels.length) { const y = s.syndicate;
+      y.parcels = y.parcels.filter(p => { p.t += dt; if (p.t < GIFT_T) return true;
+        y.pend.push({ mid: p.mid, cargo: p.cargo, qty: p.qty }); const m = y.members.find(x => x.id === p.mid);
+        if (m) { m.youGave += p.qty; m.favour.player = Math.max(-FAV_MAX, Math.min(FAV_MAX, Math.round((m.favour.player + p.qty / 10) * 100) / 100)); } return false; }); }
     s.time += dt;
     const slow = s.stock.grain <= 0 ? 0.5 : 1;
     s.upk += dt;

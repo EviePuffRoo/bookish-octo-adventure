@@ -1,7 +1,7 @@
 // P7a member engine: a member runs a full settlement on the same pure step(), through the same actions as the player.
 // A utility AI scores every legal action, weighted by personality; it acts every 4-12s and takes a 20-60s break now and then.
 // Pure and deterministic: a member's hand is part of the member (seeded rng, saved), and it advances in fixed 0.25s steps whatever dt arrives.
-import { step, BUILDINGS, COSTS, HALL, CHARTERS, RES_OF, isWorkable, canBuild, canAfford, canUpgrade, costOk, canCarve, canFold, canShip, cargoAvail, canWaystation, canStance,
+import { settlementOf, caps, FAV_MAX, step, BUILDINGS, COSTS, HALL, CHARTERS, RES_OF, isWorkable, canBuild, canAfford, canUpgrade, costOk, canCarve, canFold, canShip, cargoAvail, canWaystation, canStance,
   canFound, foundOk, canRoad, roadOk, foundedCount, maxFounded, canSetOut, canBuyUp, upgradeList, stanceOf, priceOf, dist, hexAt, MAX_LEGS } from './state.js';
 
 export const HAND_STEP = 0.25, ACT_MIN = 4, ACT_MAX = 12, BREAK_MIN = 20, BREAK_MAX = 60, LOG_KEEP = 8;
@@ -77,11 +77,24 @@ function act(m) {
   if (nextR(h) < .08 + (1 - m.traits.focus) * .12) h.brk = BREAK_MIN + (BREAK_MAX - BREAK_MIN) * nextR(h); // a break: the settlement keeps ticking, the hand rests
 }
 
+// what the main thread tells a member each tick: the player's need (null when comfortable), the member's regard for you, and parcels that reached its hall
+export const ctxFor = (m, c) => ({ need: c && c.need || null, fav: c && c.favs ? c.favs[m.id] || 0 : 0, give: c && c.give ? c.give.filter(g => g.mid === m.id) : [] });
+// a member fills your need in turn: sooner the higher its regard for you and its generosity, out of stock beyond a thrift-sized reserve
+function gift(m, ctx) {
+  const T = m.traits, fav = Math.max(0, Math.min(FAV_MAX, ctx.fav || 0)); m.gt = (150 - 80 * fav / FAV_MAX) / (.4 + T.generosity);
+  const c = ctx.need; if (!c) { m.gt = 30; return; }
+  const hs = settlementOf(m.state, 0), keep = 15 + 15 * T.thrift, n = T.generosity > .6 ? 20 : 10;
+  if (!hs || (hs.stock[c] || 0) - keep < n) { m.gt = 30; return; }
+  hs.stock[c] -= n; m.seq = (m.seq || 0) + 1; m.out.push({ seq: m.seq, cargo: c, n, t: Math.round(m.state.time * 10) / 10 }); if (m.out.length > 6) m.out.shift();
+}
 // advance a member by dt play-seconds (any dt: it runs in fixed steps and keeps the remainder)
-export function tickMember(m0, dt) {
-  const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice() }, h = m.hand; h.acc += dt;
+export function tickMember(m0, dt, ctx = {}) {
+  const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice(), out: (m0.out || []).slice() }, h = m.hand; h.acc += dt;
+  if (ctx.give && ctx.give.length) { m.state = JSON.parse(JSON.stringify(m.state)); const hs = settlementOf(m.state, 0), cp = caps(hs).storage; for (const g of ctx.give) hs.stock[g.cargo] = Math.min(cp, (hs.stock[g.cargo] || 0) + g.qty); }
+  if (m.gt == null) m.gt = 60 + (m.id * 17) % 40;
   while (h.acc >= HAND_STEP - 1e-9) {
     h.acc -= HAND_STEP; m.state = step(m.state, { type: 'tick', dt: HAND_STEP });
+    m.gt -= HAND_STEP; if (m.gt <= 0) gift(m, ctx);
     if (h.brk > 0) { h.brk = Math.max(0, h.brk - HAND_STEP); continue; }
     h.t -= HAND_STEP; if (h.t <= 0) act(m); }
   return m;
