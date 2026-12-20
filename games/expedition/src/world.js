@@ -216,12 +216,13 @@ export function createWorld(canvas, state) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0006;
   const SUNCOL = col('#ffd9a0'), DUSKCOL = col('#ff9a5a'), tmpC = new THREE.Color();
-  let sunElev = SUN_ELEV, dusk = 0;
+  let sunElev = SUN_ELEV, dusk = 0, night = 0; const NIGHTCOL = col('#38434d');
   const applySun = () => {
     const e = (sunElev + (4 - sunElev) * dusk) * Math.PI / 180, a = 235 * Math.PI / 180;
     sun.position.set(Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, focusZ + Math.cos(e) * Math.cos(a) * 35);
     sun.color.copy(SUNCOL).lerp(DUSKCOL, dusk); sun.intensity = 2.6 - dusk * 1.5; hemi.intensity = .75 - dusk * .35;
-    realScene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk); realScene.fog.color.copy(realScene.background);
+    realScene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk).lerp(NIGHTCOL, night); realScene.fog.color.copy(realScene.background);
+    sun.intensity *= 1 - night * .18;
   };
   const setSun = e => { sunElev = e; applySun(); };
   const setDusk = d => { dusk = d; applySun(); }; applySun();
@@ -229,12 +230,12 @@ export function createWorld(canvas, state) {
   // gallery floor, then plinth: bevelled limestone cap over bevelled soil strata
   const PW = PLINTH.w, PD = PLINTH.z1 - PLINTH.z0, zFront = PLINTH.z1, strataH = [.55, .42, .5, .46, .5];
   const PH = PLINTH.cap + strataH.reduce((a, b) => a + b, 0);
-  const floorMat = pbr('sandy_gravel_02', '#b3a37f', 40, 1, false);
+  const floorMat = pbr('sandy_gravel_02', '#b3a37f', 40, 1, false), FLOORDAY = floorMat.color.clone();
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), floorMat);
   floor.rotation.x = -Math.PI / 2; floor.position.y = -PH - .02; floor.receiveShadow = true; realScene.add(floor);
   const plinth = new THREE.Group(); plinth.position.z = CENTER_Z; scene.add(plinth);
   const capMat = pbr('rock_wall_08', PAL.limestone, .25, .95, false);
-  const cap = bevBox(PW + .3, PLINTH.cap, PD + .3, .09, capMat); cap.position.y = -PLINTH.cap / 2; plinth.add(cap);
+  const cap = bevBox(PW + .3, PLINTH.cap, PD + .3, .09, capMat); cap.position.y = -PLINTH.cap / 2; plinth.add(cap); const capLook = capMat.clone(); cap.material = capLook;
   const strataCols = ['#d2c09a', '#b8996a', '#9a7a52', '#7a5c3e', '#8b6f4d'];
   let yy = -PLINTH.cap; const strataMats = [];
   strataH.forEach((h, i) => {
@@ -254,14 +255,18 @@ export function createWorld(canvas, state) {
     const f = stoneLabel(pw - .1, ph - .1); f.rotation.x = -Math.PI / 2; f.position.y = th - .01 + .004; g.add(f);
     g.userData.redraw = txt => f.userData.redraw(txt); return g;
   }
+  let gilded = 0, titleFace = null;
   const title = new THREE.Group(); // inlaid into the plinth's front face
   { const sl = bevBox(7.2, 1.06, .16, .04, capMat); title.add(sl);
     const f = textPlane(1024, 150, 6.9, .86, (g, w, h) => { g.clearRect(0, 0, w, h); const r = 22;
       g.strokeStyle = 'rgba(60,44,30,.7)'; g.lineWidth = 6; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, r); g.stroke();
       g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 3; g.beginPath(); g.roundRect(12, 13, w - 16, h - 16, r); g.stroke();
-      engrave(g, 'EXPEDITION', w / 2, h / 2 + 6, 110); });
+      if (gilded) { g.font = `110px ${FONT_CARVED}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const gr = g.createLinearGradient(0, 30, 0, 120); gr.addColorStop(0, '#f2d27a'); gr.addColorStop(.5, '#c8963e'); gr.addColorStop(1, '#8a5f1c');
+        g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(60,40,12,.85)'; g.strokeText('EXPEDITION', w / 2, h / 2 + 6 + 38); g.fillStyle = gr; g.fillText('EXPEDITION', w / 2, h / 2 + 6 + 38);
+        g.strokeStyle = 'rgba(242,210,122,.9)'; g.lineWidth = 3; g.beginPath(); g.roundRect(14, 15, w - 28, h - 28, 20); g.stroke(); }
+      else engrave(g, 'EXPEDITION', w / 2, h / 2 + 6, 110); });
     Object.assign(f.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); f.receiveShadow = false; f.renderOrder = 2;
-    f.userData.redraw(); f.position.z = .085; title.add(f); title.position.set(0, -1.05, zFront + .01); scene.add(title); }
+    f.userData.redraw(); f.position.z = .085; title.add(f); titleFace = f; title.position.set(0, -1.05, zFront + .01); scene.add(title); }
   // fold seal: an ochre wax seal pressed into the plinth's front face under the title. Whole until the settlement matures, then it cracks and glows.
   const SEAL_POS = new THREE.Vector3(0, -2.2, zFront + .06);
   const sealG = new THREE.Group(); sealG.position.copy(SEAL_POS); scene.add(sealG);
@@ -300,7 +305,7 @@ export function createWorld(canvas, state) {
   const slab = new THREE.Group(); slab.position.set(SLAB.x, SLAB.y, SLAB.z); slab.rotation.x = -SLAB.tilt; scene.add(slab);
   const slabBase = bevBox(SLAB.w + .3, .34, SLAB.h + .3, .07, mat('#b9aa8c', .95)); // thickness along the slab's normal
   slabBase.geometry.rotateX(Math.PI / 2); slabBase.position.set(0, 0, -.2); slab.add(slabBase);
-  const disp = { grain: 0, timber: 0, stone: 0, goods: 0 }, shown = { grain: -1, timber: -1, stone: -1, goods: -1 }; let capShown = 0, lastS = null, goodsLabel = '';
+  const disp = { grain: 0, timber: 0, stone: 0, goods: 0 }, shown = { grain: -1, timber: -1, stone: -1, goods: -1 }; let capShown = 0, lastS = null, goodsLabel = '', jade = 0;
   const counters = textPlane(1024, 280, SLAB.w, SLAB.h, (g, w, h) => {
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
@@ -310,8 +315,9 @@ export function createWorld(canvas, state) {
       const txt = k === 'goods' ? (goodsLabel || 'SEALED') : k.toUpperCase();
       let f = 64; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(txt).width > cw - 24 && f > 30) { f -= 3; g.font = `${f}px ${FONT_CARVED}`; }
       carve(g, txt, cx, 44, f);
-      g.fillStyle = sealed ? '#c4b595' : '#b9aa8c'; g.beginPath(); g.roundRect(cx - dw / 2, 90, dw, 176, 22); g.fill();
-      g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke();
+      g.fillStyle = sealed ? '#c4b595' : jade ? '#8fb7a0' : '#b9aa8c'; g.beginPath(); g.roundRect(cx - dw / 2, 90, dw, 176, 22); g.fill();
+      g.strokeStyle = jade && !sealed ? '#2f5a48' : PAL.loam; g.lineWidth = 5; g.stroke();
+      if (jade && !sealed) { g.strokeStyle = 'rgba(235,250,240,.7)'; g.lineWidth = 3; g.beginPath(); g.roundRect(cx - dw / 2 + 8, 98, dw - 16, 160, 16); g.stroke(); g.strokeStyle = 'rgba(47,90,72,.55)'; g.lineWidth = 3; g.beginPath(); g.roundRect(cx - dw / 2 + 3, 93, dw - 6, 170, 20); g.stroke(); }
       if (sealed) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - dw / 2 + 24, 178); g.lineTo(cx + dw / 2 - 24, 178); g.stroke(); return; }
       const v = disp[k], base = Math.floor(v), fr = v - base;
       g.save(); g.beginPath(); g.roundRect(cx - dw / 2 + 4, 94, dw - 8, 168, 18); g.clip();
@@ -564,14 +570,16 @@ export function createWorld(canvas, state) {
     g.rotation.y = i * 1.3 + .4; scene.add(shadowed(g)); });
   // carts: pushed by a villager, loaded cargo shown on the bed
   const CART_S = 1.9, cartViews = [], park = i => V3(-.95 + .95 * i, TOP, -.85);
+  const CM = { bed: M.wood.clone(), trim: M.wood.clone(), wheel: M.dark.clone(), orn: M.ochre.clone() };
   function makeCart() {
     const g = new THREE.Group(), bed = new THREE.Group(); g.add(bed);
-    bed.add(box(.5, .06, .7, M.wood, 0, .2, 0), box(.5, .12, .04, M.wood, 0, .28, .33), box(.5, .12, .04, M.wood, 0, .28, -.33), box(.04, .12, .7, M.wood, .23, .28, 0), box(.04, .12, .7, M.wood, -.23, .28, 0));
-    for (const sx of [-1, 1]) { const w = cyl(.17, .17, .05, M.dark, sx * .3, .17, 0, 10); w.rotation.z = Math.PI / 2; bed.add(w); w.userData.wheel = true; }
+    bed.add(box(.5, .06, .7, CM.bed, 0, .2, 0), box(.5, .12, .04, CM.trim, 0, .28, .33), box(.5, .12, .04, CM.trim, 0, .28, -.33), box(.04, .12, .7, CM.trim, .23, .28, 0), box(.04, .12, .7, CM.trim, -.23, .28, 0));
+    const orn = new THREE.Group(); orn.visible = false; orn.add(cyl(.02, .02, .55, CM.trim, 0, .6, -.33, 5)); { const d = cyl(.12, .12, .03, CM.orn, 0, .9, -.33, 14); d.rotation.x = Math.PI / 2; orn.add(d); } bed.add(orn);
+    for (const sx of [-1, 1]) { const w = cyl(.17, .17, .05, CM.wheel, sx * .3, .17, 0, 10); w.rotation.z = Math.PI / 2; bed.add(w); w.userData.wheel = true; }
     const load = new THREE.Mesh(new THREE.BoxGeometry(.4, .22, .56), M.thatch); load.position.y = .38; bed.add(load);
     bed.add(cyl(.02, .02, .8, M.wood, 0, .22, .7, 5)); bed.children[bed.children.length - 1].rotation.x = Math.PI / 2;
     const v = makeVillager(); v.scale.setScalar(1.7); scene.add(v); v.visible = false; g.scale.setScalar(CART_S); shadowed(g); scene.add(g);
-    return { g, bed, load, v, ph: 'idle', cargo: null, t0: -9, face: 0, prev: null, wheel: 0 };
+    return { g, bed, load, orn, v, ph: 'idle', cargo: null, t0: -9, face: 0, prev: null, wheel: 0 };
   }
   const cargoMat = c => c === 'timber' ? M.wood : c === 'stone' ? M.stone : c === 'goods' ? M.limeBox : M.thatch;
   const cargoG = new THREE.Group(); scene.add(cargoG);
@@ -947,10 +955,68 @@ export function createWorld(canvas, state) {
 
   // lanterns, lit at dusk
   const lampMat = new THREE.MeshStandardMaterial({ color: '#e9c98a', emissive: PAL.ochre, emissiveIntensity: 0, roughness: .6 });
-  [[-5.3, PLINTH.z0 + .9], [5.3, PLINTH.z0 + .9], [-5.2, 8.9], [5.2, 8.9], [-5.3, 2.4], [5.3, 2.4]].forEach(([x, z]) => {
+  const LAMPS = [[-5.3, PLINTH.z0 + .9], [5.3, PLINTH.z0 + .9], [-5.2, 8.9], [5.2, 8.9], [-5.3, 2.4], [5.3, 2.4]];
+  LAMPS.forEach(([x, z]) => {
     const l = new THREE.Group(); l.position.set(x, 0, z); l.add(cyl(.04, .05, .7, M.wood, 0, .35, 0, 5), box(.2, .26, .2, lampMat, 0, .8, 0), cone(.18, .14, M.dark, 0, 1.0, 0)); scene.add(shadowed(l));
   });
   const lampLight = new THREE.PointLight('#ffb866', 0, 22, 1.6); lampLight.position.set(0, 3, 2); scene.add(lampLight);
+
+  // ---- P5 M3: relic looks (worn from the vitrine). Colours ease between looks; a wear gives that slot a warm flash.
+  const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, 'rgba(255,226,160,.95)'); r.addColorStop(.35, 'rgba(255,190,100,.35)'); r.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const halos = LAMPS.map(([x, z]) => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.scale.set(1.9, 1.9, 1); h.position.set(x, .84, z); h.renderOrder = 6; scene.add(h); return h; });
+  const rockMat = inst.rock.material, plainMat = inst.plain.material, rockBase = rockMat.color.clone(), plainBase = plainMat.color.clone();
+  const rockMoss = tintFor([80, 79, 28], '#7d9162'), plainMoss = tintFor([153, 115, 82], '#b6b988');
+  const PL = { none: ['#D9CBB0', .95], basalt: ['#6a6b6c', 1], marble: ['#f0ebe2', .38] }, GARB = { none: [PAL.loam, PAL.ochre], linen: ['#e9e0ca', '#8a7050'], dyer: ['#9a4034', '#3f6a7a'] };
+  const CARTS = { none: ['#7b5a3a', '#7b5a3a', '#4a3a2a', PAL.ochre], oakcart: ['#b8863f', '#8a5f2c', '#6b4a26', PAL.ochre], paintcart: ['#7E8B5E', '#C8963E', '#4F5F6B', '#d9cbb0'], ancient: ['#a9a392', '#C8963E', '#6a6252', '#e0b559'] };
+  const tc = { cap: new THREE.Color(), body: new THREE.Color(), scarf: new THREE.Color(), cb: new THREE.Color(), ct: new THREE.Color(), cw: new THREE.Color(), co: new THREE.Color(), rock: new THREE.Color(), plain: new THREE.Color(), floor: new THREE.Color() };
+  let lookSig = '', capRough = .95, nightT = 0, lanternA = 0, gildA = 0, wornNow = {}; const kick = {}; let ancientOn = false, lookReady = false;
+  const NIGHTFLOOR = col('#4a525a'), FLASH = col('#ffe6a8');
+  // night-sky gallery: a star field laid on the gallery sand, plus a star dome for when the camera looks up
+  const starTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const pts = []; for (let i = 0; i < 380; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 500, x = 512 + Math.cos(a) * r, y = 512 + Math.sin(a) * r, k = rnd(), f = 1 - r / 520; pts.push([x, y, k]);
+      g.fillStyle = `rgba(250,240,210,${.35 + .6 * f * (k > .85 ? 1 : .6)})`; g.beginPath(); g.arc(x, y, k > .9 ? 4.5 : k > .6 ? 2.8 : 1.8, 0, 7); g.fill();
+      if (k > .9) { g.strokeStyle = `rgba(250,240,210,${.6 * f})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 12, y); g.lineTo(x + 12, y); g.moveTo(x, y - 12); g.lineTo(x, y + 12); g.stroke(); } }
+    g.strokeStyle = 'rgba(240,225,180,.28)'; g.lineWidth = 1.5; for (const o of [[60, 90], [200, 40]]) { g.beginPath(); let n = 0; for (const p of pts.slice(o[0], o[0] + 6)) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); n++; } g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const stars = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: starTex, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  stars.rotation.x = -Math.PI / 2; stars.position.set(0, -PH - .012, CENTER_Z); stars.renderOrder = 1; realScene.add(stars);
+  const dome = (() => { const n = 260, a = new Float32Array(n * 3); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const th = rnd() * 6.283, ph = rnd() * 1.3 + .05; a.set([Math.cos(th) * Math.cos(ph) * 200, Math.sin(ph) * 200, CENTER_Z + Math.sin(th) * Math.cos(ph) * 200], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: '#f6ecd0', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); realScene.add(p); return p; })();
+  const slotMats = () => ({ plinth: [capLook], garb: [M.body, M.scarf], cart: [CM.bed, CM.trim], hexes: [rockMat, plainMat], title: titleFace ? [titleFace.material] : [], gallery: [floorMat] });
+  function applyLooks(s, dt, t) {
+    const w = (s.relics && s.relics.worn) || {}, sg = JSON.stringify(w);
+    if (sg !== lookSig) { const old = wornNow; lookSig = sg; wornNow = w;
+      const nj = w.drum === 'jade' ? 1 : 0, ng = w.title === 'gilded' ? 1 : 0; if (nj !== jade) { jade = nj; lastS = null; }
+      if (ng !== gilded) { gilded = ng; titleFace.userData.redraw(); }
+      ancientOn = w.cart === 'ancient'; for (const k in { ...old, ...w }) if (old[k] !== w[k] && lookReady) kick[k] = t; lookReady = true; }
+    const P = PL[w.plinth] || PL.none, G = GARB[w.garb] || GARB.none, C = CARTS[w.cart] || CARTS.none, k = 1 - Math.exp(-dt * 6);
+    capLook.color.lerp(tc.cap.set(P[0]), k); capRough += (P[1] - capRough) * k; capLook.roughness = capRough;
+    M.body.color.lerp(tc.body.set(G[0]), k); M.scarf.color.lerp(tc.scarf.set(G[1]), k);
+    CM.bed.color.lerp(tc.cb.set(C[0]), k); CM.trim.color.lerp(tc.ct.set(C[1]), k); CM.wheel.color.lerp(tc.cw.set(C[2]), k); CM.orn.color.lerp(tc.co.set(C[3]), k);
+    const mo = w.hexes === 'moss'; rockMat.color.lerp(mo ? rockMoss : rockBase, k); plainMat.color.lerp(mo ? plainMoss : plainBase, k);
+    nightT = w.gallery === 'nightsky' ? 1 : 0; night += (nightT - night) * (1 - Math.exp(-dt * 2.2)); if (Math.abs(night - nightT) < .002) night = nightT;
+    floorMat.color.copy(FLOORDAY).lerp(NIGHTFLOOR, night); stars.material.opacity = night * (.8 + .2 * Math.sin(t * 1.3)); dome.material.opacity = night * (.85 + .15 * Math.sin(t * 2.1)); dome.visible = stars.visible = night > .004;
+    lanternA += ((w.lamps === 'lantern' ? 1 : 0) - lanternA) * (1 - Math.exp(-dt * 3)); gildA += (gilded - gildA) * k;
+    for (const c of cartViews) c.orn.visible = ancientOn;
+    const sm = slotMats(); for (const sl in sm) { const f = kick[sl] != null ? Math.max(0, 1 - (t - kick[sl]) / .9) : 0, e = f * f * .6, shim = sl === 'title' ? gildA * (.1 + .08 * Math.sin(t * 2.4)) : 0;
+      for (const m of sm[sl]) { m.emissive.copy(FLASH); m.emissiveIntensity = e + shim; } }
+    halos.forEach((h, i) => { h.material.opacity = Math.min(1, lanternA * (.55 + .12 * Math.sin(t * 2.2 + i * 1.7)) + dusk * .7); h.scale.setScalar(1.7 + .15 * Math.sin(t * 2.2 + i) + (kick.lamps != null ? Math.max(0, 1 - (t - kick.lamps) / .8) * 1.2 : 0)); });
+  }
+  // the vitrine cue: a carved arrow tablet on the plinth's west rim, glowing while a new shard waits there
+  const VTAB_POS = new THREE.Vector3(-4.35, 0, 5.7);
+  const vtab = (() => { const g = new THREE.Group(); g.position.copy(VTAB_POS);
+    const sh = new THREE.Shape(); sh.moveTo(-1.15, 0); sh.lineTo(-.55, .5); sh.lineTo(1.0, .5); sh.lineTo(1.0, -.5); sh.lineTo(-.55, -.5); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: true, bevelThickness: .03, bevelSize: .035, bevelSegments: 2 }); geo.rotateX(-Math.PI / 2);
+    const m = capMat.clone(); m.emissive = col(PAL.ochre); m.emissiveIntensity = 0; const slab = new THREE.Mesh(geo, m); slab.castShadow = slab.receiveShadow = true; g.add(slab);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(-.1, .02, 0); glow.renderOrder = 5; g.add(glow);
+    const face = textPlane(512, 256, 1.5, .75, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(60,44,30,.6)'; c.lineWidth = 5; c.beginPath(); c.moveTo(120, 20); c.lineTo(w - 24, 20); c.lineTo(w - 24, h - 20); c.lineTo(120, h - 20); c.lineTo(24, h / 2); c.closePath(); c.stroke();
+      let f = 78; c.font = `${f}px ${FONT_CARVED}`; engrave(c, 'VITRINE', w / 2 + 38, h / 2 + 26, f); });
+    Object.assign(face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); face.receiveShadow = false; face.renderOrder = 2; face.rotation.x = -Math.PI / 2; face.position.set(.05, .148, 0); face.userData.redraw(); g.add(face);
+    g.userData = { m, glow }; scene.add(g); return g; })();
+  let vtabKick = -9;
+  function syncVtab(on, dt, t) { const u = vtab.userData, k = on ? .5 + .5 * Math.sin(t * 3.2) : 0, kk = Math.max(0, 1 - (t - vtabKick) / .6);
+    u.m.emissiveIntensity += ((on ? .25 + .3 * k : 0) - u.m.emissiveIntensity) * Math.min(1, dt * 8); u.glow.material.opacity += ((on ? .45 + .4 * k : 0) - u.glow.material.opacity) * Math.min(1, dt * 8);
+    vtab.position.x = VTAB_POS.x - (on ? .08 * k : 0) - Math.sin(kk * Math.PI) * .18; vtab.scale.setScalar(1.25 * (1 + Math.sin(kk * Math.PI) * .12)); }
 
   // floating labels: carved plate that rises and fades ("+1", building names)
   const floaters = [], fcache = {};
@@ -975,7 +1041,8 @@ export function createWorld(canvas, state) {
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length); vill.forEach((m, i) => { const on = i < s.villagers.length; if (!on) { m.visible = false; m.userData.gone = true; flags[i].visible = false; } else if (m.userData.gone) { m.userData.gone = false; m.visible = true; } });
     for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .22 * e); } u.plab.visible = e > .5; }
-    setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2; lampLight.intensity = dusk * 90;
+    applyLooks(s, dt, t); syncVtab(!!ui.vtabGlow, dt, t);
+    setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2 + lanternA * (1.4 + .3 * Math.sin(t * 2.2)); lampLight.intensity = dusk * 90 + lanternA * 16;
     // odometer counters
     let dirty = s.hall.level + (hasUp(s, 'vaults') ? 'v' : '') !== lastS;
     for (const k of ['grain', 'timber', 'stone', 'goods']) {
@@ -1246,5 +1313,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
-  return { rimG, realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { rimG, realScene, VTAB_POS, vtabKick: t => { vtabKick = t; }, wearKick: (sl, t) => { kick[sl] = t; }, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

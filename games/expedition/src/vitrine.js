@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
 import { CENTER_Z, M, mat, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack } from './world.js';
-import { RELICS, TIER_NAMES, BUY_COST } from './state.js';
+import { RELICS, TIER_NAMES, BUY_COST, LOOK_SLOT, canWear, wornId } from './state.js';
 import { TIER_COL } from './yard.js';
 
 export const VIT = { x: -9.3, zOff: -1, w: 6.0, h: 7.85, ledge: .9, base: 1.1, cw: 1024, ch: 1340 };
@@ -58,7 +58,7 @@ export function createVitrine({ world, onRoot }) {
   lab.userData.redraw(); lab.position.set(0, VIT.base + VIT.h + .2, -.18); g.add(lab);
   // the shelves: one canvas back panel
   const dustOf = s => s.relics.dust;
-  let sig = '', cur = null;
+  let sig = '', cur = null, selId = null;
   const panel = textPlane(VIT.cw, VIT.ch, VIT.w, VIT.h, (c, w, h, s) => {
     c.fillStyle = '#cdbf9f'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.45)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
     const R = s.relics, doneN = R.done.length; engrave(c, doneN + ' OF 12 FINISHED', w / 2, 92, 46, FONT_NUM, '700 ');
@@ -66,11 +66,11 @@ export function createVitrine({ world, onRoot }) {
       engrave(c, TIER_NAMES[ti] + ' · BUY A SHARD ' + BUY_COST[ti] + ' DUST', w / 2, y0 + 28, 36);
       for (const r of row) { const q = slotRect(r.id), n = R.shards[r.id] || 0, done = R.done.includes(r.id), st = done ? 2 : n > 0 ? 1 : 0, can = !done && R.dust >= BUY_COST[ti];
         c.fillStyle = done ? 'rgba(255,248,230,.45)' : 'rgba(80,60,40,.14)'; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 22); c.fill();
-        c.strokeStyle = can ? PAL.ochre : 'rgba(60,44,30,.5)'; c.lineWidth = can ? 8 : 4; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 22); c.stroke();
+        const sel = selId === r.id, wn = wornId(s, r.id); c.strokeStyle = sel ? PAL.loam : can ? PAL.ochre : wn ? PAL.lichen : 'rgba(60,44,30,.5)'; c.lineWidth = sel ? 12 : can || wn ? 8 : 4; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 22); c.stroke();
         icon(c, r.id, q.cx, q.y + 64, 46, st, ti);
         const ls = nameLines(r.label); let f = 38; c.font = `${f}px ${FONT_CARVED}`; while (Math.max(...ls.map(l => c.measureText(l).width)) > q.w - 20 && f > 24) { f -= 2; c.font = `${f}px ${FONT_CARVED}`; }
         ls.forEach((l, k) => engrave(c, l, q.cx, q.y + 134 + k * (f + 2) + (ls.length < 2 ? f / 2 : 0), f));
-        engrave(c, (done ? 3 : n) + '/3', q.cx, q.y + q.h - 24, 44, FONT_NUM, '700 '); } });
+        engrave(c, wn ? 'WORN' : (done ? 3 : n) + '/3', q.cx, q.y + q.h - 24, 44, FONT_NUM, '700 '); } });
   });
   Object.assign(panel.material, { emissive: new THREE.Color('#ffffff'), emissiveMap: panel.material.map, emissiveIntensity: .6 }); panel.position.set(0, VIT.base + VIT.h / 2, -.5); g.add(panel); hits.push(panel); panel.userData.vit = { k: 'panel' }; panel.receiveShadow = false;
   for (const sx of [-1, 1]) g.add(box(.12, VIT.h, 1.0, M.dark, sx * (VIT.w / 2 - .02), VIT.base + VIT.h / 2, 0)); // inner side walls
@@ -91,6 +91,8 @@ export function createVitrine({ world, onRoot }) {
   const dustPl = stoneLabel(1.9, .62); dustPl.position.set(2.15, .62, 1.835); g.add(dustPl); let dustTxt = '';
   const closePl = stoneLabel(1.9, .62); closePl.position.set(-2.2, .62, 1.835); closePl.userData.redraw('CLOSE'); g.add(closePl);
   hitBox(1.5, 1.6, 1.5, 2.15, VIT.ledge + .7, 1.3, 'urn'); hitBox(2.3, .9, 1.0, -2.2, .55, 1.8, 'close'); hitBox(2.3, .9, 1.0, 2.15, .55, 1.8, 'urn');
+  const wearPl = stoneLabel(2.0, .62); wearPl.position.set(0, .62, 1.835); g.add(wearPl); let wearTxt = '', wearKick = -9;
+  hitBox(2.0, .9, 1.0, 0, .55, 1.8, 'wear');
   shadowed(base); shadowed(foot);
   const chips = [], flash = {};
   let doorA = 0, doorV = 0, urnKick = -9, urnPos = V3(0, 0, 0);
@@ -98,10 +100,12 @@ export function createVitrine({ world, onRoot }) {
   const chipMat = t => mat(TIER_COL[t], .7);
   function fly(id, tier, t, from) { const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .16, .5), chipMat(tier)); shadowed(m); m.position.copy(from); onRoot.add(m); chips.push({ m, from: from.clone(), to: slotWorld(id).setZ(CASE.z + .4), id, t0: t, d: .9 }); }
   function sync(s, dt, t, open) {
-    const R = s.relics, sg = JSON.stringify([R.shards, R.dust, R.done]); if (sg !== sig) { sig = sg; panel.userData.redraw(s); }
+    const R = s.relics, sg = JSON.stringify([R.shards, R.dust, R.done, R.worn, selId]); if (sg !== sig) { sig = sg; panel.userData.redraw(s); }
     const want = open ? 1 : 0; for (let n = 0, h = Math.min(dt, .1) / 4; n < 4; n++) { doorV += ((want - doorA) * 120 - doorV * 10) * h; doorA += doorV * h; } door.rotation.x = -2.4 * Math.max(0, doorA);
     for (const r of RELICS) { const done = R.done.includes(r.id), k = Math.max(0, Math.sin(t * 1.3 + RELICS.indexOf(r) * 1.1)); gl[r.id].material.opacity = done ? .03 + Math.pow(k, 8) * .16 : 0;
       const u = flash[r.id] != null ? (t - flash[r.id]) / .9 : 1, f = u < 0 ? 0 : Math.max(0, 1 - u); fl[r.id].material.opacity = f * .55; }
+    { const tx2 = !selId ? 'CHOOSE' : wornId(s, selId) ? 'TAKE OFF' : 'WEAR'; if (tx2 !== wearTxt) { wearTxt = tx2; wearPl.userData.redraw(tx2); }
+      const k = t - wearKick, sq = k >= 0 && k < .4 ? Math.sin(k / .4 * Math.PI) : 0; wearPl.scale.set(1 + sq * .1, 1 + sq * .1, 1); wearPl.position.y = .62 + sq * .05; wearPl.material.opacity = selId ? 1 : .55; }
     const tx = 'DUST ' + R.dust; if (tx !== dustTxt) { dustTxt = tx; dustPl.userData.redraw(tx); }
     { const k = t - urnKick, sq = k >= 0 && k < .4 ? Math.sin(k / .4 * Math.PI) : 0; urn.scale.set(1 + sq * .12, 1 - sq * .08, 1 + sq * .12); urn.rotation.z = k >= 0 && k < .5 ? Math.sin(k * 30) * .06 * (1 - k * 2) : 0; dustTop.position.y = .8 + Math.min(R.dust, 40) / 40 * .16; }
     for (let i = chips.length - 1; i >= 0; i--) { const c = chips[i], a = (t - c.t0) / c.d; if (a < 0) { c.m.visible = false; continue; } c.m.visible = true;
@@ -111,5 +115,5 @@ export function createVitrine({ world, onRoot }) {
   const pick = (ray, open) => { const set = open ? hits.filter(h => h !== caseHit) : [caseHit], h = ray.intersectObjects(set, false)[0]; if (!h) return null; const d = h.object.userData.vit;
     if (d.k === 'panel') { const cx = h.uv.x * VIT.cw, cy = (1 - h.uv.y) * VIT.ch; for (const r of RELICS) { const q = slotRect(r.id); if (cx >= q.x && cx <= q.x + q.w && cy >= q.y && cy <= q.y + q.h) return { k: 'slot', id: r.id }; } return { k: 'panel' }; }
     return { k: d.k }; };
-  return { group: g, CASE, slotWorld, pick, sync, fly, flashSlot: (id, t) => { flash[id] = t; }, kickUrn: t => { urnKick = t; }, urnWorld: () => V3(CASE.x + 2.15, -PH + VIT.ledge + 1.3, CASE.z + 1.0), closeWorld: () => V3(CASE.x - 2.2, -PH + VIT.ledge + .3, CASE.z + 1.95), caseWorld: () => V3(CASE.x, -PH + 3.8, CASE.z + .6), get open() { return doorA; } };
+  return { group: g, CASE, slotWorld, pick, sync, fly, flashSlot: (id, t) => { flash[id] = t; }, kickUrn: t => { urnKick = t; }, kickWear: t => { wearKick = t; }, select: id => { selId = id; }, get sel() { return selId; }, wearWorld: () => V3(CASE.x, -PH + VIT.ledge + .3, CASE.z + 1.95), urnWorld: () => V3(CASE.x + 2.15, -PH + VIT.ledge + 1.3, CASE.z + 1.0), closeWorld: () => V3(CASE.x - 2.2, -PH + VIT.ledge + .3, CASE.z + 1.95), caseWorld: () => V3(CASE.x, -PH + 3.8, CASE.z + .6), get open() { return doorA; } };
 }

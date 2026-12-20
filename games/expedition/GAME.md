@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P5 M3 (relic looks, WEAR)
+Status: building P6a M1 (strata drawer)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -144,7 +144,7 @@ the one they need.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks (relics.md).
   - [x] M1 expedition yard on the region's north rim; bearing dial, provisions, legs (2 min each, play time only); returns with sealed crates; charts drawn on the sand.
   - [x] M2 dig mounds in settlements; shards, 12 relics, dust and buy-a-shard; the vitrine west of the plinth.
-  - [ ] M3 the 12 looks themselves, WEAR and free swapping; juice and sound. Plus: cue the off-screen vitrine (a carved arrow tablet on the plinth's west rim reading VITRINE, which glows when a shard arrives; tap it to glide there).
+  - [x] M3 the 12 looks themselves, WEAR and free swapping; juice and sound. Plus: cue the off-screen vitrine (a carved arrow tablet on the plinth's west rim reading VITRINE, which glows when a shard arrives; tap it to glide there).
 - **P6 Layers**: underground, sea, air and space as new map layers and folds. Strata Drawers (layers.md); air and space after the next fold.
 - **P6a Underground**
   - [ ] M1 strata drawer at Hall L2 (brass handle, specimen-drawer slide); 37-hex under-map, shaft, tunnelling and reveal; rope lift.
@@ -322,3 +322,4 @@ the one they need.
 - [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4. **Resolved (human): in M3 founding and store links need roads, one shared culture state, and a dissolve for the centre-tile swap.**
 - [builder] P4a M2: "builds 2x faster" (scaffolds) has nothing to speed up because buildings are instant, so it halves forest-clearing and razing time instead. Twin ovens adds a second oven chimney and paving lifts road level to 2; the other upgrades change numbers only (no new map prop). Spy steals the culture it is delivering to, every 5th Spy cart overall; the Surveyor, water mill (+1 cart) and terraces (+10%) are live. -> confirm, or name a better target for scaffolds and more map changes. **Resolved (human): approved as built.**
 - [builder] P4c M2: clashes resolve at the end of each MARCH, after the trains step, for every adjacent squad/train pair from a snapshot of strengths (+1 brace, +1 standing on rock); each pair costs the loser 1 (ties both), so a unit touching two enemies can lose 2 in a turn. A train that reaches the exit but is routed in that same clash does not count as a loss. Clashes show on a carved plaque over the pair (loser struck through); routed units walk off the slab edge. AUTO plays the rest from current strengths: free squads step toward the nearest train and brace every turn. The MARCH and turn tally stones were narrowed to fit the AUTO stone on the apron. Mid-fight saves were already dropped on load, so the fight auto-resolves as before. -> confirm or redirect. **Resolved (human): approved as built.**
+- [builder] P5 M3: the 8 look slots are plinth (basalt/marble tint the plinth cap), garb (villager clothes), cart (3 carts; ancient adds a sun-disc post), hexes (moss greens rock and plain tops), drum (jade counters), lamps (lantern dusk: lamps glow by day with halos), title (gilded EXPEDITION), gallery (night sky: darker sand with stars, grey-slate far fog). Looks start unworn; tap a finished relic, then the WEAR plaque on the vitrine ledge (TAKE OFF if already worn). Colours ease, the slot flashes warm. The VITRINE arrow tablet sits on the west rim near the rack and glows until the vitrine is opened after a shard lands; tapping it opens (glides to) the vitrine. No state version bump (worn existed; added relics.seen). -> confirm or redirect.

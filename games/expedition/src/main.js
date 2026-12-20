@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST } from './state.js';
+  canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
@@ -223,14 +223,18 @@ function digTap() {
   if (!canDig(state, d.q, d.r)) { world.floater('NEEDS ' + DIG_STONE + ' STONE', P, clock, undefined, true); sfx.deny(); return true; }
   act({ type: 'dig', q: d.q, r: d.r }); world.floater(m.paid ? 'DIG ON' : 'DIG · -' + DIG_STONE + ' STONE', P, clock, undefined, true); sfx.crouch(); save(); return true;
 }
-function openVit() { vitOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); sfx.page(); world.pulseAt(vit.CASE.x, vit.CASE.z + 1.2, clock, '#C8963E', 2.4, .1); }
+function openVit() { vitOpen = true; vit.select(null); act({ type: 'vitseen' }); selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); sfx.page(); world.pulseAt(vit.CASE.x, vit.CASE.z + 1.2, clock, '#C8963E', 2.4, .1); }
 function vitTap(e) {
   if (vitU < .9) return;
   const h = vit.pick(ray, true), R = state.relics, say = (txt, p) => world.floater(txt, p, clock, undefined, true);
   if (!h || h.k === 'close') { vitOpen = false; sfx.page(); return; }
+  if (h.k === 'wear') { const id = vit.sel, WP = vit.wearWorld().add(new THREE.Vector3(0, .6, .2)); vit.kickWear(clock);
+    if (!id || !canWear(state, id)) { say('TAP A FINISHED RELIC', WP); sfx.deny(); return; }
+    const was = wornId(state, id), r = RELICS.find(x => x.id === id); act({ type: 'wear', id }); vit.flashSlot(id, clock); say(was ? 'TAKEN OFF' : 'WORN: ' + r.label, WP); sfx.wear(was ? -1 : r.tier);
+    world.pulseAt(vit.CASE.x, vit.CASE.z + 1.4, clock, was ? '#5B4632' : '#C8963E', 2.6, .1); save(); return; }
   if (h.k === 'urn') { vit.kickUrn(clock); say('DUST ' + R.dust, vit.urnWorld()); sfx.select(); return; }
   if (h.k === 'slot') { const r = RELICS.find(x => x.id === h.id), P = vit.slotWorld(h.id).add(new THREE.Vector3(0, .5, 1.2));
-    if (R.done.includes(h.id)) { say(r.label + ': FINISHED', P); vit.flashSlot(h.id, clock); sfx.select(); return; }
+    if (R.done.includes(h.id)) { vit.select(vit.sel === h.id ? null : h.id); say(r.label + (wornId(state, h.id) ? ': WORN' : ': FINISHED'), P); vit.flashSlot(h.id, clock); sfx.select(); return; }
     if (!buyOk(state, h.id)) { say('NEEDS ' + BUY_COST[r.tier] + ' DUST · HAVE ' + R.dust, P); vit.kickUrn(clock); sfx.deny(); return; }
     act({ type: 'buyshard', id: h.id }); vit.fly(h.id, r.tier, clock, vit.urnWorld()); vit.kickUrn(clock); say('+1 SHARD · -' + BUY_COST[r.tier] + ' DUST', P); sfx.crate(r.tier); save(); return; }
 }
@@ -264,7 +268,7 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R && screenDist(SUNDIAL_POS, e) <= screenDist(world.SEAL2_POS, e)) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
-  if (vit.pick(ray, false)) { openVit(); return; }
+  if (vit.pick(ray, false) || screenDist(world.VTAB_POS, e) < 60) { if (screenDist(world.VTAB_POS, e) < 60) world.vtabKick(clock); openVit(); return; }
   if (digTap()) return;
   { const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0];
     if (th) { const o = th.object.parent.userData.opt, C = world.CULT[cultureSel];
@@ -413,9 +417,9 @@ function frame(now) {
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
   digs.sync(state, dt, clock, selected, foldP); vit.sync(state, dt, clock, vitOpen);
-  { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; } }
+  { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; world.vtabKick(clock); sfx.vtab(); } }
   world.setSun(from.sun + (35 - from.sun) * u);
-  world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
+  world.sync(state, dt, clock, selected, { vtabGlow: (state.relics.seq || 0) > (state.relics.seen || 0), visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }

@@ -76,5 +76,9 @@ export const sfx = {
   trickle() { tone(1500, .12, 'sine', .04); tone(1000, .1, 'sine', .03, .06); },
   dial() { tone(330, .07, 'square', .05, 0, 300); noise(.04, 2600, 2, .08); tone(660, .1, 'sine', .05, .05); },
   crate(tier = 0) { noise(.12, 500, .8, .16); tone(140, .12, 'triangle', .14, 0, 90); noise(.2, 1500, .6, .08, .1); [660, 880, 1109, 1319].slice(0, 2 + tier).forEach((f, i) => tone(f, .5, 'sine', .08, .35 + i * .09)); },
+  // P5 M3: wearing a look (tier brightens it); taking one off (-1) is a soft muffled thunk; a shard arriving rings the vitrine tablet
+  wear(tier = 0) { if (tier < 0) { tone(300, .18, 'triangle', .1, 0, 180); noise(.1, 700, .8, .07); return; } noise(.14, 2600, .6, .08); tone(180, .14, 'triangle', .12, 0, 120);
+    [523, 659, 784, 988].slice(0, 2 + tier).forEach((f, i) => tone(f, .8, 'sine', .08, .08 + i * .08)); if (tier >= 2) tone(1568, 1, 'sine', .04, .3); },
+  vtab() { tone(1175, .9, 'sine', .07); tone(1760, .7, 'sine', .035, .03); noise(.03, 4500, 3, .05); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

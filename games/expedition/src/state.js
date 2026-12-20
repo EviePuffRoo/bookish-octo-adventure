@@ -128,6 +128,10 @@ function finishDig(s, h, v) {
   for (const u of s.villagers) if (u.dig && u.target && u.target.q === h.q && u.target.r === h.r) { u.dig = false; if (u !== v) { u.task = 'idle'; u.target = null; } }
   v.dig = false; v.task = 'idle'; v.target = null; v.carry = 'shard'; v.carryT = 1.8; v.carryTier = o.tier; return o;
 }
+// P5 M3 looks: each finished relic is a look for one slot; wearing one replaces the slot's current look, wearing the worn one takes it off (looks only, no stats)
+export const LOOK_SLOT = { basalt: 'plinth', marble: 'plinth', linen: 'garb', dyer: 'garb', oakcart: 'cart', paintcart: 'cart', ancient: 'cart', moss: 'hexes', jade: 'drum', lantern: 'lamps', gilded: 'title', nightsky: 'gallery' };
+export const wornId = (s, id) => !!s.relics.worn && s.relics.worn[LOOK_SLOT[id]] === id;
+export const canWear = (s, id) => !!LOOK_SLOT[id] && s.relics.done.includes(id);
 export const buyOk = (s, id) => { const r = RELICS.find(x => x.id === id); return !!r && !s.relics.done.includes(id) && s.relics.dust >= BUY_COST[r.tier]; };
 
 // P4b Rival: Salt Caravans arrive 10 min after the first fold, camp on an empty outer tile and claim a tile every 4 min (max 4). Claimed tiles can't be founded or roaded.
@@ -549,6 +553,11 @@ export function step(state, action) {
   } else if (action.type === 'buyshard') { // dust buys any missing shard (3/6/12/24 by tier)
     if (!buyOk(s, action.id)) return s;
     const r = RELICS.find(x => x.id === action.id); s.relics.dust -= BUY_COST[r.tier]; addShard(s, r, 'buy');
+  } else if (action.type === 'wear') {
+    if (!canWear(s, action.id)) return s;
+    const R = s.relics, k = LOOK_SLOT[action.id]; R.worn = R.worn || {}; if (R.worn[k] === action.id) delete R.worn[k]; else R.worn[k] = action.id;
+  } else if (action.type === 'vitseen') {
+    s.relics.seen = s.relics.seq || 0;
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
