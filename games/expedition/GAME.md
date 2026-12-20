@@ -46,6 +46,9 @@ the one they need.
 - **first-fold** (P3): Settler Tiles + Roads. A matured settlement folds into the centre of a 19-hex region; routes become roads; found charter-seeded settlements on new tiles and zoom in to play them. → `systems/first-fold.md`
 - **stances** (P4a): Stances. Each culture holds a stance (Trade, Teach, Spy, Patron, Garrison) that changes what deliveries earn: blueprints, foresight and stolen tech, faster drift and perks, garrison strength. → `systems/stances.md`
 - **rival** (P4b): Salt Caravans. A third culture camps on the region edge, claims tiles and sends caravans down your roads; garrisons fight them; drift them to caravanserai and they trade instead. → `systems/rival.md`
+- **command** (P4c): Tactical board. Take command of a caravan fight on a 7-hex board: move or brace squads for up to 6 turns. → `systems/command.md`
+- **relics** (P5): Expeditions + dig shards. Provisioned carts explore beyond the region; digs and expeditions yield shards; 3 shards make a relic (a look); dust stops bad luck. → `systems/relics.md`
+- **layers** (P6): Strata Drawers. An under-map drawer per settlement (ore, Smith charter), then a flooded sea ring with harbours and the Isle folk. → `systems/layers.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
@@ -133,9 +136,23 @@ the one they need.
   - [ ] M1 arrival after 10 min post-fold; camp on an outer tile; claims every 4 min (max 4) with pennants, blocking found/road; SALT as a third culture with tracks and Trade/Teach/Spy/Patron stances; save migration.
   - [ ] M2 caravans every 90s along roads; fights against garrisons with the tally stone; road blocks with log and sand-glass; Spy shows the next caravan; caravanserai turns them into traders. Plus: spearmen read clearly (P4a M3 note).
   - [ ] M3 juice and sound for the rival.
-- **P4c Command**: take command of any fight on a tactical hex board. Needs /pitch.
-- **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
-- **P6 Layers**: underground, sea, air and space as new map layers and folds.
+- **P4c Command**: take command of a caravan fight on a 7-hex tactical board (command.md).
+  - [ ] M1 TAKE COMMAND stone (8s); the board slab rises, camera dives; squads and mule trains placed; move and brace with chalk rings; MARCH stone and turn tally.
+  - [ ] M2 clashes with the tally stone, terrain and brace modifiers, routing, win/lose at 6 turns, AUTO stone; a mid-fight save auto-resolves on load.
+  - [ ] M3 juice and sound for the board.
+- **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks (relics.md).
+  - [ ] M1 expedition yard on the region's north rim; bearing dial, provisions, legs (2 min each, play time only); returns with sealed crates; charts drawn on the sand.
+  - [ ] M2 dig mounds in settlements; shards, 12 relics, dust and buy-a-shard; the vitrine west of the plinth.
+  - [ ] M3 the 12 looks themselves, WEAR and free swapping; juice and sound.
+- **P6 Layers**: underground, sea, air and space as new map layers and folds. Strata Drawers (layers.md); air and space after the next fold.
+- **P6a Underground**
+  - [ ] M1 strata drawer at Hall L2 (brass handle, specimen-drawer slide); 37-hex under-map, shaft, tunnelling and reveal; rope lift.
+  - [ ] M2 mine, mushroom farm, cavern store; ore; Smith charter with tools and its Teach list; metal drift track.
+  - [ ] M3 juice and sound for the underground.
+- **P6b Sea**
+  - [ ] M1 the flood (once, after 10 hexes explored below); 24 sea hexes, coastal tiles, harbours and ships.
+  - [ ] M2 Isle folk culture on two islands (drift, stances, pearls → blueprints); fisheries.
+  - [ ] M3 juice and sound for the sea.
 - **P7 Syndicates**: optional co-op guilds for bigger content. Needs a server.
 
 ## Open Questions  (only the human resolves)
