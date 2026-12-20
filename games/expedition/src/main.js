@@ -30,7 +30,7 @@ const rsynd = createSyndicate(() => rivalMembers(state), members => act({ type: 
   () => ({ rv: Object.fromEntries(state.exhibition.rivals.flatMap(r => r.members.map(m => [m.id, { works: worksNeedsOf(r), perks: r.perks || perksOf(r) }]))) }));
 const world = createWorld(canvas, state), region = createRegion(world, state), hall = createHall({ world });
 const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG }), under = createUnder({ world });
-world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (type === 'shard') sfx.crate(a); else if (sfx[type]) sfx[type](); });
+world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (type === 'shard') sfx.crate(a); else if (type === 'grind') sfx.grind2(); else if (type === 'settle') sfx.settle(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
@@ -178,7 +178,7 @@ function stoneTap(cid) {
   const cu = state.cultures.find(c => c.id === cid), C = world.CULT[cid];
   if (cu.reform) { world.tradeTap('REFORMING TO ' + cu.reform.to.toUpperCase() + ' ' + Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', C.x, C.z, clock, true); sfx.select(); return; }
   let f = preview && preview.cid === cid ? preview.face : STANCES.indexOf(stanceOf(cu)); do f = (f + 1) % STANCES.length; while (!STANCE_LIVE.includes(STANCES[f]) || (cid === 'salt' && STANCES[f] === 'garrison'));
-  preview = { cid, face: f }; stanceAsk.cid = cid; stanceAsk.t = 1.5; sfx.select(); world.pulseAt(C.x - .02 * 1.75, C.z + .74 * 1.75, clock, '#C8963E', 1.0, .5);
+  preview = { cid, face: f }; stanceAsk.cid = cid; stanceAsk.t = 1.5; sfx.select(); sfx.face(STANCES[f]); world.pulseAt(C.x - .02 * 1.75, C.z + .74 * 1.75, clock, '#C8963E', 1.0, .5);
   world.tradeTap(STANCES[f] === stanceOf(cu) ? stanceOf(cu).toUpperCase() + ' HOLDS' : STANCES[f].toUpperCase() + ': ' + STANCE_REFORM_T + 's REFORM', C.x, C.z, clock, true); }
 function stanceTick(dt) { if (!preview) return; stanceAsk.t -= dt; if (stanceAsk.t > 0) return;
   const to = STANCES[preview.face], cid = preview.cid; preview = null;

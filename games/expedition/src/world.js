@@ -836,9 +836,12 @@ export function createWorld(canvas, state) {
       const pv = ui.preview && ui.preview.cid === cu.id ? ui.preview.face : null, want = pv != null ? pv : STANCES.indexOf(cu.reform ? cu.reform.to : stanceOf(cu));
       if (!S2.seen) { S2.seen = true; S2.turns = want; S2.from = S2.to = -(S2.turns + .5) * Math.PI * 2 / 5; S2.t0 = -9; }
       if (want !== stoneFace(S2)) { S2.from = S2.cur != null ? S2.cur : S2.to; S2.turns += (want - stoneFace(S2) + 5) % 5; S2.to = -(S2.turns + .5) * Math.PI * 2 / 5; S2.t0 = t; if (synced && S2.vis > .5) { onEvent('stone'); const cvp = cultureViews[cu.id].g.position; pulseAt(cvp.x + STONE_AT.x * CULT_S, cvp.z + STONE_AT.z * CULT_S, t, '#C8963E', 1.6, .5); } }
-      const u = Math.min(1, (t - S2.t0) / .8); S2.cur = S2.from + (S2.to - S2.from) * (u < 1 ? easeOutBack(u) : 1);
+      const tt = t - S2.t0, u = Math.min(1, Math.max(0, tt - .12) / .8), wind = Math.sin(Math.PI * Math.min(1, Math.max(0, tt) / .12)); // anticipation: a small counter-turn and dip, then the turn with overshoot
+      S2.cur = S2.from + (S2.to - S2.from) * (u < 1 ? easeOutBack(u) : 1) + (S2.to < S2.from ? .1 : -.1) * wind;
+      { const sg = stanceOf(cu) + '|' + (cu.reform ? 1 : 0); if (S2.sg != null && sg !== S2.sg && synced && S2.vis > .5) { const cvp = cultureViews[cu.id].g.position, px = cvp.x + STONE_AT.x * CULT_S, pz = cvp.z + STONE_AT.z * CULT_S;
+          if (cu.reform) { onEvent('grind'); pulseAt(px, pz, t, '#C8963E', 1.2, .3); } else { S2.settleT = t; onEvent('settle', stanceOf(cu)); pulseAt(px, pz, t, '#C8963E', 2.2, .6); } } S2.sg = sg; }
       const grind = cu.reform ? 1 : 0; S2.gl += (grind - S2.gl) * Math.min(1, dt * 4); const pl = .6 + .4 * Math.sin(t * 5);
-      S2.drum.rotation.y = S2.cur + (grind ? Math.sin(t * 9) * .012 : 0); S2.drum.position.y = .05 + STONE_H / 2 - easeInOut(Math.min(1, S2.gl)) * .13 + (1 - Math.min(1, u)) * Math.sin(u * Math.PI) * .12;
+      S2.drum.rotation.y = S2.cur + (grind ? Math.sin(t * 9) * .012 : 0); S2.drum.position.y = .05 + STONE_H / 2 - easeInOut(Math.min(1, S2.gl)) * .13 + (1 - Math.min(1, u)) * Math.sin(u * Math.PI) * .12 - wind * .04 * (u < 1 ? 1 : 0) - (S2.settleT != null ? Math.max(0, 1 - (t - S2.settleT) / .6) * Math.sin((t - S2.settleT) * 14) * .03 : 0); // settle: a decaying thump when the Reform lands
       for (const m of S2.emis) m.emissiveIntensity = S2.gl * (.5 + .35 * pl); S2.glow.material.opacity = S2.gl * (.45 + .25 * pl); S2.glow.scale.setScalar(1 + .06 * pl);
       const pct = cu.reform ? Math.round(cu.reform.t / STANCE_REFORM_T * 50) : -1; if (pct !== S2.pct) { S2.pct = pct; S2.prog.visible = pct >= 0; if (pct >= 0) { S2.prog.geometry.dispose(); S2.prog.geometry = new THREE.RingGeometry(STONE_R * 1.75, STONE_R * 2.05, 40, 1, 0, Math.max(.02, pct / 50 * Math.PI * 2)); } }
       // laurel band + medallions

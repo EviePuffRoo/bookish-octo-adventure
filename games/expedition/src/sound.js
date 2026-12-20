@@ -85,6 +85,12 @@ export const sfx = {
   harbour() { tone(120, .16, 'triangle', .28, 0, 70); noise(.1, 800, .8, .16); tone(140, .16, 'triangle', .22, .22, 80); tone(988, 1.1, 'sine', .08, .55); tone(1480, .8, 'sine', .04, .57); },
   // P7c M2: the season bell is brass (a strike with inharmonic partials, ringing out); the chisel is a short stone tick
   bell() { [[196, .26, 3.6], [392, .12, 3.0], [523, .07, 2.4], [587, .05, 1.8], [884, .03, 1.2]].forEach(([f, v, d]) => tone(f, d, 'sine', v)); noise(.08, 3200, 1.5, .1); tone(98, 2.6, 'sine', .1); },
+  // P4a M4: stances. Each face has its own voice; grind begins the Reform; settle is the stone landing in its new face
+  face(k) { ({ trade: () => { tone(1568, .3, 'sine', .07); tone(2093, .25, 'sine', .05, .06); }, teach: () => { noise(.12, 3200, 2, .08); noise(.1, 4200, 2, .06, .1); tone(880, .2, 'sine', .04, .05); },
+    spy: () => { tone(180, .35, 'sine', .08, 0, 120); noise(.25, 900, 1.5, .05); }, patron: () => { [392, 494, 587].forEach((f, i) => tone(f, .6, 'sine', .07, i * .06)); },
+    garrison: () => { tone(110, .18, 'triangle', .22, 0, 70); noise(.06, 1800, 1.5, .1); tone(220, .12, 'square', .04, .02) } }[k] || (() => {}))(); },
+  grind2() { noise(1.4, 240, .7, .16); tone(62, 1.3, 'triangle', .16, 0, 44); },
+  settle(k) { tone(75, .45, 'triangle', .34, 0, 42); noise(.2, 500, .8, .16); this.face(k); [330, 440].forEach((f, i) => tone(f, .8, 'sine', .06, .15 + i * .1)); },
   chisel() { noise(.05, 2800, 2, .09); tone(520, .06, 'triangle', .05, 0, 300); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };
