@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 18;
+export const VERSION = 19;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -143,6 +143,32 @@ export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r),
 export const key = (q, r) => q + ',' + r;
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
+// P6a Underground: at Hall L2 a settlement gets a strata drawer holding a 37-hex under-map. The shaft under the Hall is the only lit hex;
+// a villager tunnels a dark hex beside a lit one (8s) and reveals it. Seeded per settlement; nothing collapses or is lost.
+export const BELOW_T = 8, BELOW_KINDS = ['soil', 'rock', 'vein', 'cavern', 'seep'];
+export const BELOW_LABEL = { shaft: 'SHAFT', soil: 'SOIL', rock: 'ROCK', vein: 'VEIN · ORE', cavern: 'CAVERN', seep: 'SEEP · WET' };
+export function mkBelow(seed0) {
+  let sd = ((seed0 || 7013) * 9301 + 49297) % 233280 || 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const hexes = [];
+  for (let r = -3; r <= 3; r++) for (let q = -3; q <= 3; q++) { const h = { q, r }; if (dist(h, { q: 0, r: 0 }) > 3) continue;
+    const d = dist(h, { q: 0, r: 0 }), x = rnd();
+    h.k = d === 0 ? 'shaft' : x < .38 ? 'soil' : x < .62 ? 'rock' : x < .74 ? 'vein' : x < .86 ? 'cavern' : 'seep';
+    if (d === 1 && h.k === 'seep') h.k = 'soil'; // the first ring never floods: the way out is always open
+    hexes.push(h); }
+  const ring = d => hexes.filter(h => dist(h, { q: 0, r: 0 }) === d);
+  for (const [k, d] of [['vein', 2], ['cavern', 2]]) if (!hexes.some(h => h.k === k && dist(h, { q: 0, r: 0 }) <= 2)) { const c = ring(d).filter(h => h.k !== 'seep'); c[Math.floor(rnd() * c.length)].k = k; }
+  return { seed: seed0 || 7013, hexes, lit: [key(0, 0)], dig: null };
+}
+export const belowHex = (s, q, r) => s.below && s.below.hexes.find(h => h.q === q && h.r === r);
+export const isLit = (s, q, r) => !!s.below && s.below.lit.includes(key(q, r));
+export const exploredCount = s => s.below ? s.below.lit.length - 1 : 0;
+export const drawerOpen = s => !!s.below && s.hall.level >= 2;
+export function canTunnel(s, q, r) {
+  const b = s.below, h = b && belowHex(s, q, r);
+  if (!b || s.hall.level < 2 || !h || b.dig || isLit(s, q, r)) return false;
+  return DIRS.some(([dq, dr]) => { const n = belowHex(s, q + dq, r + dr); return n && n.k !== 'seep' && isLit(s, n.q, n.r); });
+}
+
 // P3 First Fold: a matured settlement folds into the centre of a 19-hex region; culture routes become roads.
 export const REGION_R = 2, ROAD_AT = [1, 10, 30], CULT_AT = { river: { q: 0, r: -2 }, hills: { q: 2, r: -2 } };
 export const isMature = s => s.hall.level >= 3 && !!s.charter.kind && s.cultures.some(c => Object.values(c.stages).some(v => v >= 2));
@@ -236,7 +262,7 @@ function seedSettlement(s, tl) {
   const works = hexes.filter(h => h.building && isWorkable(h)), vs = [0, 1, 2].map(mkVillager);
   vs.forEach((v, i) => { const w = works[i % Math.max(1, works.length)]; if (w) { v.target = { q: w.q, r: w.r }; v.task = 'walk'; } });
   return { time: 0, upk: 0, hall: { q: 0, r: 0, level: 1 }, hexes, charter: { kind, carving: null }, refinery: { on: true, good: kind, prog: 0, goods: 0, made: 0 }, carts: [mkCart(0)], routes: [], rng: 48271,
-    villagers: vs, stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, terr };
+    villagers: vs, stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 }, terr, seedB: 1000 + tl.q * 31 + tl.r * 17 };
 }
 // M4 stone trickle: every road-linked settlement sends 1 stone from its own stock to the store each TRICKLE_T seconds
 const TRICKLE_T = 10;
@@ -456,7 +482,7 @@ export function step(state, action) {
   const s = JSON.parse(JSON.stringify(state));
   if (action.type === 'assign') {
     const h = hexAt(s, action.q, action.r), v = s.villagers.find(v => v.id === action.id);
-    if (!v || !isWorkable(h)) return s;
+    if (!v || v.tun || !isWorkable(h)) return s;
     if (v.dig) { const m = hexAt(s, v.target.q, v.target.r); if (m && m.mound && m.mound.worker === v.id) m.mound.worker = null; v.dig = false; }
     v.target = { q: h.q, r: h.r }; v.carry = null;
     if (v.next) { v.task = 'walk'; return s; } // finish the current hex step, then re-route
@@ -546,10 +572,15 @@ export function step(state, action) {
     if (s.expedition.finds.length > (action.i || 0)) openCrate(s, action.i || 0);
   } else if (action.type === 'dig') { // a villager walks to the mound and digs it (5 stone, 30s)
     const h = hexAt(s, action.q, action.r); if (!canDig(s, action.q, action.r) || h.mound.worker != null) return s;
-    const free = s.villagers.filter(v => !v.dig).sort((a, b) => (a.task === 'idle' ? 0 : 1) - (b.task === 'idle' ? 0 : 1) || dist(a.at, h) - dist(b.at, h)), v = free[0]; if (!v) return s;
+    const free = s.villagers.filter(v => !v.dig && !v.tun).sort((a, b) => (a.task === 'idle' ? 0 : 1) - (b.task === 'idle' ? 0 : 1) || dist(a.at, h) - dist(b.at, h)), v = free[0]; if (!v) return s;
     if (!h.mound.paid) { s.stock.stone -= DIG_STONE; h.mound.paid = true; }
     h.mound.worker = v.id; v.dig = true; v.target = { q: h.q, r: h.r }; v.carry = null;
     if (v.next) v.task = 'walk'; else { v.task = 'crouch'; v.pre = PRE; v.work = 0; }
+  } else if (action.type === 'tunnel') { // a villager walks to the Hall, rides the rope lift down and cuts the hex open (8s)
+    if (!canTunnel(s, action.q, action.r)) return s;
+    const H = { q: 0, r: 0 }, free = s.villagers.filter(v => !v.dig && !v.tun).sort((a, b) => (a.task === 'idle' ? 0 : 1) - (b.task === 'idle' ? 0 : 1) || dist(a.at, H) - dist(b.at, H)), v = free[0]; if (!v) return s;
+    s.below.dig = { q: action.q, r: action.r, prog: 0, worker: v.id }; v.tun = true; v.target = { q: 0, r: 0 }; v.carry = null;
+    if (v.next) v.task = 'walk'; else if (v.at.q === 0 && v.at.r === 0) { v.task = 'tun'; v.work = 0; } else { v.task = 'crouch'; v.pre = PRE; v.work = 0; }
   } else if (action.type === 'buyshard') { // dust buys any missing shard (3/6/12/24 by tier)
     if (!buyOk(s, action.id)) return s;
     const r = RELICS.find(x => x.id === action.id); s.relics.dust -= BUY_COST[r.tier]; addShard(s, r, 'buy');
@@ -584,6 +615,7 @@ export function step(state, action) {
         if (rf.prog >= refineT(s)) { rf.prog -= refineT(s); s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, refineT(s));
     }
+    if (!s.below && s.hall.level >= 2) s.below = mkBelow(s.seedB);
     digTick(s, dt);
     if (!s.inner && s.folded) saltTick(s, dt);
     if (!s.inner) expTick(s, dt);
@@ -628,12 +660,17 @@ export function step(state, action) {
       if (v.task === 'crouch') { v.pre -= dt * slow; if (v.pre <= 0) { v.task = 'walk'; } }
       if (v.task === 'walk') {
         if (!v.next) {
-          if (v.at.q === v.target.q && v.at.r === v.target.r) { v.task = 'work'; v.work = 0; continue; }
+          if (v.at.q === v.target.q && v.at.r === v.target.r) { v.task = v.tun ? 'tun' : 'work'; v.work = 0; continue; }
           v.next = stepToward(v.at, v.target); v.t = 0;
         }
         v.t += dt * slow / WALK;
         if (v.t >= 1) { v.at = v.next; v.next = null; v.t = 0;
-          if (v.at.q === v.target.q && v.at.r === v.target.r) { v.task = 'work'; v.work = 0; } }
+          if (v.at.q === v.target.q && v.at.r === v.target.r) { v.task = v.tun ? 'tun' : 'work'; v.work = 0; } }
+      } else if (v.task === 'tun') { // below: the villager is on the rope lift or cutting the hex
+        const b = s.below, d = b && b.dig;
+        if (!d || d.worker !== v.id) { v.tun = false; v.task = 'idle'; v.target = null; continue; }
+        d.prog += dt * slow;
+        if (d.prog >= BELOW_T) { b.lit.push(key(d.q, d.r)); b.dig = null; v.tun = false; v.task = 'idle'; v.target = null; }
       } else if (v.task === 'work') {
         const h = hexAt(s, v.at.q, v.at.r);
         if (!isWorkable(h)) { v.task = 'idle'; v.target = null; continue; }

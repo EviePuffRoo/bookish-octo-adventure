@@ -48,6 +48,14 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.waitForTimeout(1800); await shot('5d-rack');
   await page.evaluate(() => window.__game.setBp(true)); await page.waitForTimeout(1200); await shot('5e-blueprints');
   await page.evaluate(() => window.__game.setBp(false)); await page.waitForTimeout(800);
+  // P6a M1: the strata drawer: the STRATA pull on the rim, the slide, a few hexes explored, a villager tunnelling (3s into the 8s job).
+  await page.evaluate(() => window.__game.openDrawer()); await page.waitForTimeout(650); await shot('5f-drawer-sliding');
+  await page.waitForTimeout(1800);
+  await page.evaluate(() => { const g = window.__game, b = g.state.below; b.lit.push('1,0', '0,1', '-1,1', '1,-1', '0,-1', '-1,0'); b.hexes.find(h => h.q === 1 && h.r === 0).k = 'vein'; b.hexes.find(h => h.q === 0 && h.r === -1).k = 'cavern'; b.hexes.find(h => h.q === -1 && h.r === 0).k = 'soil';
+    const t = b.hexes.find(h => h.k !== 'shaft' && !b.lit.includes(h.q + ',' + h.r) && g.state.below.hexes.some(n => n.k !== 'seep' && b.lit.includes(n.q + ',' + n.r) && Math.max(Math.abs(n.q - h.q), Math.abs(n.r - h.r), Math.abs(n.q + n.r - h.q - h.r)) === 1));
+    g.act({ type: 'tunnel', q: t.q, r: t.r }); const v = g.state.villagers.find(x => x.tun); v.at = { q: 0, r: 0 }; v.next = null; v.task = 'tun'; g.state.below.dig.prog = 3.4; });
+  await page.waitForTimeout(900); await shot('5g-drawer-open');
+  await page.evaluate(() => window.__game.closeDrawer()); await page.waitForFunction(() => window.__game.drU === 0, null, { timeout: 30000 }); await page.waitForTimeout(300);
   if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');

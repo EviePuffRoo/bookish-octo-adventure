@@ -1212,7 +1212,7 @@ export function createWorld(canvas, state) {
       d.body.scale.y = sy; d.body.rotation.x = lean + (hung ? .25 : 0);
       d.tool.rotation.z = v.task === 'work' ? -.4 + swing : -.2 - (v.next ? .2 : 0);
       const hop = Math.max(0, 1 - (t - vs.hop) / .35), hopY = hop > 0 ? Math.sin((1 - hop) * Math.PI) * .22 : 0;
-      m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z); m.scale.setScalar(1.35 * Math.max(.001, 1 - visitE * 1.05));
+      m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z); m.scale.setScalar(1.35 * Math.max(.001, (1 - visitE * 1.05) * (v.task === 'tun' ? 0 : 1)));
       const wh = v.task === 'work' && !v.next ? hexAt(s, v.at.q, v.at.r) : null, cr = v.carry || (wh && !v.dig && RES_OF[wh.terrain]);
       d.carry.visible = !!cr; d.carry.scale.setScalar(v.carry ? 1.9 : 1.15);
       if (cr) { d.carry.material = cr === 'shard' ? shardMats[v.carryTier || 0] : cr === 'timber' ? M.wood : cr === 'stone' ? M.stone : M.thatch; d.carry.position.y = (v.carry ? .78 : .66) + Math.sin(t * 6) * .01; }
@@ -1225,7 +1225,7 @@ export function createWorld(canvas, state) {
         onEvent('gather', v.carry); floater('+1', new THREE.Vector3(x, TOP + .95, z), t, v.carry === 'grain' ? '#6f5a1c' : v.carry === 'stone' ? '#4F5F6B' : PAL.loam);
       }
       vs.carry = v.carry;
-      const fl = flags[i], on = !!v.target && v.task !== 'idle';
+      const fl = flags[i], on = !!v.target && v.task !== 'idle' && v.task !== 'tun' && !v.tun;
       fl.visible = on; if (on) { const tp = hexPos(v.target.q, v.target.r); fl.position.set(tp.x + .55, TOP + (lift[key(v.target.q, v.target.r)] || 0), tp.z - .45 + (i % 3) * .1);
         fl.userData.cloth.rotation.y = Math.sin(t * 5 + i) * .35; const grow = Math.min(1, (t - (vs.flagT || (vs.flagT = t))) / .3); fl.scale.setScalar(easeOutBack(grow)); } else vs.flagT = 0;
     });

@@ -7,6 +7,8 @@ import { createRegion } from './region.js';
 import { BOARD_W, BOARD_Y } from './board.js';
 import { createDigs } from './digs.js';
 import { createVitrine, VIT } from './vitrine.js';
+import { createUnder, UN } from './under.js';
+import { canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -16,7 +18,7 @@ try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
 const act = a => { const was = state.active; state = step(state, a); if (state.active !== was && true) world.reseed(state); };
 const world = createWorld(canvas, state), region = createRegion(world, state);
-const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG });
+const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG }), under = createUnder({ world });
 world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (type === 'shard') sfx.crate(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
@@ -41,7 +43,7 @@ let dis = 0, disDir = 0, disFn = null;
 const swapDissolve = fn => { disFn = fn; disDir = 1; sfx.dust(); };
 function startFold(after) {
   bp = false;
-  if (foldP > 0 || state.scale !== 'tile' || !canFold(state) || visit || ledger || vu > 0 || disDir) return false;
+  if (foldP > 0 || state.scale !== 'tile' || !canFold(state) || visit || ledger || vu > 0 || disDir || drOpen || drU > 0) return false;
   const swap = () => { act({ type: 'fold' }); if (after) after(); save(); };
   if (state.active !== 0) pendingSwap = swap; else swap();
   foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.foldOut(); save(); return true;
@@ -66,6 +68,7 @@ const introRig = u => { // glide home along the last culture's chalk line, then 
   const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 40 + a * 4, dist: cam.dist * .78 };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
+let drOpen = false, drU = 0, dgSeen = null, litN = -1;
 let vitOpen = false, vitU = 0, seqSeen = (state.relics && state.relics.seq) || 0;
 let bp = false, visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -86,14 +89,14 @@ canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (state.command || cmdU > .02) return;
-  if (ptrs.size === 2 && pinch0 && !visit && !vitOpen) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
+  if (ptrs.size === 2 && pinch0 && !visit && !vitOpen && !drOpen) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
     if (inRegion()) { if (settled()) { rcam.dist = clamp(raw, rcam.min * .8, rcam.max); if (raw < rcam.min * .8) { endFold(); pinch0 = null; drag = null; } } }
     else { cam.dist = clamp(raw, cam.minD, cam.maxD); if (raw > cam.maxD * 1.1 && startFold()) { pinch0 = null; drag = null; } }
     return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -8, 8); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -13, 13); } }
-    else if (drag.moved && !visit && !vitOpen) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -9, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
+    else if (drag.moved && !visit && !vitOpen && !drOpen) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -9, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 const up = e => {
@@ -102,7 +105,7 @@ const up = e => {
   if (wasTap && clock > INTRO) tap(e); if (ptrs.size === 0) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || vitOpen || state.command || cmdU > .02) return;
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || vitOpen || drOpen || state.command || cmdU > .02) return;
   if (inRegion()) { if (settled()) { const d = rcam.dist * Math.exp(e.deltaY * 0.001); if (d < rcam.min * .85) endFold(); else rcam.dist = clamp(d, rcam.min, rcam.max); } return; }
   const d = cam.dist * Math.exp(e.deltaY * 0.001); if (e.deltaY > 0 && cam.dist >= cam.maxD * .999) { overpull += e.deltaY; if (overpull > 240) { overpull = 0; startFold(); } } else overpull = 0;
   cam.dist = clamp(d, cam.minD, cam.maxD); }, { passive: false });
@@ -238,6 +241,21 @@ function vitTap(e) {
     if (!buyOk(state, h.id)) { say('NEEDS ' + BUY_COST[r.tier] + ' DUST · HAVE ' + R.dust, P); vit.kickUrn(clock); sfx.deny(); return; }
     act({ type: 'buyshard', id: h.id }); vit.fly(h.id, r.tier, clock, vit.urnWorld()); vit.kickUrn(clock); say('+1 SHARD · -' + BUY_COST[r.tier] + ' DUST', P); sfx.crate(r.tier); save(); return; }
 }
+// P6a: the strata drawer. Tap the brass STRATA pull on the rim; the drawer slides out and the camera follows. Tap a dark hex beside a lit one to tunnel it.
+function openDrawer() { drOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); bp = false; under.kickTab(clock); sfx.page(); world.pulseAt(under.TAB.x, under.TAB.z, clock, '#C8963E', 1.5, .3); }
+function closeDrawer() { drOpen = false; under.kickTab(clock); sfx.page(); }
+function drawerTap(e) {
+  if (drU < .9) return;
+  const b = state.below;
+  if (ray.intersectObject(world.arrowHit, false).length || screenDist(arrowPos(), e) < 56 || under.pickHandle(ray)) { closeDrawer(); return; }
+  const h = under.pickHex(ray, state), say = (txt, w) => world.floater(txt, new THREE.Vector3(w.x, w.y + 1.1, w.z), clock, undefined, true);
+  if (!h) return;
+  const W = under.hexW(h.q, h.r, 0); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.1 * .8, W.y + .1);
+  if (isLit(state, h.q, h.r)) { say(BELOW_LABEL[h.k], W); sfx.select(); return; }
+  if (b.dig) { const d = b.dig, same = d.q === h.q && d.r === h.r; say(same ? 'TUNNELLING ' + Math.max(1, Math.ceil(BELOW_T - d.prog)) + 's' : 'ONE TUNNEL AT A TIME', W); sfx.deny(); return; }
+  if (!canTunnel(state, h.q, h.r)) { say('DARK · START NEXT TO A LIT HEX', W); sfx.deny(); return; }
+  act({ type: 'tunnel', q: h.q, r: h.r }); say('TUNNEL · ' + BELOW_T + 's', W); sfx.crouch(); save();
+}
 const vitRig = () => { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); return { x: vit.CASE.x, y: -world.PH + 4.3, z: vit.CASE.z + .6, pitch: 22, dist: (VIT.w / 2 + .35) / (t * Math.min(a, 1)) }; };
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
@@ -260,6 +278,7 @@ function tap(e) {
   }
   if (state.command || cmdU > .02) { boardTap(e); return; }
   if (vitOpen) { vitTap(e); return; }
+  if (drOpen) { drawerTap(e); return; }
   if (inRegion()) { regionTap(e); return; }
   if (visit) { visitTap(e); return; }
   if (state.folded && screenDist(RACK_POS, e) < 56 && screenDist(RACK_POS, e) < screenDist(LEDGER_POS, e)) { bp = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); world.pulseAt(RACK_POS.x, RACK_POS.z, clock, '#C8963E', 1.2, .3); world.rackKick(clock); sfx.page(); return; }
@@ -268,6 +287,7 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R && screenDist(SUNDIAL_POS, e) <= screenDist(world.SEAL2_POS, e)) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  if (drawerOpen(state) && foldP < .01 && (under.pickTab(ray) || screenDist(under.TAB, e) < 52) && !visit) { openDrawer(); return; }
   if (vit.pick(ray, false) || screenDist(world.VTAB_POS, e) < 60) { if (screenDist(world.VTAB_POS, e) < 60) world.vtabKick(clock); openVit(); return; }
   if (digTap()) return;
   { const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0];
@@ -407,16 +427,20 @@ function frame(now) {
   if (inRegion()) { const ef = easeInOut(foldP), L = Math.sin(foldP * Math.PI);
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
   if (cmdU > 0) { const B = boardRig(), e = easeInOut(cmdU), L = Math.sin(cmdU * Math.PI); c = { x: c.x + (B.x - c.x) * e, y: c.y + (B.y - c.y) * e + L * 2.5, z: c.z + (B.z - c.z) * e, pitch: c.pitch + (B.pitch - c.pitch) * e - L * 5, dist: c.dist + (B.dist - c.dist) * e }; }
+  drU = clamp(drU + (drOpen ? 1 : -1) * dt / 1.2, 0, 1);
+  if (drU > 0) { const a = innerWidth / innerHeight, tn = Math.tan(camera.fov * Math.PI / 360), D = { x: 0, y: UN.y0 - .5, z: under.zOpen + .4, pitch: 58, dist: (UN.hw + .6) / (tn * Math.min(a, 1)) }, e = easeInOut(drU), L = Math.sin(drU * Math.PI);
+    c = { x: c.x + (D.x - c.x) * e, y: c.y + (D.y - c.y) * e + L * 2, z: c.z + (D.z - c.z) * e, pitch: c.pitch + (D.pitch - c.pitch) * e - L * 5, dist: c.dist + (D.dist - c.dist) * e + L * c.dist * .1 }; }
   vitU = clamp(vitU + (vitOpen ? 1 : -1) * dt / 1.2, 0, 1);
   if (vitU > 0) { const V = vitRig(), e = easeInOut(vitU), L = Math.sin(vitU * Math.PI); c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 5, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .12 }; }
   applyCam(c);
-  { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
+  { camera.updateMatrixWorld(); const a = Math.max(clamp((vu - .55) / .45, 0, 1), clamp((drU - .55) / .45, 0, 1)), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
   if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
-  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
-  digs.sync(state, dt, clock, selected, foldP); vit.sync(state, dt, clock, vitOpen);
+  world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)) + 6 * easeInOut(drU), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
+  digs.sync(state, dt, clock, selected, foldP); under.sync(state, dt, clock, drU, foldP);
+  { const n = exploredCount(state); if (litN >= 0 && n > litN) { const l = state.below.lit[state.below.lit.length - 1].split(',').map(Number), h = belowHex(state, l[0], l[1]); under.kickTab(clock); sfx.stone(); if (h && drU > .5) { const W = under.hexW(h.q, h.r, 0); world.floater('REVEALED: ' + BELOW_LABEL[h.k], new THREE.Vector3(W.x, W.y + 1.1, W.z), clock, undefined, true); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.4 * .8, W.y + .1); } save(); } litN = n; } vit.sync(state, dt, clock, vitOpen);
   { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; world.vtabKick(clock); sfx.vtab(); } }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { vtabGlow: (state.relics.seq || 0) > (state.relics.seen || 0), visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
@@ -426,4 +450,4 @@ function frame(now) {
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { under, openDrawer, closeDrawer, get drU() { return drU; }, vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
