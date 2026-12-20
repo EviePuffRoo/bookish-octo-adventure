@@ -2,11 +2,13 @@
 // settlement, a carved plaque (name, regard both ways), two slate need tablets hung from a beam, note-stones that surface on the dais and sink after 30s,
 // and a chalk road along which gift carts run. Drawing only: reads state, never mutates it.
 import * as THREE from 'three';
-import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
+import { PAL, FONT_NUM, FONT_CARVED, RIVAL_COL } from './style.js';
 import { mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
-import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf } from './state.js';
+import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf, rivalStages, canSpyRival, SPY_T } from './state.js';
 
-export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 }; // wx: the Works page stands this far east of the members page
+export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 };
+// the camera's x offset for a (fractional) page: 0 members, 1 works, 2 rivals; each step glides eased
+export const pageX = u => HALLV.wx * easeInOut(Math.max(0, Math.min(1, u))) + HALLV.wx * easeInOut(Math.max(0, Math.min(1, u - 1))); // wx: the Works page stands this far east of the members page
 const MS = .42, PT = 1.46, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TERR_COL = { meadow: '#8da05a', forest: '#5d7243', rock: '#a39b8a', plain: '#c9b98f' }, TERR_H = { meadow: .07, forest: .09, rock: .14, plain: .06 };
 const BLD_COL = { farm: '#c9a845', lumber: '#7b5a3a', quarry: '#7f7a6b', house: '#b8923f', mill: '#e6dcc6' }, FLAG_COL = { granary: '#c9a845', timberwright: '#7b5a3a', mason: '#a9a392', smith: '#4F5F6B' };
@@ -155,32 +157,47 @@ export function createHall({ world }) {
   // --- the Works page: a second dais east of the members page; three works, each on its own stone band with a carved progress panel
   const wg = new THREE.Group(); wg.position.set(HALLV.wx, 0, 0); g.add(wg);
   { const d = bevBox(HALLV.w + 1.6, .34, 21.6, .06, capMat); d.position.set(0, .17, 2.6); wg.add(d); shadowed(d); }
-  const toMembers = stoneTab(4.0, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'MEMBERS', w * .6, h * .5, 66); navArrow(c, w, h, -1); }, 'members', 0, 0, 11.4, wg);
+  const toMembers = stoneTab(4.0, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'MEMBERS', w * .6, h * .5, 66); navArrow(c, w, h, -1); }, 'members', 0, -2.1, 11.4, wg);
+  const toRivals = stoneTab(3.9, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'RIVALS', w * .4, h * .5, 70); navArrow(c, w, h, 1); }, 'rivals', 0, 2.1, 11.4, wg);
   const lampMat = new THREE.MeshStandardMaterial({ color: '#f2d9a0', emissive: '#C8963E', emissiveIntensity: 0, roughness: .6 });
   const cut = mat('#cdbf9f', .9), warm = mat('#b8a47c', .9), pale = mat('#e6dcc6', .85), rough = mat('#a39b8a', .95), water = mat('#6f8a96', .6);
   const part = (grp, base, ...kids) => { const p = new THREE.Group(); p.position.y = base; for (const k of kids) p.add(k); shadowed(p); grp.add(p); return { g: p, base }; };
   const BUILD = {
-    span: M0 => [part(M0, 0, box(.9, 1.0, 1.7, cut, -1.65, .5, 0), box(.9, 1.0, 1.7, cut, 1.65, .5, 0)),
+    span: (M0, lm) => [part(M0, 0, box(.9, 1.0, 1.7, cut, -1.65, .5, 0), box(.9, 1.0, 1.7, cut, 1.65, .5, 0)),
       part(M0, 0, cyl(.3, .38, .95, warm, -.5, .47, 0, 8), cyl(.3, .38, .95, warm, .5, .47, 0, 8)),
       part(M0, 1.0, box(4.4, .2, 1.3, pale, 0, .1, 0)),
-      part(M0, 1.2, box(4.4, .22, .1, cut, 0, .11, .6), box(4.4, .22, .1, cut, 0, .11, -.6), box(.18, .6, .18, warm, -2.1, .3, .6), box(.18, .6, .18, warm, 2.1, .3, .6), box(.18, .6, .18, warm, -2.1, .3, -.6), box(.18, .6, .18, warm, 2.1, .3, -.6), (() => { const l = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), lampMat); l.position.set(0, .5, 0); return l; })())],
-    lighthouse: M0 => [part(M0, 0, cyl(1.0, 1.15, .9, cut, 0, .45, 0, 9)), part(M0, .9, cyl(.78, 1.0, .95, pale, 0, .475, 0, 9)), part(M0, 1.85, cyl(.58, .78, .9, cut, 0, .45, 0, 9)),
-      part(M0, 2.75, cyl(.7, .7, .1, warm, 0, .05, 0, 9), cyl(.4, .4, .45, lampMat, 0, .33, 0, 9), cyl(0, .6, .5, mat('#8b5e3c'), 0, .8, 0, 9))],
-    observatory: M0 => [part(M0, 0, box(2.0, .8, 2.0, cut, 0, .4, 0)), part(M0, .8, cyl(.82, .9, .8, pale, 0, .4, 0, 10)),
+      part(M0, 1.2, box(4.4, .22, .1, cut, 0, .11, .6), box(4.4, .22, .1, cut, 0, .11, -.6), box(.18, .6, .18, warm, -2.1, .3, .6), box(.18, .6, .18, warm, 2.1, .3, .6), box(.18, .6, .18, warm, -2.1, .3, -.6), box(.18, .6, .18, warm, 2.1, .3, -.6), (() => { const l = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), lm); l.position.set(0, .5, 0); return l; })())],
+    lighthouse: (M0, lm) => [part(M0, 0, cyl(1.0, 1.15, .9, cut, 0, .45, 0, 9)), part(M0, .9, cyl(.78, 1.0, .95, pale, 0, .475, 0, 9)), part(M0, 1.85, cyl(.58, .78, .9, cut, 0, .45, 0, 9)),
+      part(M0, 2.75, cyl(.7, .7, .1, warm, 0, .05, 0, 9), cyl(.4, .4, .45, lm, 0, .33, 0, 9), cyl(0, .6, .5, mat('#8b5e3c'), 0, .8, 0, 9))],
+    observatory: (M0, lm) => [part(M0, 0, box(2.0, .8, 2.0, cut, 0, .4, 0)), part(M0, .8, cyl(.82, .9, .8, pale, 0, .4, 0, 10)),
       part(M0, 1.6, new THREE.Mesh(new THREE.SphereGeometry(.82, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#8d9a8e', .6))),
-      part(M0, 1.6, (() => { const t = cyl(.1, .13, 1.1, warm, .2, .75, .0, 8); t.rotation.z = -.9; return t; })(), cyl(0, .08, .4, lampMat, -.1, 1.65, 0, 6))] };
+      part(M0, 1.6, (() => { const t = cyl(.1, .13, 1.1, warm, .2, .75, .0, 8); t.rotation.z = -.9; return t; })(), cyl(0, .08, .4, lm, -.1, 1.65, 0, 6))] };
   const TOPS = { span: [1.0, 1.0, 1.2, 1.8], lighthouse: [.9, 1.85, 2.75, 3.6], observatory: [.8, 1.6, 2.4, 2.9] }, FP = { span: [5.0, 2.1], lighthouse: [2.6, 2.6], observatory: [2.7, 2.7] };
+  // one work's model: its parts (each a stage), the scaffold that climbs after them, and where they stand
+  function mkWork(kind, parent, scale, lm, px, py, pz) {
+    const M0 = new THREE.Group(); M0.position.set(px, py, pz); M0.scale.setScalar(scale); parent.add(M0);
+    if (kind === 'span') { const w = box(5.4, .05, 2.2, water, 0, .03, 0); M0.add(w); }
+    const parts = BUILD[kind](M0, lm), sc = new THREE.Group(); M0.add(sc); const [fw, fd] = FP[kind];
+    const poles = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const p = box(.07, 1, .07, M.wood, a * fw / 2, .5, b * fd / 2); sc.add(p); return p; }); const rungs = [];
+    for (let l = 0; l < 4; l++) { const grpR = new THREE.Group(); grpR.position.y = .7 + l * .9; for (const sz of [-1, 1]) grpR.add(box(fw, .06, .06, M.wood, 0, 0, sz * fd / 2)); for (const sx of [-1, 1]) grpR.add(box(.06, .06, fd, M.wood, sx * fw / 2, 0, 0)); sc.add(grpR); rungs.push(grpR); }
+    shadowed(sc); return { M0, parts, sc, poles, rungs, disp: [0, 0, 0, 0], scH: 0, bump: -9, tops: TOPS[kind], lamp: 0, s0: scale };
+  }
+  // the part being built rises with what has arrived; finished parts stand; scaffolding climbs after it. Returns the finished-lamp level.
+  function driveWork(o, w, dt, t, snap) {
+    const need = workReq(w.kind, Math.min(w.stage, WORK_STAGES - 1)), req = Object.values(need).reduce((a, b) => a + b, 0), got = Object.values(w.given).reduce((a, b) => a + b, 0), prog = w.stage >= WORK_STAGES ? 0 : got / req, k = snap ? 1 : 1 - Math.exp(-dt * 3.2);
+    let top = 0;
+    o.parts.forEach((p, i) => { const tg = i < w.stage ? 1 : i === w.stage ? prog : 0; o.disp[i] += (tg - o.disp[i]) * k; const v = o.disp[i]; p.g.visible = v > .01; p.g.scale.y = Math.max(.001, v); if (p.g.visible) top = Math.max(top, p.base + (o.tops[i] - p.base) * v); });
+    const sh = w.stage >= WORK_STAGES ? 0 : top + .9; o.scH += (sh - o.scH) * k; o.sc.visible = o.scH > .08;
+    for (const p of o.poles) { p.scale.y = Math.max(.01, o.scH); p.position.y = o.scH / 2; } o.rungs.forEach((r, i) => { r.visible = r.position.y < o.scH - .1; });
+    const lampT = w.stage >= WORK_STAGES ? .9 + Math.sin(t * 2) * .2 : 0; o.lamp += (lampT - o.lamp) * k;
+    const bp = clamp((t - o.bump) / .5, 0, 1); o.M0.scale.y = o.s0 * (1 + Math.sin(bp * Math.PI) * .06); return o.lamp;
+  }
   const works = {}, WZ = { span: -3.6, lighthouse: 1.5, observatory: 6.6 };
   const PW = 5.6, PHH = 3.9, ROM = ['I', 'II', 'III', 'IV'];
   for (const kind of WORK_KINDS) {
     const bg = new THREE.Group(); bg.position.set(0, .34, WZ[kind]); wg.add(bg);
     const band = bevBox(9.8, .26, 4.8, .06, capMat); band.position.y = .13; bg.add(band); shadowed(band);
-    const M0 = new THREE.Group(); M0.position.set(-3.3, .26, 0); M0.scale.setScalar(kind === 'span' ? .6 : .95); bg.add(M0);
-    if (kind === 'span') { const w = box(5.4, .05, 2.2, water, 0, .03, 0); M0.add(w); }
-    const parts = BUILD[kind](M0), sc = new THREE.Group(); M0.add(sc); const [fw, fd] = FP[kind];
-    const poles = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const p = box(.07, 1, .07, M.wood, a * fw / 2, .5, b * fd / 2); sc.add(p); return p; }); const rungs = [];
-    for (let l = 0; l < 4; l++) { const grpR = new THREE.Group(); grpR.position.y = .7 + l * .9; for (const sz of [-1, 1]) grpR.add(box(fw, .06, .06, M.wood, 0, 0, sz * fd / 2)); for (const sx of [-1, 1]) grpR.add(box(.06, .06, fd, M.wood, sx * fw / 2, 0, 0)); sc.add(grpR); rungs.push(grpR); }
-    shadowed(sc);
+    const wm = mkWork(kind, bg, kind === 'span' ? .6 : .95, lampMat, -3.3, .26, 0), { M0, parts, sc, poles, rungs } = wm;
     const panel = textPlane(1120, Math.round(1120 * PHH / PW), PW, PHH, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
       engrave(c, o.label, w / 2, 92, 140);
       for (let i = 0; i < WORK_STAGES; i++) { const x = w / 2 - 150 + i * 100, y = 205; c.beginPath(); c.moveTo(x, y - 36); c.lineTo(x + 36, y); c.lineTo(x, y + 36); c.lineTo(x - 36, y); c.closePath();
@@ -193,7 +210,65 @@ export function createHall({ world }) {
       engrave(c, o.foot, w / 2, 770, 62); });
     panel.rotation.x = -Math.PI / 2; panel.position.set(2.05, .26 + .02, 0); bg.add(panel); panel.receiveShadow = true;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.6, 4.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .9, 0); hit.userData.hall = { k: 'work', i: kind }; bg.add(hit); hits.push(hit);
-    works[kind] = { bg, M0, parts, sc, poles, rungs, panel, sig: '', disp: [0, 0, 0, 0], scH: 0, bump: -9, tops: TOPS[kind], lamp: 0 };
+    works[kind] = { ...wm, bg, panel, sig: '' };
+  }
+  // --- P7c: the rivals page, a third dais east of the Works page. Each rival hall stands behind a stone arch: a floor under its banner with its three works in miniature,
+  // a carved tablet in front (what you can see, and what a spy learns) and a SPY stone. Two bays, KILN then TIDE.
+  const rg = new THREE.Group(); rg.position.set(HALLV.wx * 2, 0, 0); g.add(rg); rg.visible = false;
+  const RX = HALLV.wx * 2, BAY = [-6.5, 7.3], TW2 = 11.0, TH2 = 4.3;
+  { const d = bevBox(HALLV.w + 1.6, .34, 29.8, .06, capMat); d.position.set(0, .17, 5.7); rg.add(d); shadowed(d); }
+  const toBack = stoneTab(4.0, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'WORKS', w * .6, h * .5, 66); navArrow(c, w, h, -1); }, 'back1', 0, 0, 19.4, rg);
+  function archGeo(W, H, ow, oh, sp, depth) { // a slab W x H with an arched opening ow wide, oh high at its crown, springing at height sp
+    const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(-ow / 2, 0); sh.lineTo(-ow / 2, sp); sh.absellipse(0, sp, ow / 2, oh - sp, Math.PI, 0, true); sh.lineTo(ow / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.closePath();
+    const g2 = new THREE.ExtrudeGeometry(sh, { depth: depth - .12, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2, curveSegments: 14 }); g2.translate(0, 0, -(depth - .12) / 2); return g2; }
+  const bannerTex = (col, letter) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 360; const c = cv.getContext('2d');
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(128, 0); c.lineTo(128, 330); c.lineTo(64, 360); c.lineTo(0, 330); c.closePath(); c.fill();
+    c.fillStyle = PAL.ochre; c.fillRect(0, 0, 128, 22); c.fillRect(0, 30, 128, 5); c.strokeStyle = 'rgba(40,28,18,.5)'; c.lineWidth = 6; c.strokeRect(3, 3, 122, 326);
+    engrave(c, letter, 64, 160, 120); const t2 = new THREE.CanvasTexture(cv); t2.colorSpace = THREE.SRGBColorSpace; t2.anisotropy = 4; return t2; };
+  const rivals = [], hitR = (w, h, d, x, y, z, k, i) => hitBox(w, h, d, x + RX, y, z, k, i);
+  for (let i = 0; i < 2; i++) { const col = RIVAL_COL[i], z0 = BAY[i], bg = new THREE.Group(); bg.position.set(0, .34, z0); rg.add(bg); const cm = mat(col, .8);
+    const lm = new THREE.MeshStandardMaterial({ color: '#f2d9a0', emissive: '#C8963E', emissiveIntensity: 0, roughness: .6 });
+    // the hall: a floor tinted with the syndicate colour, a back wall with its banner, three works in miniature
+    const fl = bevBox(9.0, .2, 4.6, .04, mat(new THREE.Color(PAL.limestone).lerp(new THREE.Color(col), .22), .9)); fl.position.set(0, .1, .7); bg.add(fl); shadowed(fl);
+    const wall = bevBox(9.6, 2.2, .32, .05, capMat); wall.position.set(0, 1.1, -1.6); bg.add(wall); shadowed(wall);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.75), new THREE.MeshStandardMaterial({ map: bannerTex(col, ['K', 'T'][i]), roughness: .9, transparent: true, alphaTest: .5, side: THREE.DoubleSide })); back.position.set(0, 1.2, -1.42); bg.add(back);
+    const ws = {}; WORK_KINDS.forEach((kind, k) => { ws[kind] = mkWork(kind, bg, kind === 'span' ? .38 : .5, lm, [-2.9, 0, 2.9][k], .2, -.1); });
+    // the arch with its two hanging banners and the name laid on its crown
+    const arch = new THREE.Mesh(archGeo(11.4, 4.0, 7.4, 3.2, 1.8, .9), capMat); arch.position.set(0, 0, 3.7); arch.castShadow = arch.receiveShadow = true; bg.add(arch);
+    const bans = [-1, 1].map(sx => { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.6), new THREE.MeshStandardMaterial({ map: bannerTex(col, ['K', 'T'][i]), roughness: .9, transparent: true, alphaTest: .5, side: THREE.DoubleSide }));
+      const pv = new THREE.Group(); pv.position.set(sx * 4.7, 3.1, 3.7 + .5); b.position.y = -1.3; pv.add(b); bg.add(pv); return pv; });
+    const crown = textPlane(1024, 100, 11.0, 1.0, (c, w, h, nm) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.strokeStyle = PAL.ochre; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, nm + ' SYNDICATE', w / 2, h * .54, 76); });
+    crown.rotation.x = -Math.PI / 2; crown.position.set(0, 4.08, 3.7); bg.add(crown); crown.userData.redraw(i === 0 ? 'KILN' : 'TIDE');
+    // the tablet on its own slab, then the SPY stone
+    const slab = bevBox(TW2 + .5, .2, TH2 + .35, .05, capMat); slab.position.set(0, .1, 3.7 + .45 + (TH2 + .35) / 2 + .15); bg.add(slab); shadowed(slab);
+    const tz = slab.position.z, tab = textPlane(1024, Math.round(1024 * TH2 / TW2), TW2, TH2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
+      c.fillStyle = col; c.fillRect(8, 8, 26, h - 16); const fit = (txt, y, size, fam, wt) => { let f = size; c.font = `${wt}${f}px ${fam}`; while (c.measureText(txt).width > w * .84 && f > 28) { f -= 2; c.font = `${wt}${f}px ${fam}`; } engrave(c, txt, w / 2 + 12, y, f, fam, wt); };
+      fit(o.name + ' · ' + o.members, 50, 70, FONT_CARVED, ''); fit('STAGES ' + o.stages + ' OF 12 · CUTS YOUR PRICES ×' + o.cuts, 112, 52, FONT_NUM, '700 ');
+      o.rows.forEach((r, k) => fit(r, 176 + k * 62, 50, FONT_NUM, '700 ')); fit(o.needs, 176 + 3 * 62, 50, FONT_NUM, '700 ');
+      if (o.spied > 0) { c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(60, h - 30, w - 100, 14); c.fillStyle = PAL.ochre; c.fillRect(60, h - 30, (w - 100) * o.spied / SPY_T, 14); } });
+    tab.rotation.x = -Math.PI / 2; tab.position.set(0, .212, tz); bg.add(tab);
+    const spyZ = tz + (TH2 + .35) / 2 + 1.0, spy = stoneTab(4.8, 1.25, (c, w, h, o) => { c.fillStyle = o.on ? '#e2d3a8' : '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.on ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.on ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
+      engrave(c, o.on ? 'SPYING · ' + Math.ceil(o.left) + 's' : 'SPY ON ' + o.name, w / 2, h * .38, 72); engrave(c, o.on ? 'NEXT STAGES SHOWN' : o.ready ? 'TAP · SEE ITS NEXT STAGES' : 'NEEDS A SPY STANCE', w / 2, h * .74, 40, FONT_NUM, '700 '); }, 'spy', i, 0, z0 + spyZ, rg);
+    hitR(9.0, 4.0, 5.6, 0, 2.0, z0 + .9, 'arch', i);
+    rivals.push({ bg, ws, lm, bans, tab, spy, tsig: '', ssig: '', wseq: 0, cuts: -1, kick: -9, cutT: -9, shown: false });
+  }
+  const rivalTablet = (rv, i) => { const R = ROM; return { name: rv.name, members: rv.members.map(m => m.name).join(' · '), stages: rivalStages(rv), cuts: rv.cuts, spied: rv.spied,
+    rows: WORK_KINDS.map(k => { const w = rv.works.find(x => x.kind === k), nm = WORKS[k].label; if (!w) return nm + ' · ?'; if (w.stage >= WORK_STAGES) return nm + ' · FINISHED · ALL FOUR STAGES'; if (rv.spied <= 0) return nm + ' · NEXT STAGE AND NEEDS HIDDEN';
+      const lk = workLack(w); return nm + ' ' + R[w.stage] + ' · ' + (WORK_CARGOS.filter(c => lk[c]).map(c => CLAB(c) + ' ' + lk[c]).join(' · ') || 'COMPLETE'); }),
+    needs: rv.spied > 0 ? 'NEEDS · ' + rv.members.map(m => m.name + ' ' + CLAB(memberNeed(m).cargo)).join(' · ') : 'SPY ON IT BELOW TO SEE THEM' }; };
+  function syncRivals(s, dt, t, pg) {
+    const X = s.exhibition; if (!X) return; const vis = pg > 1.02; rg.visible = vis;
+    X.rivals.forEach((rv, i) => { const R = rivals[i]; if (!R) return;
+      for (const e of rv.wlog) if (e.seq > R.wseq) { R.wseq = e.seq; if (R.shown && R.ws[e.kind]) R.ws[e.kind].bump = t; }
+      if (R.cuts >= 0 && rv.cuts > R.cuts) R.cutT = t; R.cuts = rv.cuts;
+      if (!vis) return;
+      const snap = !R.shown; R.shown = true; let lampMax = 0;
+      for (const w of rv.works) { const o = R.ws[w.kind]; if (o) lampMax = Math.max(lampMax, driveWork(o, w, dt, t, snap)); } R.lm.emissiveIntensity = lampMax;
+      const T = rivalTablet(rv, i), sg = JSON.stringify([T, rv.spied > 0 ? Math.ceil(rv.spied) : 0]); if (sg !== R.tsig) { R.tsig = sg; R.tab.userData.redraw(T); }
+      const ready = canSpyRival(s), sg2 = [Math.ceil(rv.spied), ready].join(); if (sg2 !== R.ssig) { R.ssig = sg2; R.spy.f.userData.redraw({ on: rv.spied > 0, left: rv.spied, ready, name: rv.name }); }
+      const ks = clamp((t - R.cutT) / 1.6, 0, 1), swing = ks < 1 ? Math.sin(ks * 14) * .35 * Math.exp(-ks * 3) : 0;
+      R.bans.forEach((b, k) => { b.rotation.x = Math.sin(t * 1.6 + k * 1.9 + i) * .07 + swing; b.rotation.z = Math.sin(t * 1.1 + k) * .03; });
+      const kk = clamp((t - R.kick) / .5, 0, 1); R.spy.body.position.y = .34 + .2 - Math.sin(kk * Math.PI) * .08; });
   }
   const lastBy = (y, kind) => { for (let i = y.wlog.length - 1; i >= 0; i--) if (y.wlog[i].kind === kind && !y.wlog[i].done) return y.wlog[i]; return null; };
   function syncWorks(s, dt, t) {
@@ -202,15 +277,7 @@ export function createHall({ world }) {
       const need = workReq(w.kind, Math.min(w.stage, WORK_STAGES - 1)), gc = giveCargo(s, w.kind), lb = lastBy(y, w.kind);
       const foot = w.stage >= WORK_STAGES ? 'RAISED BY ALL HANDS' : gc ? 'TAP · GIVE ' + Math.min(CART_CAP, gc === 'goods' ? s.refinery.goods : s.stock[gc], workLack(w)[gc]) + ' ' + CLAB(gc) : lb ? 'LAST: ' + lb.who + ' ' + lb.n + ' ' + CLAB(lb.cargo) : 'NOTHING IN STOCK TO GIVE';
       const sg = JSON.stringify([w.stage, w.given, foot]); if (sg !== o.sig) { o.sig = sg; o.panel.userData.redraw({ label: WORKS[w.kind].label, stage: w.stage, foot, perk: WORK_PERK[w.kind], look: (RELICS.find(r => r.id === WORK_RELIC[w.kind]) || {}).label || '', rows: WORK_CARGOS.map(c => ({ name: CLAB(c), have: w.given[c] || 0, need: need[c] })) }); }
-      // the part being built rises with what has arrived; finished parts stand; scaffolding climbs after it
-      const req = Object.values(need).reduce((a, b) => a + b, 0), got = Object.values(w.given).reduce((a, b) => a + b, 0), prog = w.stage >= WORK_STAGES ? 0 : got / req, k = 1 - Math.exp(-dt * 3.2);
-      let top = 0;
-      o.parts.forEach((p, i) => { const tg = i < w.stage ? 1 : i === w.stage ? prog : 0; o.disp[i] += (tg - o.disp[i]) * k; const v = o.disp[i]; p.g.visible = v > .01; p.g.scale.y = Math.max(.001, v);
-        if (i === 3 && w.stage >= WORK_STAGES) { /* finished: the lamp lights */ } if (p.g.visible) top = Math.max(top, p.base + (o.tops[i] - p.base) * v); });
-      const sh = w.stage >= WORK_STAGES ? 0 : top + .9; o.scH += (sh - o.scH) * k; o.sc.visible = o.scH > .08;
-      for (const p of o.poles) { p.scale.y = Math.max(.01, o.scH); p.position.y = o.scH / 2; } o.rungs.forEach((r, i) => { r.visible = r.position.y < o.scH - .1; });
-      const lampT = w.stage >= WORK_STAGES ? .9 + Math.sin(t * 2) * .2 : 0; o.lamp += (lampT - o.lamp) * k; lampMax = Math.max(lampMax, o.lamp);
-      const bp = clamp((t - o.bump) / .5, 0, 1); o.M0.scale.y = (w.kind === 'span' ? .6 : .95) * (1 + Math.sin(bp * Math.PI) * .06); }
+      lampMax = Math.max(lampMax, driveWork(o, w, dt, t)); }
     lampMat.emissiveIntensity = lampMax;
   }
   // --- sync
@@ -230,16 +297,16 @@ export function createHall({ world }) {
   function sync(s, dt, t, f, u, open, page = 0) {
     const ms = s.syndicate && s.syndicate.members, m = ms && (ms[sel] || ms[0]); g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
     if (!m) return;
-    allM = ms; wg.visible = page > .02;
+    allM = ms; wg.visible = page > .02 && page < 2.98;
     if (cue.visible) { const glow = !ms.some(x => x.youGave || x.gaveYou), sg = 'c' + glow; if (sg !== cueSig) { cueSig = sg; cueFace.userData.redraw({ glow }); }
       // chevrons march east in turn (a slight crouch west first), brightest when you have never visited
       chevs.forEach((m, i) => { const ph = (t * .5 + i / 3) % 1, k = easeInOut(ph); m.position.set(-.6 + k * 1.2 + (ph < .1 ? -.08 * Math.sin(ph / .1 * Math.PI) : 0), .52, -.3); m.material.opacity = Math.sin(ph * Math.PI) * (glow ? 1 : .65); });
       cue.position.y = Math.max(0, Math.sin(t * 2.2) * .02 * (glow ? 1 : 0)); }
-    if (!g.visible) { for (const x of ms) noteFrom(x, t, true); noteWorks(s, t, true); warmed = true; return; }
-    for (const x of ms) noteFrom(x, t); noteWorks(s, t); ally = m; syncWorks(s, dt, t);
+    if (!g.visible) { for (const x of ms) noteFrom(x, t, true); noteWorks(s, t, true); syncRivals(s, dt, t, 0); warmed = true; return; }
+    for (const x of ms) noteFrom(x, t); noteWorks(s, t); ally = m; syncWorks(s, dt, t); syncRivals(s, dt, t, page);
     if (selChanged) { selChanged = false; sigM = ''; plSig = ''; tl.sig = tr.sig = ''; vp.length = 0; cartIn.visible = false; lastAct.delete('par'); for (let i = 0; i < 4; i++) tabs[i].sig = ''; }
     for (let i = 0; i < 4 && ms[i]; i++) { const sg = ms[i].name + (i === sel); if (sg !== tabs[i].sig) { tabs[i].sig = sg; tabs[i].f.userData.redraw({ name: ms[i].name, on: i === sel }); } }
-    { const sg = 'w' + (!ms.some(x => x.youGave || x.gaveYou) ? 1 : 0); if (sg !== toWorks.sig) { toWorks.sig = sg; toWorks.f.userData.redraw({ glow: false }); toMembers.f.userData.redraw(); } }
+    { const sg = 'w' + (!ms.some(x => x.youGave || x.gaveYou) ? 1 : 0); if (sg !== toWorks.sig) { toWorks.sig = sg; toWorks.f.userData.redraw({ glow: false }); toMembers.f.userData.redraw(); toRivals.f.userData.redraw(); toBack.f.userData.redraw(); } }
     const st = m.state, hs = settlementOf(st, 0) || st;
     { const sg = m.id + st.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.level || 0) + (h.site ? 's' : '')).join('') + st.hall.level + st.charter.kind; if (sg !== sigM) { sigM = sg; rebuild(st); } }
     villagers(st, dt, t); flag.userData.cloth.rotation.y = Math.sin(t * 3) * .35;
@@ -256,10 +323,10 @@ export function createHall({ world }) {
     else { if (cartIn.visible && lastAct.get('par')) { bump = t; say('REACHED ' + m.name, t); } cartIn.visible = false; lastAct.delete('par'); }
     if (outRun) { const a = (t - outRun.t0) / outRun.dur; if (a >= 1) { outRun = null; cartOut.visible = false; } else { const p = onRoad(1 - easeInOut(a)); cartOut.visible = true; cartOut.position.copy(p.p); cartOut.rotation.y = Math.atan2(-p.dir.x, -p.dir.z); cartOut.userData.load.material.color.set(CARGO_COL[outRun.cargo]); cartOut.userData.load.visible = true; } }
     // toast
-    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.set(page * HALLV.wx, .34 - .7 + .7 * rise - .8 * sink + .3, -9.4 - page * 2.2); toast.rotation.x = -.22; } }
+    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.set(pageX(page), .34 - .7 + .7 * rise - .8 * sink + .3, -9.4 - Math.min(1, page) * 2.2 - Math.max(0, Math.min(1, page - 1)) * 1.2); toast.rotation.x = -.22; } }
   }
   function pick(ray) { const h = ray.intersectObjects(hits, false)[0]; if (h) return { ...h.object.userData.hall }; return null; }
   const pickCue = ray => cue.visible && !!ray.intersectObject(cueHit, false).length;
   return { group: g, cue, cueCenter, pick, pickCue, sync, say, hitsOf: () => hits, kickSend: t => { kickT = t; }, sinkNote: (i, t) => { const n = notes[i]; if (n && n.grp.visible) n.t0 = Math.min(n.t0, t - HALLV.noteLife); },
-    addNote, setSel: i => { if (i !== sel) { sel = i; selChanged = true; } }, get sel() { return sel; }, kickWork: (k, t) => { if (works[k]) works[k].bump = t; }, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; } };
+    addNote, setSel: i => { if (i !== sel) { sel = i; selChanged = true; } }, get sel() { return sel; }, kickSpy: (i, t) => { if (rivals[i]) rivals[i].kick = t; }, kickWork: (k, t) => { if (works[k]) works[k].bump = t; }, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; } };
 }

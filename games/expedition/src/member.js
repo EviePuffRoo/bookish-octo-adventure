@@ -79,7 +79,9 @@ function act(m) {
 
 // what the main thread tells a member each tick: the player's need (null when comfortable), the member's regard for you, and parcels that reached its hall
 // P7b M2: `favs[id]` is the member's whole favour table (player and each other member), `needs` lists every settlement that is running low (the player is id 0), `perks` the finished works
-export const ctxFor = (m, c) => { const fm = c && c.favs && c.favs[m.id] || {};
+// P7c: a rival member hears only about its own syndicate's works (`c.rv[id]`): it gives nothing to you and takes nothing from you
+export const ctxFor = (m, c) => { if (c && c.rv && c.rv[m.id]) { const r = c.rv[m.id]; return { need: null, fav: 0, favM: {}, others: [], give: [], works: r.works, perks: r.perks || null }; }
+  const fm = c && c.favs && c.favs[m.id] || {};
   return { need: c && c.need || null, fav: fm.player || 0, favM: fm, others: c && c.needs ? c.needs.filter(n => n.id !== m.id) : [], give: c && c.give ? c.give.filter(g => g.mid === m.id) : [], works: c && c.works || [], perks: c && c.perks || null }; };
 // a member fills a need in turn: sooner the higher its regard for you and its generosity, out of stock beyond a thrift-sized reserve.
 // P7b M2: it helps whoever it holds in the highest regard among those running low (you, or another member), so favour decides who is helped.

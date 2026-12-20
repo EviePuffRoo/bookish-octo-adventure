@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 26;
+export const VERSION = 27;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -270,7 +270,8 @@ export const freshSyndicate = () => ({ members: ROSTER.map(r => mkMember(...r)),
 export const workOf = (s, kind) => s.syndicate && s.syndicate.works.find(w => w.kind === kind);
 // what the current stage still lacks, cargo by cargo (empty once the work is finished)
 export const workLack = w => { if (!w || w.stage >= WORK_STAGES) return {}; const q = workReq(w.kind, w.stage), o = {}; for (const c of WORK_CARGOS) { const r = q[c] - (w.given[c] || 0); if (r > 0) o[c] = r; } return o; };
-export const worksNeeds = s => { const o = []; for (const w of s.syndicate.works) for (const [cargo, n] of Object.entries(workLack(w))) o.push({ kind: w.kind, cargo, n }); return o; };
+export const worksNeedsOf = y => { const o = []; for (const w of y.works) for (const [cargo, n] of Object.entries(workLack(w))) o.push({ kind: w.kind, cargo, n }); return o; };
+export const worksNeeds = s => worksNeedsOf(s.syndicate);
 export function addToWork(y, kind, cargo, n, who) {
   const w = y.works.find(x => x.kind === kind); if (!w || w.stage >= WORK_STAGES) return 0; const put = Math.min(n, workLack(w)[cargo] || 0); if (put <= 0) return 0;
   w.given[cargo] = (w.given[cargo] || 0) + put; w.by[who] = (w.by[who] || 0) + put; y.wseq++; y.wlog.push({ seq: y.wseq, who, kind, cargo, n: put });
@@ -297,7 +298,17 @@ function finishWorks(s) { const y = s.syndicate; if (!y) return;
   for (const w of y.works) if (w.stage >= WORK_STAGES && !w.relic) { w.relic = true; const r = RELICS.find(x => x.id === WORK_RELIC[w.kind]);
     if (r) { let n = 0; do addShard(s, r, 'work'); while (!s.relics.done.includes(r.id) && ++n < 4); } } // a new look, or dust when you already own it
   s.perks = perksOf(y); }
-export const newState = () => ({ ...newCore(), syndicate: freshSyndicate() });
+// P7c M1: two rival syndicates of three members each. They are full member settlements ticking at 1 Hz in their own worker, each syndicate with its own three works
+// (`works`, `wlog`, `wseq` as in `syndicate`). Their shipments cut your culture prices (RIVAL_CUT per cart); Spy on a rival (a culture on the Spy stance) shows its next stage and needs for SPY_T seconds.
+export const RIVAL_DEFS = [{ id: 1, name: 'KILN', members: [[11, 7201, 'OTTO', 'mason'], [12, 7202, 'LARK', 'granary'], [13, 7203, 'FERN', 'timberwright']] },
+  { id: 2, name: 'TIDE', members: [[21, 7301, 'SABLE', 'timberwright'], [22, 7302, 'MOSS', 'granary'], [23, 7303, 'PIKE', 'mason']] }];
+export const RIVAL_CUT = 0.015, SPY_T = 90;
+export const mkRival = d => ({ id: d.id, name: d.name, members: d.members.map(r => ({ ...mkMember(...r), rt: 0 })), works: freshWorks(), wlog: [], wseq: 0, perks: {}, spied: 0, cuts: 0, last: null });
+export const freshExhibition = () => ({ season: 1, t: 0, rivals: RIVAL_DEFS.map(mkRival), ranks: [] });
+export const rivalMembers = s => s.exhibition ? s.exhibition.rivals.flatMap(r => r.members) : [];
+export const canSpyRival = s => s.cultures.some(c => stanceOf(c) === 'spy');
+export const rivalStages = r => r.works.reduce((n, w) => n + w.stage, 0);
+export const newState = () => ({ ...newCore(), syndicate: freshSyndicate(), exhibition: freshExhibition() });
 function newCore() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
     ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), sea: freshSea(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
@@ -306,7 +317,7 @@ function newCore() {
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics', 'perks']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea', 'syndicate', 'perks'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea', 'syndicate', 'exhibition', 'perks'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -372,7 +383,7 @@ function sweepStore(s) {
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
 export const serialize = s => btoa(unescape(encodeURIComponent(JSON.stringify(s))));
 export function deserialize(str) { try { return migrate(JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))))); } catch (e) { return null; } }
-function migrate(s) {
+function migrate(s, core) {
   try {
     if (!s || typeof s.version !== 'number' || s.version > VERSION || !Array.isArray(s.hexes) || s.hexes.length !== 37) return null;
     if (s.version < 2) s.paused = false;
@@ -403,12 +414,14 @@ function migrate(s) {
       for (const c of s.cultures || []) { c.tracks.metal = c.tracks.metal || 0; c.stages.metal = c.stages.metal || 0; } }
     if (s.version < 21) s.sea = freshSea();
     if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
-    if (s.version < 23 && !s.syndicate) s.syndicate = freshSyndicate();
+    if (s.version < 23 && !s.syndicate && !core) s.syndicate = freshSyndicate();
+    if (!s.exhibition && !core) s.exhibition = freshExhibition();
+    if (s.exhibition) for (const r of s.exhibition.rivals) { r.wlog = r.wlog || []; r.wseq = r.wseq || 0; r.perks = r.perks || {}; r.spied = r.spied || 0; r.cuts = r.cuts || 0; r.last = r.last || null; for (const m of r.members) { m.rt = m.rt || 0; m.wtaken = m.wtaken || 0; m.wout = m.wout || []; m.out = m.out || []; if (m.state && m.state.version < VERSION) m.state = migrate(m.state, true) || newCore(); } }
     if (s.syndicate) { const y = s.syndicate; y.parcels = y.parcels || []; y.pend = y.pend || []; y.pseq = y.pseq || 0;
       y.wlog = y.wlog || []; y.wseq = y.wseq || 0; if (!y.works || !y.works.length) y.works = freshWorks();
       for (const r of ROSTER) if (!y.members.some(m => m.id === r[0])) y.members.push(mkMember(...r));
       for (const m of y.members) { m.wt = m.wt === undefined ? null : m.wt; m.wseq = m.wseq || 0; m.wout = m.wout || []; m.wtaken = m.wtaken || 0; m.owe = m.owe || 0; m.youGave = m.youGave || 0; m.gaveYou = m.gaveYou || 0; m.taken = m.taken || 0; m.seq = m.seq || 0; if (m.gt === undefined) m.gt = null; m.out = m.out || []; } }
-    if (s.syndicate && s.version < VERSION) for (const m of s.syndicate.members) if (m.state && m.state.version < VERSION) m.state = migrate(m.state) || newCore();
+    if (s.syndicate && s.version < VERSION) for (const m of s.syndicate.members) if (m.state && m.state.version < VERSION) m.state = migrate(m.state, true) || newCore();
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
@@ -602,8 +615,12 @@ function seaTick(s, dt) {
   for (const f of S.fisheries) { f.acc = (f.acc || 0) + dt; while (f.acc >= FISH_T) { f.acc -= FISH_T; s.region.store.grain = Math.min(FISH_CAP, (s.region.store.grain || 0) + 1); f.made = (f.made || 0) + 1; } }
 }
 
+// the member settlements are large and only ever replaced whole (never edited here), so a step shares them by reference instead of cloning them every frame
+function cloneState(st) { if (!st.syndicate && !st.exhibition) return JSON.parse(JSON.stringify(st)); const held = [], txt = JSON.stringify(st, function (k, v) { if (k === 'state' && v && this.hand && this.traits && v.hexes) { held.push(v); return { held: held.length - 1 }; } return v; }), s = JSON.parse(txt);
+  const back = m => { if (m.state && typeof m.state.held === 'number' && !m.state.hexes) m.state = held[m.state.held]; };
+  if (s.syndicate) s.syndicate.members.forEach(back); if (s.exhibition) for (const r of s.exhibition.rivals) r.members.forEach(back); return s; }
 export function step(state, action) {
-  const s = JSON.parse(JSON.stringify(state));
+  const s = cloneState(state);
   if (action.type === 'assign') {
     const h = hexAt(s, action.q, action.r), v = s.villagers.find(v => v.id === action.id);
     if (!v || v.tun || !isWorkable(h)) return s;
@@ -747,6 +764,15 @@ export function step(state, action) {
           if (to) { s.syndicate.pend.push({ mid: to.id, cargo: e.cargo, qty: e.n }); bumpFav(to, om.id, e.n / 10); bumpFav(om, to.id, e.n / 40); } // a member helps another: it is thanked, and the giver warms to who it helps
           else if (hs) { hs.stock[e.cargo] = Math.min(cp, (hs.stock[e.cargo] || 0) + e.n); om.gaveYou += e.n; om.owe = Math.max(-FAV_MAX, Math.min(FAV_MAX, om.owe + e.n / 10)); } } }
       finishWorks(s) }
+  } else if (action.type === 'rivals') { // the rival worker hands back its members; their gifts feed their own works and their shipments cut your prices
+    if (s.exhibition && Array.isArray(action.members)) for (const rv of s.exhibition.rivals) for (const om of rv.members) { const nm = action.members.find(x => x.id === om.id); if (!nm) continue;
+      om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out; om.wt = nm.wt; om.wseq = nm.wseq; om.wout = nm.wout || [];
+      for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; addToWork(rv, e.kind, e.cargo, e.n, om.name); }
+      for (const e of om.log) if (e.type === 'ship' && e.cid && e.t > (om.rt || 0)) { om.rt = e.t; const cu = s.cultures.find(x => x.id === e.cid);
+        if (cu && cu.id !== 'isle') { cu.price[e.cargo] = Math.max(PRICE_FLOOR, Math.round((priceOf(cu, e.cargo) - RIVAL_CUT) * 1000) / 1000); rv.cuts++; rv.last = { who: om.name, cid: e.cid, cargo: e.cargo, n: rv.cuts }; } }
+      rv.perks = perksOf(rv); }
+  } else if (action.type === 'spyrival') { // Spy on a rival syndicate: needs a culture on the Spy stance
+    const rv = s.exhibition && s.exhibition.rivals.find(r => r.id === action.rid); if (!rv || !canSpyRival(s)) return s; rv.spied = SPY_T;
   } else if (action.type === 'contribute') { // a hand of stock to a Great Work, from you
     if (!canContribute(s, action.kind, action.cargo)) return s;
     const n = Math.min(CART_CAP, cargoAvail(s, action.cargo), workLack(workOf(s, action.kind))[action.cargo]), put = addToWork(s.syndicate, action.kind, action.cargo, n, 'YOU');
@@ -767,6 +793,7 @@ export function step(state, action) {
     if (s.paused) return s;
     const dt = Math.min(action.dt, 0.25);
     if (s.syndicate) finishWorks(s);
+    if (s.exhibition) { s.exhibition.t += dt; for (const r of s.exhibition.rivals) if (r.spied > 0) r.spied = Math.max(0, r.spied - dt); }
     if (s.settlements) {
       if (s.region) { setAdj(s);
         for (const t of s.region.tiles) if (t.reseed != null) { t.reseed -= dt; if (t.reseed <= 0) { delete t.reseed; s.settlements[t.sid] = seedSettlement(s, t); } } }
