@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
@@ -136,7 +136,7 @@ let preview = null; const stanceAsk = { cid: null, t: 0 };
 function stoneTap(cid) {
   const cu = state.cultures.find(c => c.id === cid), C = world.CULT[cid];
   if (cu.reform) { world.tradeTap('REFORMING TO ' + cu.reform.to.toUpperCase() + ' ' + Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', C.x, C.z, clock, true); sfx.select(); return; }
-  let f = preview && preview.cid === cid ? preview.face : STANCES.indexOf(stanceOf(cu)); do f = (f + 1) % STANCES.length; while (!STANCE_LIVE.includes(STANCES[f]));
+  let f = preview && preview.cid === cid ? preview.face : STANCES.indexOf(stanceOf(cu)); do f = (f + 1) % STANCES.length; while (!STANCE_LIVE.includes(STANCES[f]) || (cid === 'salt' && STANCES[f] === 'garrison'));
   preview = { cid, face: f }; stanceAsk.cid = cid; stanceAsk.t = 1.5; sfx.select(); world.pulseAt(C.x - .02 * 1.75, C.z + .74 * 1.75, clock, '#C8963E', 1.0, .5);
   world.tradeTap(STANCES[f] === stanceOf(cu) ? stanceOf(cu).toUpperCase() + ' HOLDS' : STANCES[f].toUpperCase() + ': ' + STANCE_REFORM_T + 's REFORM', C.x, C.z, clock, true); }
 function stanceTick(dt) { if (!preview) return; stanceAsk.t -= dt; if (stanceAsk.t > 0) return;
@@ -151,7 +151,7 @@ function visitTap(e) {
   if (sh) { stoneTap(visit); return; }
   { const near = nearestStack(e); if (near) { stackShip(near, C); return; } }
   const ch = ray.intersectObjects(world.cultureMeshes, false)[0];
-  if (ch) { world.tradeTap(CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
+  if (ch) { world.tradeTap(visit === 'salt' ? 'SALT PAYS YOUR LEAST STOCK' : CULTURES[visit].label + ' PAYS ' + CULTURES[visit].pays.join(' OR ').toUpperCase(), C.x, C.z, clock, true); sfx.select(); }
 }
 function regionTap(e) {
   if (!settled() || foldP < 1) return;
@@ -167,6 +167,9 @@ function regionTap(e) {
   const tl = state.region.tiles.find(t => t.q === h.object.userData.tile.q && t.r === h.object.userData.tile.r);
   region.tapTile(tl, clock); region.pulse(tl.q, tl.r, clock); sfx.tablet();
   if (tl.sid != null && tl.sid > 0) { region.select(null, clock); if (tl.reseed != null) region.say('RE-SEEDING ' + Math.ceil(tl.reseed) + 's', tl, clock); else endFold(tl.sid); return; }
+  { const sl = state.salt;
+    if (sl && sl.camp && tl.q === sl.camp.q && tl.r === sl.camp.r) { region.select(null, clock); region.say('SALT CAMP', tl, clock); endFold(0); if (foldTo === 0) startVisit('salt'); return; }
+    if (isClaimed(state, tl.q, tl.r)) { region.select(null, clock); region.say('SALT CLAIM', tl, clock); return; } }
   if (tl.kind === 'river' || tl.kind === 'hills') { region.select(null, clock); region.say(CULTURES[tl.kind].label, tl, clock); return; }
   if (isBuilt(state, tl.q, tl.r) || canFound(state, tl.q, tl.r) || canRoad(state, tl.q, tl.r)) { region.select(tl, clock); return; }
   region.select(null, clock); region.say(onAnyRoad(tl.q, tl.r) ? 'ON THE ROAD' : foundedCount(state) >= maxFounded(state) ? 'REGION FULL' : 'NEEDS A ROAD', tl, clock);
@@ -300,12 +303,14 @@ function hintFor(s) {
 let nextGust = INTRO + 1.5, introRip = false, reseedArm = 0;
 let clock = startView || foldP === 1 ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
+let saltN = state.salt ? (state.salt.camp ? 1 + state.salt.claims.length : 0) : 0;
 let visitId = null, trkSeen = state.region ? state.region.trkN || 0 : 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt }); stanceTick(dt);
   { const nb = state.blueprints || 0; if (nb > bpSeen) { world.rackKick(clock); sfx.order(); world.floater('+' + (nb - bpSeen) + ' SCROLL', new THREE.Vector3(RACK_POS.x + .6, 1.6, RACK_POS.z - .6), clock, undefined, true); } bpSeen = nb;
     const ns = state.cultures.reduce((n, c) => n + (c.stolen || []).length, 0); if (ns > stolenSeen) { const cu = state.cultures.find(c => (c.stolen || []).length && STEAL[c.id] && c.stolen.includes(STEAL[c.id].id) && true), l = Object.values(STEAL).filter(x => state.cultures.some(c => (c.stolen || []).includes(x.id))).pop(); sfx.stage(); world.floater('STOLEN: ' + (l ? l.label : 'BLUEPRINT'), new THREE.Vector3(0, 1.6, visit ? world.CULT[visit].z + 1.8 : -7), clock, undefined, true); } stolenSeen = ns; } { const n = state.region ? state.region.trkN || 0 : 0; if (n > trkSeen) { sfx.trickle(); } trkSeen = n; }
+  { const n = state.salt && state.salt.camp ? 1 + state.salt.claims.length : 0; if (n > saltN) { if (saltN === 0) { world.floater('SALT CARAVANS HAVE ARRIVED', new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.stage(); } else { const c = state.salt.claims[state.salt.claims.length - 1], tl = c && state.region.tiles.find(t => t.q === c.q && t.r === c.r); if (tl && foldP > .9) region.say('SALT CLAIMS', tl, clock); sfx.tablet(); } } saltN = n; }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);
@@ -340,4 +345,4 @@ function frame(now) {
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

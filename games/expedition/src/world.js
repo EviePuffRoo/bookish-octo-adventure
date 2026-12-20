@@ -192,6 +192,17 @@ export function makeFlag() {
   p.geometry.translate(.17, 0, 0); p.position.set(.02, .68, 0); g.add(p); g.userData.cloth = p; return g;
 }
 
+// P4b Salt Caravans: striped slate-and-ochre canvas (tents, pennants) and white salt crust
+let stripeTex = null;
+const stripeMat = () => { if (!stripeTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? PAL.ochre : PAL.slate; g.fillRect(i * 16, 0, 16, 32); }
+    g.fillStyle = 'rgba(255,248,230,.08)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * 128, Math.random() * 32, 6, 1); stripeTex = new THREE.CanvasTexture(c); stripeTex.colorSpace = THREE.SRGBColorSpace; stripeTex.wrapS = THREE.RepeatWrapping; }
+  return new THREE.MeshStandardMaterial({ map: stripeTex, roughness: .95, side: THREE.DoubleSide }); };
+export const SALT_WHITE = mat('#eee9dc', .95);
+export function makeTent(sc = 1) { const g = new THREE.Group(), m = stripeMat();
+  g.add(cone(.62, .8, m, 0, .4, 0, 8, 0), box(.2, .34, .04, M.dark, 0, .17, .56)); g.children[1].rotation.x = -.1; g.scale.setScalar(sc); return g; }
+export function makeSaltBlocks(n = 4) { const g = new THREE.Group(); for (let i = 0; i < n; i++) g.add(box(.3, .2, .24, SALT_WHITE, (i % 2) * .3 - .15 + (i > 1 ? .08 : 0), .1 + Math.floor(i / 2) * .2, 0)); return g; }
+export function makePennant(sc = 1) { const g = new THREE.Group(); g.add(cyl(.025, .03, 1.1, M.wood, 0, .55, 0, 5));
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(.6, .34), stripeMat()); p.geometry.translate(.3, 0, 0); p.position.set(.02, .95, 0); g.add(p); g.userData.cloth = p; g.scale.setScalar(sc); return g; }
 export function createWorld(canvas, state) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -477,15 +488,16 @@ export function createWorld(canvas, state) {
   wall.scale.set(wallR, 1, wallR);
 
   // ---- P2 M2: forecourt, two culture plinths, waystation, carts and chalk routes ----
-  const FC = { z0: -7.05, z1: -8.0 }, CULT_S = 1.75, CULT = { river: { x: -3.45, z: -10.75, r: 1.25 * CULT_S }, hills: { x: 3.45, z: -10.75, r: 1.25 * CULT_S } }, ORIGIN = V3(0, 0, -.85), DEPOT = { x: 0, z: -7.4 };
+  const saltParts = [];
+  const FC = { z0: -7.05, z1: -8.0 }, CULT_S = 1.75, CULT = { river: { x: -3.45, z: -10.75, r: 1.25 * CULT_S }, hills: { x: 3.45, z: -10.75, r: 1.25 * CULT_S }, salt: { x: 0, z: -14.6, r: 1.25 * CULT_S } }, ORIGIN = V3(0, 0, -.85), DEPOT = { x: 0, z: -7.4 };
   { const w = PW - .5, d = FC.z0 - FC.z1, cz = (FC.z0 + FC.z1) / 2;
     const c = bevBox(w, PLINTH.cap, d, .09, capMat); c.position.set(0, -PLINTH.cap / 2, cz); scene.add(c);
     let y0 = -PLINTH.cap; strataH.forEach((h, i) => { const l = bevBox(w - .06 * (i % 2), h, d + .15 - (i % 2) * .06, .05, strataMats[i]); l.position.set(0, y0 - h / 2, cz - .07); scene.add(l); y0 -= h; });
-    for (const k in CULT) { const C = CULT[k], cp = new THREE.Group(); cp.position.set(C.x, 0, C.z); scene.add(cp);
+    for (const k in CULT) { const C = CULT[k], cp = new THREE.Group(); cp.position.set(C.x, 0, C.z); scene.add(cp); if (k === 'salt') saltParts.push(cp);
       const cc = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .08, C.r + .08, PLINTH.cap, 28), capMat); cc.position.y = -PLINTH.cap / 2; cc.castShadow = cc.receiveShadow = true; cp.add(cc);
       let yy2 = -PLINTH.cap; strataH.forEach((h, i) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(C.r - (i % 2) * .05, C.r - (i % 2) * .05, h, 28), strataMats[i]); l.position.y = yy2 - h / 2; l.castShadow = l.receiveShadow = true; cp.add(l); yy2 -= h; }); }
     // plank bridges across the sand gap
-    for (const k in CULT) { const pl = box(1.6, .14, Math.abs(FC.z1 - (CULT[k].z + CULT[k].r)) + .3, M.wood, CULT[k].x, -.07, (FC.z1 + CULT[k].z + CULT[k].r) / 2); scene.add(shadowed(pl)); } }
+    for (const k in CULT) { const pl = box(1.6, .14, Math.abs(FC.z1 - (CULT[k].z + CULT[k].r)) + .3, M.wood, CULT[k].x, -.07, (FC.z1 + CULT[k].z + CULT[k].r) / 2); scene.add(shadowed(pl)); if (k === 'salt') saltParts.push(pl); } }
   const cultureViews = {};
   const mkReed = (g, x, z) => { for (let i = 0; i < 3; i++) g.add(cyl(.015, .02, .5 + i * .1, M.blade, x + i * .05, .25, z + i * .04, 4)); };
   function makeCulture(k) {
@@ -493,6 +505,9 @@ export function createWorld(canvas, state) {
     if (k === 'river') { const water = new THREE.Mesh(new THREE.BoxGeometry(2.0, .06, .4), new THREE.MeshStandardMaterial({ color: '#5f7480', roughness: .25, metalness: .1 })); water.position.set(0, .03, -.02); g.add(water);
       for (const [x, z, s2] of [[-.7, -.35, 1], [.25, -.5, .85], [.8, -.25, .95]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); }
       mkReed(g, -1.0, .2); mkReed(g, .95, .22); g.userData.water = water; }
+    else if (k === 'salt') { g.add(cyl(1.25, 1.3, .05, SALT_WHITE, 0, .025, 0, 8));
+      for (const [x, z, sc] of [[.92, .12, .62], [-.05, -.78, .7]]) { const t = makeTent(sc); t.position.set(x, .05, z); t.rotation.y = x * 2; g.add(t); }
+      const bl = makeSaltBlocks(4); bl.position.set(-.75, .05, .5); g.add(bl); const bl2 = makeSaltBlocks(3); bl2.position.set(.55, .05, .55); bl2.scale.setScalar(.8); bl2.rotation.y = .5; g.add(bl2); }
     else { for (const [x, z, s2] of [[-.55, -.15, 1.1], [.35, .1, .8], [.75, -.4, .95]]) { const m2 = new THREE.Mesh(new THREE.ConeGeometry(.55 * s2, .9 * s2, 5), M.stone); m2.position.set(x, .45 * s2, z); m2.rotation.y = x; g.add(m2); }
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
@@ -568,7 +583,7 @@ export function createWorld(canvas, state) {
   let cargoCid = null, stackFx = null;
   function showCargo(cid, list, t) {
     const same = cid === cargoCid; cargoCid = cid; cargoG.clear(); if (!cid) return; const C = CULT[cid];
-    list.forEach((o, i) => { const [dx, z] = STACK_AT[i], g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
+    list.forEach((o, i) => { const [dx, z0] = STACK_AT[i], z = z0 + (C.z + 10.75), g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
       const pile = makePile(o.cargo, o.n); g.add(pile);
       const tag = makeTablet(1.5, .74); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = false; o.renderOrder = o.renderOrder >= 2 ? 7 : 6; } }); tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
       const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .4, .35); g.add(hit);
@@ -610,7 +625,8 @@ export function createWorld(canvas, state) {
       else if (edgeL < -lim) dx = (-lim - edgeL) / Math.max(.01, P(DEPOT.x - hw + 1) - edgeL);
       wsDx += (dx - wsDx) * Math.min(1, dt * 8); if (Math.abs(dx - wsDx) < .002) wsDx = dx;
       // in a visit it parks on the inner side of the forecourt, off the visited culture's road
-      const tgt = visitK === 'river' ? CULT.river.x + 1.7 : visitK === 'hills' ? CULT.hills.x - 1.7 : DEPOT.x + wsDx; wsLabel.position.x = (DEPOT.x + wsDx) + (tgt - (DEPOT.x + wsDx)) * visitE; }
+      const tgt = visitK === 'river' ? CULT.river.x + 1.7 : visitK === 'hills' ? CULT.hills.x - 1.7 : DEPOT.x + wsDx; wsLabel.position.x = (DEPOT.x + wsDx) + (tgt - (DEPOT.x + wsDx)) * visitE; wsLabel.visible = !(visitK === 'salt' && visitE > .15); }
+    { const on = s.cultures.some(c => c.id === 'salt'); for (const o of saltParts) o.visible = on; cultureViews.salt.g.visible = on; }
     sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on && visitE < .5;
       const a = Math.min(1, (t - sh.t0) / .9); sh.g.scale.set(1, Math.max(.001, easeOutBack(a)), 1); });
     // carts
@@ -661,6 +677,9 @@ export function createWorld(canvas, state) {
     carpenters: () => { const g = new THREE.Group(); g.add(box(.3, .2, .22, M.wood, 0, .1, 0), box(.34, .05, .26, M.dark, 0, .22, 0)); for (let i = 0; i < 3; i++) g.add(box(.2, .03, .06, M.thatch, .26, .03 + i * .035, 0)); return g; },
     shipwrights: () => { const g = new THREE.Group(); g.add(box(.5, .05, .16, M.dark, 0, .04, 0)); for (let i = -2; i <= 2; i++) g.add(box(.02, .16 - Math.abs(i) * .02, .14, M.wood, i * .09, .13, 0)); g.add(cyl(.012, .012, .42, M.wood, 0, .34, 0, 4), box(.2, .22, .01, M.pale, .04, .4, 0)); return g; },
     towers: () => { const g = new THREE.Group(); g.add(cyl(.1, .13, .5, M.stone, 0, .25, 0, 8), cyl(.13, .13, .06, M.stone, 0, .53, 0, 8), cone(.13, .16, M.ochre, 0, .64, 0, 8, 0)); return g; },
+    'salt pans': () => { const g = new THREE.Group(); for (const x of [-.12, .12]) g.add(box(.2, .04, .26, SALT_WHITE, x, .03, 0), box(.22, .03, .02, M.wood, x, .05, .14)); return g; },
+    smokehouses: () => { const g = new THREE.Group(); g.add(box(.3, .2, .24, M.wood, 0, .1, 0), cone(.24, .14, M.dark, 0, .27, 0, 4, Math.PI / 4), cyl(.03, .035, .22, M.stone, .08, .36, -.04, 6)); return g; },
+    caravanserai: () => { const g = new THREE.Group(); g.add(box(.5, .16, .08, M.wall, 0, .08, -.16), box(.08, .16, .3, M.wall, -.21, .08, 0), box(.08, .16, .3, M.wall, .21, .08, 0), box(.2, .22, .06, M.wall, 0, .11, .16), box(.1, .12, .07, M.dark, 0, .06, .17), cone(.08, .1, stripeMat(), 0, .26, 0, 6, 0)); return g; },
     walls: () => { const g = new THREE.Group(); g.add(box(.6, .22, .09, M.stone, 0, .11, 0)); for (let i = -2; i <= 2; i++) g.add(box(.07, .06, .1, M.stone, i * .13, .25, 0)); return g; } };
   const scaffoldMat = mat('#8a6a43', .9);
   const mkScaffold = () => { const g = new THREE.Group(); for (const [x, z] of [[-.2, -.12], [.2, -.12], [-.2, .12], [.2, .12]]) g.add(cyl(.012, .012, .5, scaffoldMat, x, .25, z, 4)); g.add(box(.42, .015, .015, scaffoldMat, 0, .2, .12), box(.42, .015, .015, scaffoldMat, 0, .4, .12)); return g; };
@@ -686,7 +705,7 @@ export function createWorld(canvas, state) {
     env.position.set(sd * .55, 0, -.65); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
-    for (const tr of ['food', 'wood', 'stone']) STAGES[tr].forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
+    for (const tr of (k === 'salt' ? ['food'] : ['food', 'wood', 'stone'])) (k === 'salt' ? ['salt pans', 'smokehouses', 'caravanserai'] : STAGES[tr]).forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
       grp.position.set(Math.cos(a) * 1.02, 0, Math.sin(a) * 1.02); grp.rotation.y = -a + Math.PI / 2; body.scale.setScalar(1.9); sc.scale.setScalar(1.9); grp.add(shadowed(body), sc); grp.visible = false;
       g.add(grp); E.items.push({ tr, i, name, grp, body, sc, v: 0, lastTarget: false }); });
     extras[k] = E;
@@ -1224,5 +1243,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
-  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, cultureMeshes: Object.values(cultureViews).map(c => c.hit), stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

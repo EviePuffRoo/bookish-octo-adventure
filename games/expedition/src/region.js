@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 const FONT_NUM_R = FONT_NUM;
-import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox } from './world.js';
+import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE } from './world.js';
 import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
@@ -247,13 +247,31 @@ export function createRegion(world, state) {
         T.g.visible = a > .01; T.g.position.set(C.x + (p.x - C.x) * e, -(1 - easeOut(a)) * 5 + Math.sin(e * Math.PI) * 1.4, C.z + (p.z - C.z) * e); T.g.scale.setScalar(.73 + .27 * e);
         const cg = T.top.children[T.top.children.length - 1], u = cg.userData; u.flag.userData.cloth.rotation.y = Math.sin(t * 2.4) * .4; u.v.userData.tool.rotation.z = -.2 + Math.sin(t * 1.6) * .15; u.v.rotation.y = Math.sin(t * .5) * .7 + Math.PI * .6; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
       if (T.sheet) { const gone = T.tl.sid != null && !dorm, ea = gone ? clamp((t - T.foundT) / .55, 0, 1) : 0; T.open += ((selTl && selTl.q === T.tl.q && selTl.r === T.tl.r && !gone ? 1 : 0) - T.open) * Math.min(1, dt * 7);
-        const a = clamp((f - .78 - T.idx * .008) / .2, 0, 1), hp = t - T.hop, hop = hp >= 0 && hp < .5 ? Math.sin(hp / .5 * Math.PI) : 0; T.sheet.visible = a > .01 && ea < 1 && T.rk < .98; T.sheet.scale.setScalar(Math.max(.001, easeOutBack(a)) * (1 + hop * .06) * (1 - easeInOut(ea)) * (1 - T.rk));
+        const a = clamp((f - .78 - T.idx * .008) / .2, 0, 1), hp = t - T.hop, hop = hp >= 0 && hp < .5 ? Math.sin(hp / .5 * Math.PI) : 0; T.sheet.visible = a > .01 && ea < 1 && T.rk < .98 && !T.salted; T.sheet.scale.setScalar(Math.max(.001, easeOutBack(a)) * (1 + hop * .06) * (1 - easeInOut(ea)) * (1 - T.rk));
         T.sheet.position.y = hop * .45 + T.open * .55 + easeIn(ea) * 4; T.sheet.rotation.z = Math.sin(hp * 28) * .05 * hop + Math.sin(t * 1.9 + T.idx) * .045 + T.open * .22 + ea * 1.2; T.sheet.rotation.x = Math.sin(t * 1.5 + T.idx * 2) * .04 - T.open * .1; } }
+    syncSalt(s, t, f);
     // tablet beside the selected empty tile
     { const tl = selTl && cur[selTl.q + ',' + selTl.r]; if (tl && tl.sid != null) selTl = null; const show = !!selTl && f > .97;
       if (show) { const mode = isBuilt(s, selTl.q, selTl.r) ? 'lift' : 'found', sg = JSON.stringify(s.region.store) + foundedCount(s) + mode; if (sg !== tabSig) { tabSig = sg; tabMode = mode; drawTablet(s, mode); } const p = rpos(selTl.q, selTl.r), e = easeOutBack(clamp((t - tabT) / .35, 0, 1));
         tablet.scale.set(9.2 * e, 5.27 * e, 1); tablet.position.set(p.x, TOPR + 1.6, p.z + 1.4); }
       tablet.visible = show; }
+  }
+  // P4b Salt Caravans: a camp (white salt crust, striped tents) on one outer tile; claims are striped pennants on tile corners
+  let saltSig = '', saltObjs = [], saltSeen = null;
+  const crustGeo = new THREE.CylinderGeometry(RS * .9, RS * .92, .1, 6);
+  function syncSalt(s, t, f) {
+    const sl = s.salt, ks = sl && sl.camp ? [sl.camp, ...sl.claims].map(h => key(h.q, h.r)) : [], sig = ks.join('|');
+    if (sig !== saltSig) { saltSig = sig; for (const o of saltObjs) o.g.parent && o.g.parent.remove(o.g); saltObjs = []; for (const k in tiles) tiles[k].salted = false;
+      ks.forEach((k, i) => { const T = tiles[k]; if (!T) return; const isCamp = i === 0, o = { g: new THREE.Group(), cloth: [], camp: isCamp, t0: saltSeen && !saltSeen.has(k) ? t : -99, tents: [] }; T.top.add(o.g);
+        if (isCamp) { T.salted = true; const crust = new THREE.Mesh(crustGeo, SALT_WHITE); crust.position.y = .02; crust.receiveShadow = true; o.g.add(crust);
+          [[-1.0, -.5, 1.5], [.8, -.9, 1.25], [.9, .7, 1.4]].forEach(([x, z, sc], j) => { const tn = makeTent(sc); tn.position.set(x, .06, z); tn.rotation.y = j * 2.1; o.g.add(tn); o.tents.push(tn); });
+          const b1 = makeSaltBlocks(4); b1.scale.setScalar(1.5); b1.position.set(-.5, .06, 1.1); o.g.add(b1); const b2 = makeSaltBlocks(3); b2.scale.setScalar(1.4); b2.position.set(1.7, .06, -.1); b2.rotation.y = .6; o.g.add(b2);
+          const pn = makePennant(1.9); pn.position.set(-.1, .06, -.1); o.g.add(pn); o.cloth.push(pn.userData.cloth); }
+        else { T.salted = true; const bl = makeSaltBlocks(3); bl.scale.setScalar(1.5); bl.position.set(-.4, .06, .3); o.g.add(bl); for (let c = 0; c < 6; c += 2) { const pn = makePennant(2.2), a = c * Math.PI / 3; pn.position.set(Math.sin(a) * RS * .78, .02, Math.cos(a) * RS * .78); pn.rotation.y = a; o.g.add(pn); o.cloth.push(pn.userData.cloth); } }
+        shadowed(o.g); saltObjs.push(o); }); }
+    saltSeen = new Set(ks);
+    for (const o of saltObjs) { const a = clamp((t - o.t0) / .9, 0, 1), e = Math.max(.001, easeOutBack(a)) * clamp((f - .8) / .2, 0, 1); o.g.scale.setScalar(e); o.g.visible = e > .002;
+      o.cloth.forEach((c, i) => { c.rotation.y = Math.sin(t * 2.6 + i * 1.7) * .45; }); o.tents.forEach((tn, i) => { tn.rotation.z = Math.sin(t * 1.3 + i) * .015; }); }
   }
   const easeIn = u => u * u;
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };

@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 13;
+export const VERSION = 14;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -29,7 +29,8 @@ export const CHARTERS = {
 export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, GOODS_CAP = 20;
 const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, goods: 0, made: 0 } });
 // P2 M2: two cultures on their own plinths; carts carry stock out and payment back; Waystations add carts (max 3).
-export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, hills: { label: 'HILLS', pays: ['stone'] } };
+export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, hills: { label: 'HILLS', pays: ['stone'] }, salt: { label: 'SALT', pays: ['grain', 'timber', 'stone'] } };
+export const BASE_CULTURES = ['river', 'hills'];
 export const CART_CAP = 10, CART_T = 12, MAX_CARTS = 3, WAYSTATION = { timber: 12, stone: 6 }, ROUTE_KEEP = 200;
 export const CARGOS = ['grain', 'timber', 'stone', 'goods'];
 const TRACK = { grain: 'food', timber: 'wood', stone: 'stone' };
@@ -65,15 +66,20 @@ export const homeCharter = s => { const h = s.active === 0 ? s : (s.settlements 
 export const upgradeList = s => { const k = homeCharter(s) || 'granary'; return [...Object.keys(UPGRADES).filter(id => UPGRADES[id].charter === k), 'surveyor']; };
 export const canBuyUp = (s, id) => { const u = UPGRADES[id]; return !!u && !hasUp(s, id) && (s.blueprints || 0) >= u.cost && (id === 'surveyor' || u.charter === homeCharter(s)); };
 export const cartT = (s, cid) => (hasUp(s, 'wheelwright') ? 9 : CART_T) - (hasPerk(s.cultures.find(c => c.id === cid), 'shipwrights') ? 2 : 0);
-export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && stanceOf(cu) !== to && !cu.reform; };
+export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && !(cid === 'salt' && to === 'garrison') && stanceOf(cu) !== to && !cu.reform; };
 export const stageOf = (track, v) => Math.min(STAGES[track].length, DRIFT_AT.filter(a => v >= a).length);
 const genOrder = s => { const opts = CARGOS; return { cargo: opts[Math.floor(nextRng(s) * opts.length)], qty: 5 + Math.floor(nextRng(s) * 11) }; };
 const nextRng = s => { s.rng = (s.rng * 16807) % 2147483647; return s.rng / 2147483647; };
 const mkCulture = id => ({ id, fed: [], garrison: 0, stance: 'trade', reform: null, perks: [], stolen: [], queue: [], tracks: { food: 0, wood: 0, stone: 0 }, stages: { food: 0, wood: 0, stone: 0 }, stage: 0, price: {}, order: null, ot: 0, bow: null });
 const mkCart = id => ({ id, to: null, cargo: null, qty: 0, t: 0, ph: 'idle', pay: null });
-const freshTrade = () => ({ blueprints: 0, upgrades: [], teachAcc: 0, spyCount: 0, carts: [mkCart(0)], routes: [], rng: 48271, cultures: Object.keys(CULTURES).map(mkCulture) });
+const freshTrade = () => ({ blueprints: 0, upgrades: [], teachAcc: 0, spyCount: 0, carts: [mkCart(0)], routes: [], rng: 48271, cultures: BASE_CULTURES.map(mkCulture) });
 const isSite = h => h.q === SITE.q && h.r === SITE.r;
 const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h.level = 0; for (const k of ['clear', 'razing', 'regrow', 'builtAt']) delete h[k]; };
+
+// P4b Rival: Salt Caravans arrive 10 min after the first fold, camp on an empty outer tile and claim a tile every 4 min (max 4). Claimed tiles can't be founded or roaded.
+export const SALT_ARRIVE = 600, SALT_CLAIM_T = 240, SALT_MAX_CLAIMS = 4;
+export const freshSalt = () => ({ camp: null, claims: [], next: 0, caravans: [] });
+export const isClaimed = (s, q, r) => !!s.salt && ((!!s.salt.camp && s.salt.camp.q === q && s.salt.camp.r === r) || s.salt.claims.some(h => h.q === q && h.r === r));
 
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
 export const key = (q, r) => q + ',' + r;
@@ -102,7 +108,7 @@ function regionTiles() {
 }
 const freshRegion = () => ({ tiles: regionTiles(), roads: [], built: [], store: { goods: 0, timber: 0, stone: 0 }, xfer: 0 });
 export const roadPathTo = cid => { const to = CULT_AT[cid], path = [{ q: 0, r: 0 }]; while (dist(path[path.length - 1], to) > 0) path.push(stepToward(path[path.length - 1], to)); return path; };
-function syncRoads(s) { if (s.active !== 0) return; s.region.roads = Object.keys(CULTURES).map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length, hasUp(s, 'paving') ? 2 : 1) })); }
+function syncRoads(s) { if (s.active !== 0) return; s.region.roads = BASE_CULTURES.map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length, hasUp(s, 'paving') ? 2 : 1) })); }
 const mkVillager = id => ({ id, at: { q: 0, r: 0 }, next: null, target: null, task: 'idle',
   t: 0, pre: 0, work: 0, carry: null, carryT: 0 });
 function baseHexes() {
@@ -116,13 +122,13 @@ function baseHexes() {
 }
 export function newState() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
-    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -142,8 +148,8 @@ export const linkOf = (s, q, r, L = linkedRoads(s)) => nbrsOf(q, r).find(h => L.
 export const isLinked = (s, sid) => { if (sid === 0) return true; const t = s.region.tiles.find(x => x.sid === sid); return !!t && !!linkOf(s, t.q, t.r); };
 export const roadOk = s => (s.region.store.stone || 0) >= ROAD_COST.stone;
 export const canRoad = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r);
-  return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && (dist({ q, r }, { q: 0, r: 0 }) === 1 || !!linkOf(s, q, r)); };
-export const canFound = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r); return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && !!linkOf(s, q, r) && foundedCount(s) < maxFounded(s); };
+  return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && !isClaimed(s, q, r) && (dist({ q, r }, { q: 0, r: 0 }) === 1 || !!linkOf(s, q, r)); };
+export const canFound = (s, q, r) => { const t = s.region.tiles.find(x => x.q === q && x.r === r); return !!t && s.scale === 'region' && FOUNDABLE.includes(t.kind) && t.sid == null && !isRoadHex(s, q, r) && !isClaimed(s, q, r) && !!linkOf(s, q, r) && foundedCount(s) < maxFounded(s); };
 export const RESEED_T = 60;
 export const adjOf = (s, sid) => { const o = settlementOf(s, sid); return (o && o.adj) || { ref: 0, yld: 0 }; };
 function setAdj(s) {
@@ -210,6 +216,7 @@ export function deserialize(str) {
     if (s.version < 11) { s.folded = s.scale === 'region' || !!(s.region && s.region.roads && s.region.roads.length) || s.settlements.length > 1; for (const c of s.cultures) Object.assign(c, { stance: 'trade', reform: null, perks: [] }); }
     if (s.version < 12) { Object.assign(s, { blueprints: 0, upgrades: [], teachAcc: 0, spyCount: 0 }); for (const c of s.cultures) Object.assign(c, { stolen: [], queue: [] }); }
     if (s.version < 13) for (const c of s.cultures) Object.assign(c, { fed: [], garrison: 0 });
+    if (s.version < 14) Object.assign(s, { salt: freshSalt(), saltT: 0, blocks: [] });
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
@@ -234,9 +241,10 @@ export const canCarve = (s, kind) => s.hall.level >= 2 && !!CHARTERS[kind] && !s
 export const cargoAvail = (s, c) => c === 'goods' ? (s.refinery.on ? s.refinery.goods : 0) : s.stock[c] || 0;
 export const cargoRes = (s, c) => c === 'goods' ? (s.charter.kind ? CHARTERS[s.charter.kind].res : s.refinery.good && CHARTERS[s.refinery.good].res) : c;
 export const idleCart = s => s.carts.find(c => c.ph === 'idle');
-export const canShip = (s, cid, c) => !!CULTURES[cid] && CARGOS.includes(c) && !!idleCart(s) && cargoAvail(s, c) > 0;
+export const canShip = (s, cid, c) => !!CULTURES[cid] && s.cultures.some(x => x.id === cid) && CARGOS.includes(c) && !!idleCart(s) && cargoAvail(s, c) > 0;
 export const canWaystation = s => s.carts.length < maxCarts(s) && costOk(s, WAYSTATION);
-export const payRes = (s, cid) => { const p = CULTURES[cid].pays; return p.length === 1 ? p[0] : (s.stock.timber < s.stock.grain ? 'timber' : 'grain'); }; // river pays whichever you hold less of
+export const payRes = (s, cid) => { if (cid === 'salt') return ['grain', 'timber', 'stone'].reduce((a, b) => (s.stock[b] < s.stock[a] ? b : a)); // salt pays the raw stock you hold least
+  const p = CULTURES[cid].pays; return p.length === 1 ? p[0] : (s.stock.timber < s.stock.grain ? 'timber' : 'grain'); }; // river pays whichever you hold less of
 export const canUpgrade = s => s.hall.level < 3;
 export const isWorkable = h => !!h && !h.site && !!RES_OF[h.terrain];
 export function neighboursSame(s, h) {
@@ -261,6 +269,24 @@ const stepToward = (a, b) => {
 };
 const add = (s, res, n) => { const room = Math.max(0, caps(s).storage - s.stock[res]), a = Math.min(room, n); s.stock[res] += a; s.surplus[res] += n - a; };
 const grow = s => { while (s.villagers.length < villagerCap(s)) s.villagers.push(mkVillager(s.villagers.length)); };
+
+const OUTER_OK = ['plains', 'forest', 'uplands', 'riverland'];
+const saltFree = (s, t) => OUTER_OK.includes(t.kind) && t.sid == null && !isRoadHex(s, t.q, t.r) && !isClaimed(s, t.q, t.r);
+function saltTick(s, dt) {
+  const sl = s.salt; if (!sl) return;
+  s.saltT = (s.saltT || 0) + dt;
+  if (!sl.camp) {
+    if (s.saltT < SALT_ARRIVE) return;
+    const c = s.region.tiles.filter(t => dist(t, { q: 0, r: 0 }) === REGION_R && saltFree(s, t)); if (!c.length) return;
+    const t = c[Math.floor(nextRng(s) * c.length)]; sl.camp = { q: t.q, r: t.r }; sl.next = SALT_CLAIM_T;
+    if (!s.cultures.some(x => x.id === 'salt')) s.cultures.push(mkCulture('salt'));
+    return;
+  }
+  if (sl.claims.length >= SALT_MAX_CLAIMS) return;
+  sl.next = Math.max(0, sl.next - dt); if (sl.next > 0) return;
+  const seeds = [sl.camp, ...sl.claims], c = s.region.tiles.filter(t => saltFree(s, t) && seeds.some(h => dist(h, t) === 1)); if (!c.length) return;
+  const t = c[Math.floor(nextRng(s) * c.length)]; sl.claims.push({ q: t.q, r: t.r }); sl.next = SALT_CLAIM_T;
+}
 
 export function step(state, action) {
   const s = JSON.parse(JSON.stringify(state));
@@ -355,9 +381,11 @@ export function step(state, action) {
         if (rf.prog >= refineT(s)) { rf.prog -= refineT(s); s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, refineT(s));
     }
+    if (!s.inner && s.folded) saltTick(s, dt);
     if (!s.inner) for (const cu of s.cultures) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       for (const t of ['food', 'wood', 'stone']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
+      if (cu.id === 'salt') { const ss = stageOf('food', cu.tracks.food + cu.tracks.wood + cu.tracks.stone); cu.stages = { food: ss, wood: 0, stone: 0 }; } // salt pans, smokehouses, caravanserai: one drift over all tracks
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone;
       if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] }); if (!cu.stolen) cu.stolen = []; if (!cu.queue) cu.queue = []; while (cu.queue.length < FORESIGHT) cu.queue.push(genOrder(s));
       cu.fed = (cu.fed || []).filter(f => s.time - f.t < GARRISON_WINDOW); cu.garrison = garrisonOf(s, cu);

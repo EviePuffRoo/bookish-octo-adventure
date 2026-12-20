@@ -53,6 +53,10 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.waitForTimeout(2500); await shot('7-region');
   await motion('7-region');
   await page.evaluate(() => { window.__game.state.region.trkN = (window.__game.state.region.trkN || 0) + 1; }); await page.waitForTimeout(1500); await shot('7b-trickle');
+  // P4b M1: the Salt Caravans arrive (10 min after the fold), camp on an outer tile and claim three tiles.
+  await page.evaluate(() => { window.__game.state.saltT = 599.8; }); await page.waitForTimeout(1800); await shot('7c-salt-camp');
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.__game.state.salt.next = 0; }); await page.waitForTimeout(500); }
+  await page.waitForTimeout(1500); await shot('7d-salt-claims');
   // P3 M3: fill the store, found settlements by the roads, lay a road to a third, frame the region, then dive in and pull out.
   await page.evaluate(() => { const g = window.__game; g.state.region.store = { goods: 80, timber: 140, stone: 40 }; const t = g.state.region.tiles; const ok = () => t.filter(x => x.sid == null && g.canFound(x.q, x.r));
     const f = ok()[0]; g.act({ type: 'found', q: f.q, r: f.r }); const p = ok().find(x => Math.max(Math.abs(x.q - f.q), Math.abs(x.r - f.r), Math.abs(x.q + x.r - f.q - f.r)) === 1) || ok()[0]; g.act({ type: 'found', q: p.q, r: p.r });
@@ -62,4 +66,6 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.evaluate(() => { const g = window.__game, t = g.state.region.tiles.find(x => x.sid === 1); g.enterTile(t); });
   await page.waitForTimeout(700); await shot('9-dissolve');
   await page.waitForTimeout(2400); await shot('9-settlement');
+  // P4b M1: visit the SALT camp plinth (stance stone, cargo stacks, drift).
+  await page.evaluate(() => window.__game.visit('salt')); await page.waitForTimeout(2200); await shot('10-salt-visit');
 }
