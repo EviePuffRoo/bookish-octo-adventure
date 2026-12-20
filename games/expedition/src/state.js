@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 16;
+export const VERSION = 17;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -76,6 +76,32 @@ const freshTrade = () => ({ blueprints: 0, upgrades: [], teachAcc: 0, spyCount: 
 const isSite = h => h.q === SITE.q && h.r === SITE.r;
 const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h.level = 0; for (const k of ['clear', 'razing', 'regrow', 'builtAt']) delete h[k]; };
 
+// P5 Relics (M1 expeditions): from the yard on the region's north rim a provisioned cart explores a bearing; each 10 food is a leg (2 min, play time only) that charts a hex and brings one sealed crate (a shard).
+export const LEG_T = 120, MAX_LEGS = 4, LEG_FOOD = 10, EXP_GOODS = 10, TIER_NAMES = ['COMMON', 'UNCOMMON', 'RARE', 'STORIED'], DUST_OF = [1, 2, 4, 8], BEARINGS = ['N', 'NE', 'SE', 'S', 'SW', 'NW'];
+export const RELICS = [['basalt', 'BASALT PLINTH', 0], ['linen', 'LINEN GARB', 0], ['oakcart', 'OAK CART', 0], ['marble', 'MARBLE PLINTH', 1], ['dyer', "DYER'S GARB", 1], ['paintcart', 'PAINTED CART', 1], ['moss', 'MOSS HEXES', 1],
+  ['jade', 'JADE DRUM INLAY', 2], ['lantern', 'LANTERN DUSK', 2], ['gilded', 'GILDED SURVEY TITLE', 3], ['nightsky', 'NIGHT-SKY GALLERY', 3], ['ancient', 'ANCIENT CART', 3]].map(([id, label, tier]) => ({ id, label, tier }));
+export const freshRelics = () => ({ expedition: { bearing: 0, legs: 1, prov: { food: 0, goods: 0 }, t: 0, phase: 'idle', finds: [] }, charts: [], relics: { shards: {}, dust: 0, done: [], worn: {} }, digs: [] });
+// what a set-out of `legs` legs would spend: grain first, then bread (counts 2, granary charter only); goods from the region store, then the refinery
+export function provPlan(s, legs) {
+  const need = legs * LEG_FOOD, rf = s.refinery, rfGoods = rf && rf.on ? rf.goods : 0, sg = Math.min((s.region.store.goods || 0), EXP_GOODS), rg = EXP_GOODS - sg;
+  const goodsOk = rg <= rfGoods, breadAvail = s.charter.kind === 'granary' ? Math.max(0, rfGoods - rg) : 0, grain = Math.min(s.stock.grain, need), rem = need - grain, bread = Math.ceil(rem / 2);
+  return { need, grain, bread, sg, rg, foodOk: bread <= breadAvail, goodsOk, ok: goodsOk && bread <= breadAvail };
+}
+export const canSetOut = (s, legs = s.expedition.legs) => !!s.folded && s.scale === 'region' && s.active === 0 && s.expedition.phase === 'idle' && provPlan(s, legs).ok;
+export const expLeg = ex => ex.phase === 'away' ? Math.min(ex.legs, Math.floor(ex.t / LEG_T) + 1) : 0;
+function expTick(s, dt) {
+  const ex = s.expedition; if (!ex || ex.phase !== 'away') return;
+  ex.t += dt; const done = Math.min(ex.legs, Math.floor(ex.t / LEG_T));
+  for (let i = 1; i <= done; i++) if (!s.charts.some(c => c.b === ex.bearing && c.l === i)) s.charts.push({ b: ex.bearing, l: i });
+  if (ex.t >= ex.legs * LEG_T) { ex.phase = 'idle'; ex.t = 0; ex.finds = ex.finds.concat([...Array(ex.legs).keys()]); ex.back = s.time; }
+}
+function openCrate(s, i) {
+  const ex = s.expedition, tier = ex.finds[i]; if (tier == null) return;
+  const pool = RELICS.filter(r => r.tier === tier), r = pool[Math.floor(nextRng(s) * pool.length)], R = s.relics; ex.finds.splice(i, 1);
+  const was = R.done.includes(r.id); if (was) R.dust += DUST_OF[tier]; else { R.shards[r.id] = (R.shards[r.id] || 0) + 1; if (R.shards[r.id] >= 3) R.done.push(r.id); }
+  ex.opened = { id: r.id, tier, n: R.shards[r.id] || 0, dust: was ? DUST_OF[tier] : 0, at: s.time };
+}
+
 // P4b Rival: Salt Caravans arrive 10 min after the first fold, camp on an empty outer tile and claim a tile every 4 min (max 4). Claimed tiles can't be founded or roaded.
 export const SALT_ARRIVE = 600, SALT_CLAIM_T = 240, SALT_MAX_CLAIMS = 4;
 export const freshSalt = () => ({ camp: null, claims: [], next: 0, caravans: [], cT: 0, cid: 0 });
@@ -122,13 +148,13 @@ function baseHexes() {
 }
 export function newState() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
-    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
+    ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0 }, surplus: { grain: 0, timber: 0, stone: 0 } };
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -218,6 +244,7 @@ export function deserialize(str) {
     if (s.version < 13) for (const c of s.cultures) Object.assign(c, { fed: [], garrison: 0 });
     if (s.version < 14) Object.assign(s, { salt: freshSalt(), saltT: 0, blocks: [] });
     if (s.version < 15) { if (s.salt) Object.assign(s.salt, { cT: 0, cid: 0 }); if (!s.blocks) s.blocks = []; }
+    if (s.version < 17) Object.assign(s, freshRelics());
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
@@ -474,6 +501,16 @@ export function step(state, action) {
     if (!s.command || s.command.over) return s; march(s);
   } else if (action.type === 'cmdauto') {
     if (!s.command || s.command.over) return s; autoCommand(s);
+  } else if (action.type === 'expdial') {
+    if (s.expedition.phase === 'idle' && s.folded && action.b >= 0 && action.b < 6) s.expedition.bearing = action.b | 0;
+  } else if (action.type === 'explegs') {
+    if (s.expedition.phase === 'idle' && s.folded && action.n >= 1 && action.n <= MAX_LEGS) s.expedition.legs = action.n | 0;
+  } else if (action.type === 'expgo') {
+    if (!canSetOut(s)) return s;
+    const ex = s.expedition, p = provPlan(s, ex.legs); s.stock.grain -= p.grain; s.region.store.goods -= p.sg; if (p.rg) s.refinery.goods -= p.rg; if (p.bread) s.refinery.goods -= p.bread;
+    Object.assign(ex, { phase: 'away', t: 0, prov: { food: p.need, goods: EXP_GOODS }, start: s.time });
+  } else if (action.type === 'expopen') {
+    if (s.expedition.finds.length > (action.i || 0)) openCrate(s, action.i || 0);
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -501,6 +538,7 @@ export function step(state, action) {
       } else rf.prog = Math.min(rf.prog, refineT(s));
     }
     if (!s.inner && s.folded) saltTick(s, dt);
+    if (!s.inner) expTick(s, dt);
     if (!s.inner) for (const cu of s.cultures) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       for (const t of ['food', 'wood', 'stone']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }

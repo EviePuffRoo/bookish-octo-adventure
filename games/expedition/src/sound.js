@@ -74,5 +74,7 @@ export const sfx = {
   tablet() { tone(190, .22, 'triangle', .12, 0, 260); noise(.15, 500, .8, .08); },
   stone() { noise(.22, 380, .8, .16); tone(110, .22, 'triangle', .14, 0, 80); noise(.06, 2400, 2, .06, .2); },
   trickle() { tone(1500, .12, 'sine', .04); tone(1000, .1, 'sine', .03, .06); },
+  dial() { tone(330, .07, 'square', .05, 0, 300); noise(.04, 2600, 2, .08); tone(660, .1, 'sine', .05, .05); },
+  crate(tier = 0) { noise(.12, 500, .8, .16); tone(140, .12, 'triangle', .14, 0, 90); noise(.2, 1500, .6, .08, .1); [660, 880, 1109, 1319].slice(0, 2 + tier).forEach((f, i) => tone(f, .5, 'sine', .08, .35 + i * .09)); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

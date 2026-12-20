@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
@@ -170,6 +170,24 @@ function boardTap(e) {
   if (B.sel === sq.id) { act({ type: 'cmdbrace', id: sq.id }); B.select(null); sfx.crouch(); return; }
   B.select(sq.id); sfx.select();
 }
+// P5 M1 expedition yard: tap the dial ring to set a bearing, a sack to stack or unstack a leg of food, the slab to SET OUT, a sealed crate to open it
+function yardTap(h, e) {
+  const Y = region.yard, ex = state.expedition, say = (txt, p) => region.sayXZ(txt, p.x, p.z, clock, 2.6);
+  if (h.k === 'dial') { if (ex.phase !== 'idle') { say('CART IS OUT', Y.pos.dial); Y.kickDial(clock); sfx.deny(); return; }
+    const b = h.b < 0 ? (ex.bearing + 1) % 6 : h.b; act({ type: 'expdial', b }); Y.kickDial(clock); sfx.dial(); say('BEARING ' + BEARINGS[b], Y.pos.dial); save(); return; }
+  if (h.k === 'sack') { if (ex.phase !== 'idle') { say('PROVISIONS ARE ON THE CART', Y.pos.sack(h.i)); Y.kickSack(h.i, clock); sfx.deny(); return; }
+    const n = h.i + 1 === ex.legs ? Math.max(1, ex.legs - 1) : h.i + 1; act({ type: 'explegs', n }); Y.kickSack(h.i, clock); sfx.crouch();
+    const p = provPlan(state, state.expedition.legs); say(state.expedition.legs + (state.expedition.legs > 1 ? ' LEGS' : ' LEG') + ' · FOOD ' + p.need + (p.ok ? '' : ' · SHORT'), Y.pos.sack(h.i)); save(); return; }
+  if (h.k === 'go') { Y.press(clock);
+    if (ex.phase !== 'idle') { Y.shake(clock); say('LEG ' + expLeg(ex) + ' OF ' + ex.legs + ' · AWAY', Y.pos.slab); sfx.select(); return; }
+    if (!canSetOut(state)) { const p = provPlan(state, ex.legs); Y.shake(clock); say(!p.goodsOk ? 'NEED ' + EXP_GOODS + ' GOODS' : 'NEED FOOD ' + p.need, Y.pos.slab); sfx.deny(); return; }
+    act({ type: 'expgo' }); sfx.cartgo(); sfx.stone(); say('SET OUT · ' + BEARINGS[state.expedition.bearing], Y.pos.slab); save(); }
+}
+function crateTap(e) { const Y = region.yard, v = new THREE.Vector3(); let best = -1, bd = 62;
+  Y.crateWorld().forEach((p, i) => { v.copy(p).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY); if (d < bd) { bd = d; best = i; } });
+  if (best < 0) return false;
+  const P = Y.crateWorld()[best]; Y.open(best, clock); act({ type: 'expopen', i: best }); const o = state.expedition.opened, r = RELICS.find(x => x.id === o.id);
+  region.sayXZ(TIER_NAMES[o.tier] + ' · ' + r.label + (o.dust ? ' · DUST +' + o.dust : ' ' + o.n + '/3'), Math.max(P.x, -3.6), P.z, clock, 3.4); sfx.crate(o.tier); save(); return true; }
 function regionTap(e) {
   if (!settled() || foldP < 1) return;
   if (region.offer.visible && state.salt.offer && (ray.intersectObject(region.offer, false).length || screenDist(region.offer.position, e) < 70)) { act({ type: 'command' }); if (state.command) { region.board.select(null); sfx.stone(); } return; }
@@ -179,6 +197,7 @@ function regionTap(e) {
       else { region.pulse(tl.q, tl.r, clock); region.say('NEEDS ' + ROAD_COST.stone + ' STONE', tl, clock); sfx.deny(); } return; }
     if (canFound(state, tl.q, tl.r) && foundOk(state)) { act({ type: 'found', q: tl.q, r: tl.r }); region.foundFx(tl, clock); region.say('FOUNDED', tl, clock); region.select(null, clock); sfx.found(); save(); }
     else { region.pulse(tl.q, tl.r, clock); sfx.deny(); } return; }
+  { const yh = region.yard.pick(ray); if (yh) { yardTap(yh, e); return; } if (crateTap(e)) return; }
   if (ray.intersectObject(region.homeHit, false).length) { region.pulse(0, 0, clock); endFold(0); return; }
   const h = ray.intersectObjects(region.hits, false)[0];
   if (!h) { region.select(null, clock); return; }

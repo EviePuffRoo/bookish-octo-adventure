@@ -52,6 +52,14 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');
   await motion('7-region');
+  // P5 M1: the expedition yard: provision three legs, bearing N, set out; mid-trip (leg 1 charted), then back with sealed crates, then one opened by a tap.
+  await page.evaluate(() => { const g = window.__game, s = g.state; s.stock.grain = 60; s.region.store.goods = 40; g.act({ type: 'explegs', n: 3 }); g.act({ type: 'expdial', b: 0 }); });
+  await page.waitForTimeout(1200); await shot('7a0-yard');
+  await page.evaluate(() => { const g = window.__game; g.act({ type: 'expgo' }); }); await page.waitForTimeout(1800); await shot('7a1-yard-rolling');
+  await page.evaluate(() => { window.__game.state.expedition.t = 150; }); await page.waitForTimeout(1800); await shot('7a2-yard-out');
+  await page.evaluate(() => { window.__game.state.expedition.t = 359.5; }); await page.waitForTimeout(3600); await shot('7a3-yard-crates');
+  { const p = await page.evaluate(() => { const g = window.__game, v = g.region.yard.crateWorld()[0].clone().project(g.world.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+    if (page.context()._options?.hasTouch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(1300); await shot('7a4-yard-open'); }
   await page.evaluate(() => { window.__game.state.region.trkN = (window.__game.state.region.trkN || 0) + 1; }); await page.waitForTimeout(1500); await shot('7b-trickle');
   // P4b M1: the Salt Caravans arrive (10 min after the fold), camp on an outer tile and claim three tiles.
   await page.evaluate(() => { window.__game.state.saltT = 599.8; }); await page.waitForTimeout(1800); await shot('7c-salt-camp');

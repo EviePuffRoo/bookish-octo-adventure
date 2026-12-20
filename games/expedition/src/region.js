@@ -1,10 +1,12 @@
 // P3 region view: a carved region table (19 hexes) with the tile world as the live centre tile, culture tiles and roads.
 // Drawing only: reads state, never mutates it. The tile world itself is scaled/sunk by world.setFold.
 import * as THREE from 'three';
-import { PAL, FONT_NUM } from './style.js';
+import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
+const FONT_CARVED_R = FONT_CARVED;
 const FONT_NUM_R = FONT_NUM;
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
 import { createBoard } from './board.js';
+import { createYard } from './yard.js';
 import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, nextCaravan, BLOCK_T, FIGHT_T, FIGHT_HOLD, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
@@ -196,9 +198,10 @@ export function createRegion(world, state) {
   const fx = [], sayCache = {};
   const pulse = (q, r, t) => { const p = rpos(q, r), m = new THREE.Mesh(new THREE.RingGeometry(RS * .55, RS * .72, 6), new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
     m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); m.position.set(p.x, TOPR + .1, p.z); m.renderOrder = 9; reg.add(m); fx.push({ m, t0: t, kind: 'ring' }); };
-  const say = (txt, tl, t) => { let tx = sayCache[txt]; if (!tx) { const c = document.createElement('canvas'); c.width = 640; c.height = 128; const g = c.getContext('2d');
-      slabCard(g, 6, 6, 628, 116, 26, false); engrave(g, txt, 320, 66, 70); tx = sayCache[txt] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; }
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true })), p = rpos(tl.q, tl.r); sp.renderOrder = 11; sp.position.set(p.x, TOPR + 2, p.z); reg.add(sp); fx.push({ m: sp, t0: t, kind: 'say', p }); };
+  const sayXZ = (txt, x, z, t, y = TOPR + 2) => { let tx = sayCache[txt]; if (!tx) { const c = document.createElement('canvas'); c.width = 640; c.height = 128; const g = c.getContext('2d');
+      slabCard(g, 6, 6, 628, 116, 26, false); let f = 70; g.font = f + 'px ' + FONT_CARVED_R; while (g.measureText(txt).width > 560 && f > 30) { f -= 4; g.font = f + 'px ' + FONT_CARVED_R; } engrave(g, txt, 320, 66, f); tx = sayCache[txt] = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, fog: false, depthTest: false, transparent: true })); sp.renderOrder = 11; sp.position.set(x, y, z); reg.add(sp); fx.push({ m: sp, t0: t, kind: 'say', p: { x, z }, y }); };
+  const say = (txt, tl, t) => { const p = rpos(tl.q, tl.r); sayXZ(txt, p.x, p.z, t); };
   // stone trickle: each time the store gains trickle stone, a short train of stone chips rides a road to home then across to the stone drum
   const chips = [], chipGeo = new THREE.BoxGeometry(.9, .6, .9), glowMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, opacity: .5, depthWrite: false, fog: false }); let trkSeen = null;
   const TRK_T = 3.6;
@@ -209,14 +212,15 @@ export function createRegion(world, state) {
       if (e < seg) { const p = c.curve.getPoint(1 - e / seg); x = p.x; z = p.z; y = p.y + .5; }
       else { const u = (e - seg) / (1 - seg), h = c.curve ? c.curve.getPoint(0) : V3(0, TOPR, 0), uu = u * u * (3 - 2 * u); x = h.x + (dr.x - h.x) * uu; z = h.z + (dr.z - h.z) * uu; y = TOPR + .5 + Math.sin(u * Math.PI) * 1.4; }
       c.m.visible = true; c.m.position.set(x, y, z); c.m.scale.setScalar(.9 + .25 * Math.sin(a * Math.PI) + Math.sin(t * 14 + c.k) * .06); glowMat.opacity = .45; } }
+  const yard = createYard({ world, table, reg, slabCard });
   let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
-    reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0);
+    reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0); yard.sync(s, dt, t, f);
     const rise = easeInOut(clamp((f - .15) / .4, 0, 1)); table.position.y = -(1 - rise) * (PH + 3);
     for (let i = fx.length - 1; i >= 0; i--) { const o = fx[i], a = (t - o.t0) / (o.kind === 'say' ? 1.6 : .9); o.m.visible = a >= 0; if (a < 0) continue;
       if (a >= 1) { reg.remove(o.m); o.m.material.dispose(); fx.splice(i, 1); continue; }
       if (o.kind === 'ring') { o.m.scale.setScalar(.8 + easeOut(a)); o.m.material.opacity = 1 - a * a; }
-      else { const g = easeOutBack(Math.min(1, a / .2)); o.m.scale.set(7.2 * g, 1.44 * g, 1); o.m.position.y = TOPR + 2 + easeOut(a) * 1.4; o.m.material.opacity = a < .7 ? 1 : 1 - (a - .7) / .3; } }
+      else { const g = easeOutBack(Math.min(1, a / .2)); o.m.scale.set(7.2 * g, 1.44 * g, 1); o.m.position.y = (o.y != null ? o.y : TOPR + 2) + easeOut(a) * 1.4; o.m.material.opacity = a < .7 ? 1 : 1 - (a - .7) / .3; } }
     // roads (rebuilt when a level changes), revealed as the fold lands
     const sg = s.region.roads.map(r => r.cid + r.level).join() + '|' + s.region.built.map(h => key(h.q, h.r)).join() + '|' + s.region.tiles.filter(t => t.sid > 0).map(t => t.sid).join();
     if (sg !== roadSig) { roadSig = sg; for (const k in roads) { table.remove(roads[k].m); roads[k].m.geometry.dispose(); roads[k].ws.forEach(w => table.remove(w.v)); delete roads[k]; } for (const rd of s.region.roads) { const r = buildRoad(rd); if (r) roads[rd.cid] = r; } buildLinks(s).forEach((r, i) => { roads['x' + i] = r; }); }
@@ -369,5 +373,5 @@ export function createRegion(world, state) {
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };
   const select = (tl, t) => { selTl = tl; tabSig = ''; tabT = t; };
   const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) T.hop = t; };
-  return { sync, board, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
+  return { sync, board, yard, sayXZ, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
 }
