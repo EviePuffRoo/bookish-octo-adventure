@@ -11,6 +11,7 @@ import { createDigs } from './digs.js';
 import { createVitrine, VIT } from './vitrine.js';
 import { createUnder, UN } from './under.js';
 import { worksNeeds, WORKS, WORK_STAGES, workOf, canContribute, workLack, WORK_CARGOS, ROSTER, WORK_PERK } from './state.js';
+import { friendFromCode } from './state.js';
 import { standings, worksNeedsOf, perksOf, rivalMembers, canSpyRival, SPY_T, rivalStages } from './state.js';
 import { BELOW_BUILD, belowOpts, canBuildBelow, canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
 
@@ -141,6 +142,13 @@ async function doExport() {
   const str = serialize(state); save();
   try { await navigator.clipboard.writeText(str); status = 'Save copied to clipboard'; }
   catch (e) { try { prompt('Copy this save string', str); status = 'Save string shown'; } catch (e2) { status = 'Could not copy'; } }
+}
+// P7d M2: a friend's ledger code becomes a member. The code is validated in step() (friendFromCode); here we only ask for it and report.
+function doFriend() {
+  let str = null; try { str = prompt('Paste a friend\'s ledger code'); } catch (e) {}
+  if (!str) { status = 'Nothing added'; return; }
+  const r = friendFromCode(str); if (!r.ok) { status = r.why.charAt(0) + r.why.slice(1).toLowerCase(); return; }
+  act({ type: 'friend', code: str }); synd.reset(); hall.setSel(0); save(); status = r.member.name + ' joins your syndicate'; sfx.page();
 }
 function doImport() {
   let str = null; try { str = prompt('Paste a save string'); } catch (e) {}
@@ -335,7 +343,7 @@ function hallTap(e) {
   if (ray.intersectObject(world.arrowHit, false).length || screenDist(arrowPos(), e) < 56) { world.pulseAt(arrowPos().x, arrowPos().z, clock, '#C8963E', 1.1, .5); closeHall(); return; }
   const h = hall.pick(ray), ms = state.syndicate.members, m = ms[hall.sel] || ms[0]; if (!h || !m) return;
   const say = txt => hall.say(txt, clock);
-  if (h.k === 'tab') { hall.setSel(h.i); const t = ms[h.i].traits, top = Object.keys(t).sort((a, b) => t[b] - t[a]).slice(0, 2).map(k => TRAIT_WORD[k]); say(ms[h.i].name + ' · ' + top.join(' · ')); sfx.select(); return; }
+  if (h.k === 'tab') { if (!ms[h.i]) return; hall.setSel(h.i); const t = ms[h.i].traits, top = Object.keys(t).sort((a, b) => t[b] - t[a]).slice(0, 2).map(k => TRAIT_WORD[k]); say(ms[h.i].name + ' · ' + top.join(' · ')); sfx.select(); return; }
   if (h.k === 'works') { setPage(1); return; }
   if (h.k === 'rivals') { setPage(2); return; }
   if (h.k === 'back1') { setPage(1); return; }
@@ -375,7 +383,7 @@ function tap(e) {
     if (hit && hit.uv) {
       const cx = hit.uv.x * PAGE.w, cy = (1 - hit.uv.y) * PAGE.h;
       for (const [name, [x, y, w, h]] of Object.entries(PAGE.buttons)) if (cx >= x && cx <= x + w && cy >= y && cy <= y + h) {
-        if (name === 'export') doExport(); else if (name === 'import') doImport(); else { ledger = false; sfx.page(); } return; }
+        if (name === 'export') doExport(); else if (name === 'import') doImport(); else if (name === 'friend') doFriend(); else { ledger = false; sfx.page(); } return; }
       return;
     }
     ledger = false; return;

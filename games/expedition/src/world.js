@@ -24,7 +24,7 @@ export const CENTER_Z = (PLINTH.z0 + PLINTH.z1) / 2;
 // ledger page buttons (canvas px), shared with main for hit-testing
 export const BP = { w: 1024, h: 700, rect: i => [40 + (i % 2) * 492, 150 + Math.floor(i / 2) * 260, 452, 240] }; // blueprint panel (canvas px), shared with main for hit-testing
 export const RACK_POS = new THREE.Vector3(-4.6, .2, 4.1);
-export const PAGE = { w: 512, h: 698, buttons: { export: [40, 175, 432, 150], import: [40, 345, 432, 150], close: [40, 515, 432, 150] } };
+export const PAGE = { w: 512, h: 698, buttons: { export: [40, 168, 432, 118], import: [40, 296, 432, 118], friend: [40, 424, 432, 118], close: [40, 552, 432, 118] } };
 
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const col = c => new THREE.Color(c);
@@ -957,10 +957,10 @@ export function createWorld(canvas, state) {
       g.fillStyle = PAL.loam; g.beginPath(); g.rect(w / 2 - 20, 105, 40, 62); g.fill(); g.beginPath(); g.moveTo(w / 2 - 56, 165); g.lineTo(w / 2 + 56, 165); g.lineTo(w / 2, 232); g.closePath(); g.fill();
       pageTex.needsUpdate = true; return; }
     carve(g, 'LEDGER', w / 2, 80, 96);
-    g.font = `400 36px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(status, w / 2, 150);
+    g.font = `400 36px ${FONT_NUM}`; g.fillStyle = PAL.loam; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(status, w / 2, 140);
     for (const [name, [x, y, bw, bh]] of Object.entries(PAGE.buttons)) {
       g.fillStyle = name === 'close' ? '#c9bb9c' : PAL.ochre; g.beginPath(); g.roundRect(x, y, bw, bh, 18); g.fill();
-      g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke(); carve(g, name === 'export' ? 'COPY SAVE' : name === 'import' ? 'LOAD SAVE' : 'CLOSE', x + bw / 2, y + bh / 2 + 3, 62);
+      g.strokeStyle = PAL.loam; g.lineWidth = 5; g.stroke(); carve(g, name === 'export' ? 'COPY SAVE' : name === 'import' ? 'LOAD SAVE' : name === 'friend' ? 'ADD FRIEND' : 'CLOSE', x + bw / 2, y + bh / 2 + 3, 62);
     }
     pageTex.needsUpdate = true;
   }

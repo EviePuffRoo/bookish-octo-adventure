@@ -322,6 +322,43 @@ function endSeason(s) { const X = s.exhibition, st = standings(s), place = st.fi
   X.ranks.push({ season: X.season, place, dust, look, seen: false, rows: st.map(e => ({ id: e.id, name: e.name, score: e.score, stages: e.stages, cargos: e.cargos, fav: e.fav })) }); if (X.ranks.length > SEASON_KEEP) X.ranks.shift();
   X.season++; X.t -= SEASON_T; X.gave = {}; X.base = { you: youStages(s) }; for (const r of X.rivals) { X.base[r.id] = rivalStages(r); r.gave = {}; r.scut = 0; } }
 
+// P7d M2: a friend's ledger code (the save string COPY SAVE gives) becomes a fifth member: their home settlement as a snapshot, an AI hand, traits read from their stats.
+// The code is untrusted: it is length-bounded, charset-checked and parsed as JSON only (never evaluated); the snapshot is rebuilt from a fresh settlement by copying only
+// fields that pass a whitelist and a clamp, so nothing in it can add keys, shapes or sizes the rules do not allow.
+export const FRIEND_ID = 5, FRIEND_CODE_MAX = 1500000, FRIEND_CODE_MIN = 40, FRIEND_NAMES = ['TOBY', 'MARA', 'JUNO', 'FINN', 'NELL', 'CAL', 'PIP', 'SKYE', 'DOVE', 'REED'];
+const finite = (v, lo, hi, d = 0) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const hash32 = str => { let h = 2166136261; for (let i = 0; i < str.length; i += Math.max(1, str.length >> 12)) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return (h >>> 0); };
+export function friendFromCode(code) {
+  if (typeof code !== 'string') return { ok: false, why: 'NOT A LEDGER CODE' };
+  const str = code.trim(); if (str.length < FRIEND_CODE_MIN) return { ok: false, why: 'THAT CODE IS TOO SHORT' }; if (str.length > FRIEND_CODE_MAX) return { ok: false, why: 'THAT CODE IS TOO LONG' };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(str)) return { ok: false, why: 'NOT A LEDGER CODE' };
+  let f; try { f = JSON.parse(decodeURIComponent(escape(atob(str)))); } catch (e) { return { ok: false, why: 'NOT A LEDGER CODE' }; }
+  if (!isObj(f) || typeof f.version !== 'number' || f.version > VERSION || f.version < 1 || !Array.isArray(f.hexes)) return { ok: false, why: 'NOT A LEDGER CODE' };
+  const home = f.active === 0 || f.active == null ? f : Array.isArray(f.settlements) ? f.settlements[0] : null;
+  if (!isObj(home) || !Array.isArray(home.hexes) || home.hexes.length !== 37 || !isObj(home.hall) || !isObj(home.stock)) return { ok: false, why: 'THAT LEDGER HAS NO HOME' };
+  const core = newCore(), cap = Math.round(finite(home.hall.level, 1, 3, 1)), st = core;
+  // the map: terrain, buildings and their levels, matched hex by hex (the refinery site stays reserved)
+  const terr = Object.values(TERRAIN), by = {}; for (const h of home.hexes) if (isObj(h) && Number.isInteger(h.q) && Number.isInteger(h.r)) by[h.q + ',' + h.r] = h;
+  const kinds = {}; let built = 0;
+  for (const h of st.hexes) { const o = by[h.q + ',' + h.r]; if (!o || h.site) continue; if (terr.includes(o.terrain)) h.terrain = o.terrain;
+    if (typeof o.building === 'string' && Object.prototype.hasOwnProperty.call(BUILDINGS, o.building) && BUILDINGS[o.building].on === h.terrain) { h.building = o.building; h.level = Math.round(finite(o.level, 1, 3, 1)); h.builtAt = 0; kinds[o.building] = (kinds[o.building] || 0) + 1; built++; } }
+  st.hall.level = cap;
+  const sc = caps(st).storage; for (const k of ['grain', 'timber', 'stone', 'ore']) { st.stock[k] = Math.round(finite(home.stock[k], 0, sc, st.stock[k]) * 10) / 10; }
+  const ck = isObj(home.charter) && typeof home.charter.kind === 'string' && Object.prototype.hasOwnProperty.call(CHARTERS, home.charter.kind) ? home.charter.kind : null;
+  if (ck && cap >= 2) { st.charter = { kind: ck, carving: null }; st.refinery = { on: true, good: ck, prog: 0, goods: Math.round(finite(isObj(home.refinery) ? home.refinery.goods : 0, 0, GOODS_CAP, 0)), made: 0 }; }
+  const nv = Array.isArray(home.villagers) ? Math.max(3, Math.min(HALL[cap].cap, home.villagers.length)) : 3; st.villagers = Array.from({ length: nv }, (_, i) => mkVillager(i));
+  st.rng = 1 + hash32(str) % 2147483000; st.seedB = hash32(str) % 100000;
+  // traits from their stats: thrift = how full their stores sit, boldness = reach (settlements, charts, folding), generosity = what they gave their own syndicate, focus = how lopsided their building is
+  const stockSum = ['grain', 'timber', 'stone'].reduce((n, k) => n + finite(home.stock[k], 0, 1e6, 0), 0), tiles = isObj(f.region) && Array.isArray(f.region.tiles) ? f.region.tiles : [];
+  const founded = Math.min(3, tiles.filter(t => isObj(t) && Number.isInteger(t.sid) && t.sid > 0).length), charts = Array.isArray(f.charts) ? Math.min(10, f.charts.length) : 0;
+  let given = 0; if (isObj(f.syndicate) && Array.isArray(f.syndicate.members)) for (const m of f.syndicate.members.slice(0, 8)) if (isObj(m)) given += finite(m.youGave, 0, 1e5, 0);
+  if (isObj(f.exhibition) && isObj(f.exhibition.gave)) given += 20 * Math.min(4, Object.keys(f.exhibition.gave).length);
+  const top = Math.max(0, ...Object.values(kinds)), tr = v => Math.round(Math.max(.05, Math.min(.95, v)) * 100) / 100;
+  const traits = { thrift: tr(stockSum / (3 * sc)), boldness: tr(.1 + founded * .22 + charts * .03 + (f.scale === 'region' || f.folded ? .15 : 0)), generosity: tr(.1 + given / 150), focus: tr(built ? (top / built - .2) / .6 : .3) };
+  const name = FRIEND_NAMES[hash32(str) % FRIEND_NAMES.length], m = mkMember(FRIEND_ID, 1 + hash32(str) % 1000000, name, ck || 'granary');
+  m.traits = traits; m.state = st; m.friend = true; return { ok: true, member: m };
+}
+
 export const rivalMembers = s => s.exhibition ? s.exhibition.rivals.flatMap(r => r.members) : [];
 export const canSpyRival = s => s.cultures.some(c => stanceOf(c) === 'spy');
 export const rivalStages = r => r.works.reduce((n, w) => n + w.stage, 0);
@@ -812,6 +849,10 @@ export function step(state, action) {
       for (const e of om.log) if (e.type === 'ship' && e.cid && e.t > (om.rt || 0)) { om.rt = e.t; const cu = s.cultures.find(x => x.id === e.cid);
         if (cu && cu.id !== 'isle') { cu.price[e.cargo] = Math.max(PRICE_FLOOR, Math.round((priceOf(cu, e.cargo) - RIVAL_CUT) * 1000) / 1000); rv.cuts++; rv.scut = (rv.scut || 0) + 1; rv.last = { who: om.name, cid: e.cid, cargo: e.cargo, n: rv.cuts }; } }
       rv.perks = perksOf(rv); }
+  } else if (action.type === 'friend') { // P7d M2: import a ledger code as the fifth member (a second import replaces the first friend). Member settlements are shared by reference, so this only swaps the list, never edits one.
+    const r = s.syndicate && friendFromCode(action.code); if (!r || !r.ok) return s;
+    s.syndicate.members = s.syndicate.members.filter(m => m.id !== FRIEND_ID); s.syndicate.members.push(r.member); s.syndicate.pend = s.syndicate.pend.filter(p => p.mid !== FRIEND_ID); s.syndicate.parcels = s.syndicate.parcels.filter(p => p.mid !== FRIEND_ID);
+    for (const m of s.syndicate.members) if (m.favour && m.id !== FRIEND_ID) delete m.favour[FRIEND_ID];
   } else if (action.type === 'rankseen') { if (s.exhibition) for (const r of s.exhibition.ranks) r.seen = true;
   } else if (action.type === 'spyrival') { // Spy on a rival syndicate: needs a culture on the Spy stance
     const rv = s.exhibition && s.exhibition.rivals.find(r => r.id === action.rid); if (!rv || !canSpyRival(s)) return s; rv.spied = SPY_T;
