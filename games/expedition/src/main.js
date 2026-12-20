@@ -3,7 +3,7 @@ import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgra
   canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST, canHarbour, harbourAt, harbourOk, HARBOUR, MAX_HARBOURS, shipCap, SHIP_T, isCoastal, canSail, sailBlock, canFish, fisheryAt, fisheryOk, FISHERY, PEARLS_PER_BP, isleCulture, fisherySites, playerNeed, memberNeed, canGift, parcelOf, GIFT_T } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createSyndicate } from './syndicate.js';
-import { createHall, HALLV, giveCargo, pageX } from './hall.js';
+import { createHall, HALLV, giveCargo, pageX, pageZ, pagePitch } from './hall.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
 import { BOARD_W, BOARD_Y } from './board.js';
@@ -11,7 +11,7 @@ import { createDigs } from './digs.js';
 import { createVitrine, VIT } from './vitrine.js';
 import { createUnder, UN } from './under.js';
 import { worksNeeds, WORKS, WORK_STAGES, workOf, canContribute, workLack, WORK_CARGOS, ROSTER, WORK_PERK } from './state.js';
-import { worksNeedsOf, perksOf, rivalMembers, canSpyRival, SPY_T, rivalStages } from './state.js';
+import { standings, worksNeedsOf, perksOf, rivalMembers, canSpyRival, SPY_T, rivalStages } from './state.js';
 import { BELOW_BUILD, belowOpts, canBuildBelow, canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
 
 const SAVE_KEY = 'expedition.save';
@@ -81,6 +81,7 @@ const introRig = u => { // glide home along the last culture's chalk line, then 
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
 let drSel = null, drOpen = false, drU = 0, dgSeen = null, litN = -1;
+let seasonSeen = state.exhibition ? state.exhibition.season : 0;
 let hallOpen = false, hallU = 0, hallT0 = 0, hallPage = 0, pageU = 0;
 let vitOpen = false, vitU = 0, seqSeen = (state.relics && state.relics.seq) || 0;
 let bp = false, visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
@@ -117,7 +118,7 @@ canvas.addEventListener('pointermove', e => {
 // swipe sideways from the region to walk the gallery to the syndicate hall; swipe back (or tap the arrow) to return
 function swipe(dx, dy, ms, edge) {
   if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-  if (hallOpen) { if (dx < 0 && hallPage < 2) setPage(hallPage + 1); else if (dx > 0 && hallPage > 0) setPage(hallPage - 1); else if (dx > 0) closeHall(); }
+  if (hallOpen) { if (dx < 0 && hallPage < 4) setPage(hallPage + 1); else if (dx > 0 && hallPage > 0) setPage(hallPage - 1); else if (dx > 0) closeHall(); }
   else if (edge && dx < 0 && Math.abs(dx) >= 110 && inRegion()) openHall(); // only a deliberate swipe from the right edge (or the banner) walks to the hall; any other drag pans the region
 }
 function setPage(p) { if (p === hallPage) return; hallPage = p; sfx.page(); }
@@ -338,6 +339,11 @@ function hallTap(e) {
   if (h.k === 'works') { setPage(1); return; }
   if (h.k === 'rivals') { setPage(2); return; }
   if (h.k === 'back1') { setPage(1); return; }
+  if (h.k === 'back2') { setPage(2); return; }
+  if (h.k === 'next3' || h.k === 'back3') { setPage(3); return; }
+  if (h.k === 'grand') { setPage(4); return; }
+  if (h.k === 'bell') { hall.kickBell(clock); sfx.bell(); say(hall.seasonSay(state)); return; }
+  if (h.k === 'plaque') { say(standings(state).map(e => e.name + ' ' + e.score).join(' · ')); sfx.select(); return; }
   if (h.k === 'arch') { const rv = state.exhibition.rivals[h.i]; if (!rv) return; say(rv.name + ' · ' + rv.members.map(x => x.name).join(' · ') + ' · ' + rivalStages(rv) + ' OF 12 STAGES'); sfx.select(); return; }
   if (h.k === 'spy') { const rv = state.exhibition.rivals[h.i]; if (!rv) return;
     if (!canSpyRival(state)) { say('PUT A CULTURE ON THE SPY STANCE FIRST'); sfx.deny(); return; }
@@ -537,7 +543,7 @@ function frame(now) {
   if (vitU > 0) { const V = vitRig(), e = easeInOut(vitU), L = Math.sin(vitU * Math.PI); c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 5, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .12 }; }
   pageU = pageU < hallPage ? Math.min(hallPage, pageU + dt / 1.1) : Math.max(hallPage, pageU - dt / 1.1);
   hallU = clamp(hallU + (hallOpen ? 1 : -1) * dt / 1.4, 0, 1); synd.setOnScreen(hallU > .5);
-  if (hallU > 0) { const a = innerWidth / innerHeight, tn = Math.tan(camera.fov * Math.PI / 360), H = { x: HALLV.x + pageX(pageU), y: -world.PH + 1.2, z: HALLV.z + 3.0 + 3.5 * easeInOut(clamp(pageU - 1, 0, 1)), pitch: 57, dist: Math.max(6.1 / (tn * Math.min(a, 1)), 9.2 / tn) }, e = easeInOut(hallU), L = Math.sin(hallU * Math.PI);
+  if (hallU > 0) { const a = innerWidth / innerHeight, tn = Math.tan(camera.fov * Math.PI / 360), H = { x: HALLV.x + pageX(pageU), y: -world.PH + 1.2, z: HALLV.z + pageZ(pageU), pitch: pagePitch(pageU), dist: Math.max(6.1 / (tn * Math.min(a, 1)), 9.2 / tn) }, e = easeInOut(hallU), L = Math.sin(hallU * Math.PI), cr = hall.crane; H.y += cr * 4.5; H.pitch -= cr * 7; H.dist *= 1 + cr * .14;
     c = { x: c.x + (H.x - c.x) * e, y: c.y + (H.y - c.y) * e + L * 3, z: c.z + (H.z - c.z) * e, pitch: c.pitch + (H.pitch - c.pitch) * e - L * 5, dist: c.dist + (H.dist - c.dist) * e + L * c.dist * .08 }; }
   applyCam(c);
   { camera.updateMatrixWorld(); const a = Math.max(clamp((vu - .55) / .45, 0, 1), clamp((drU - .55) / .45, 0, 1), clamp((hallU - .55) / .45, 0, 1)), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
@@ -547,6 +553,8 @@ function frame(now) {
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)) * (1 - easeInOut(hallU)) + 6 * easeInOut(drU) + HALLV.z * easeInOut(hallU), 16 + 16 * easeInOut(foldP) * (1 - .5 * easeInOut(hallU)), easeInOut(foldP), (HALLV.x + pageX(pageU)) * easeInOut(hallU));
   hall.sync(state, dt, clock, foldP, easeInOut(hallU), hallOpen, pageU); region.sync(state, dt, clock, foldP, { cmdU });
+  for (const q of hall.cues()) { if (q === 'bell') sfx.bell(); else if (q === 'chisel') sfx.chisel(); else if (q === 'done') { act({ type: 'rankseen' }); save(); } }
+  if (state.exhibition && state.exhibition.season !== seasonSeen) { seasonSeen = state.exhibition.season; if (hallOpen) setPage(4); else sfx.bell(); save(); } // the season ends: the bell rings (in the Grand Hall it is the ceremony)
   digs.sync(state, dt, clock, selected, foldP); if (drSel && (!drOpen || !belowHex(state, drSel.q, drSel.r))) drSel = null; if (drSel) { const h = belowHex(state, drSel.q, drSel.r); if (!h.b) for (const o of drSel.opts) o.afford = canBuildBelow(state, h.q, h.r, o.kind); }
   under.sync(state, dt, clock, drU, foldP, { sel: drSel });
   { const n = exploredCount(state); if (litN >= 0 && n > litN) { const l = state.below.lit[state.below.lit.length - 1].split(',').map(Number), h = belowHex(state, l[0], l[1]); under.kickTab(clock); sfx.stone(); if (h && drU > .5) { const W = under.hexW(h.q, h.r, 0); world.floater('REVEALED: ' + BELOW_LABEL[h.k], new THREE.Vector3(W.x, W.y + 1.1, W.z), clock, undefined, true); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.4 * .8, W.y + .1); } save(); } litN = n; } vit.sync(state, dt, clock, vitOpen);

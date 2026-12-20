@@ -83,5 +83,8 @@ export const sfx = {
   // P6b: the flood is a slow swell of water under a low hum; a harbour is mallet thuds and a ship's bell
   flood() { noise(2.6, 360, .5, .1); noise(2.2, 1200, .6, .05, .4); tone(70, 2.4, 'triangle', .16, 0, 110); [262, 330, 392].forEach((f, i) => tone(f, 1.6, 'sine', .06, 1.1 + i * .2)); },
   harbour() { tone(120, .16, 'triangle', .28, 0, 70); noise(.1, 800, .8, .16); tone(140, .16, 'triangle', .22, .22, 80); tone(988, 1.1, 'sine', .08, .55); tone(1480, .8, 'sine', .04, .57); },
+  // P7c M2: the season bell is brass (a strike with inharmonic partials, ringing out); the chisel is a short stone tick
+  bell() { [[196, .26, 3.6], [392, .12, 3.0], [523, .07, 2.4], [587, .05, 1.8], [884, .03, 1.2]].forEach(([f, v, d]) => tone(f, d, 'sine', v)); noise(.08, 3200, 1.5, .1); tone(98, 2.6, 'sine', .1); },
+  chisel() { noise(.05, 2800, 2, .09); tone(520, .06, 'triangle', .05, 0, 300); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };

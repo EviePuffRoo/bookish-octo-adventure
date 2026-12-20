@@ -4,11 +4,15 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED, RIVAL_COL } from './style.js';
 import { mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
-import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf, rivalStages, canSpyRival, SPY_T } from './state.js';
+import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf, rivalStages, canSpyRival, SPY_T, standings, seasonLeft, SEASON_T, cultureFavour } from './state.js';
 
 export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 };
-// the camera's x offset for a (fractional) page: 0 members, 1 works, 2 rivals; each step glides eased
-export const pageX = u => HALLV.wx * easeInOut(Math.max(0, Math.min(1, u))) + HALLV.wx * easeInOut(Math.max(0, Math.min(1, u - 1))); // wx: the Works page stands this far east of the members page
+// the camera's rig for a (fractional) page: 0 members, 1 works, 2 KILN, 3 TIDE (both on the rivals dais, one bay each), 4 the Grand Hall; each step glides eased
+// wx: each dais stands this far east of the last. The rival bays are BAY apart in z; the camera looks down steeper on the rival bays so arch crowns never hide the miniatures
+const e01 = u => easeInOut(Math.max(0, Math.min(1, u))), BAY = [-8, 11], GZ = 1.4, RZ = [BAY[0] + 7.1, BAY[1] + 7.1];
+export const pageX = u => HALLV.wx * (e01(u) + e01(u - 1) + e01(u - 3));
+export const pageZ = u => 3.0 + (RZ[0] - 3.0) * e01(u - 1) + (RZ[1] - RZ[0]) * e01(u - 2) + (GZ - RZ[1]) * e01(u - 3);
+export const pagePitch = u => 57 + 15 * e01(u - 1) - 10 * e01(u - 3);
 const MS = .42, PT = 1.46, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TERR_COL = { meadow: '#8da05a', forest: '#5d7243', rock: '#a39b8a', plain: '#c9b98f' }, TERR_H = { meadow: .07, forest: .09, rock: .14, plain: .06 };
 const BLD_COL = { farm: '#c9a845', lumber: '#7b5a3a', quarry: '#7f7a6b', house: '#b8923f', mill: '#e6dcc6' }, FLAG_COL = { granary: '#c9a845', timberwright: '#7b5a3a', mason: '#a9a392', smith: '#4F5F6B' };
@@ -215,9 +219,12 @@ export function createHall({ world }) {
   // --- P7c: the rivals page, a third dais east of the Works page. Each rival hall stands behind a stone arch: a floor under its banner with its three works in miniature,
   // a carved tablet in front (what you can see, and what a spy learns) and a SPY stone. Two bays, KILN then TIDE.
   const rg = new THREE.Group(); rg.position.set(HALLV.wx * 2, 0, 0); g.add(rg); rg.visible = false;
-  const RX = HALLV.wx * 2, BAY = [-6.5, 7.3], TW2 = 11.0, TH2 = 4.3;
-  { const d = bevBox(HALLV.w + 1.6, .34, 29.8, .06, capMat); d.position.set(0, .17, 5.7); rg.add(d); shadowed(d); }
-  const toBack = stoneTab(4.0, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'WORKS', w * .6, h * .5, 66); navArrow(c, w, h, -1); }, 'back1', 0, 0, 19.4, rg);
+  const RX = HALLV.wx * 2, TW2 = 11.0, CH2 = 760, TH2 = TW2 * CH2 / 1024;
+  { const d = bevBox(HALLV.w + 1.6, .34, BAY[1] - BAY[0] + 21.5, .06, capMat); d.position.set(0, .17, (BAY[0] + BAY[1]) / 2 + 7.2); rg.add(d); shadowed(d); }
+  // nav stones: a label with an arrow, one each side at a bay's foot (and the Grand Hall's)
+  const navList = [], navStone = (label, dir, k, x, z, grp, glow) => { const st = stoneTab(4.0, 1.25, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.glow ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
+      let f = 66; c.font = `${f}px ${FONT_CARVED}`; while (c.measureText(label).width > w * .64 && f > 30) { f -= 3; c.font = `${f}px ${FONT_CARVED}`; } engrave(c, label, dir > 0 ? w * .36 : w * .64, h * .5, f); navArrow(c, w, h, dir); }, k, 0, x, z, grp); st.o = { glow: false }; navList.push(st); return st; };
+  let grandNav = null;
   function archGeo(W, H, ow, oh, sp, depth) { // a slab W x H with an arched opening ow wide, oh high at its crown, springing at height sp
     const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(-ow / 2, 0); sh.lineTo(-ow / 2, sp); sh.absellipse(0, sp, ow / 2, oh - sp, Math.PI, 0, true); sh.lineTo(ow / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.closePath();
     const g2 = new THREE.ExtrudeGeometry(sh, { depth: depth - .12, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2, curveSegments: 14 }); g2.translate(0, 0, -(depth - .12) / 2); return g2; }
@@ -241,23 +248,27 @@ export function createHall({ world }) {
     crown.rotation.x = -Math.PI / 2; crown.position.set(0, 4.08, 3.7); bg.add(crown); crown.userData.redraw(i === 0 ? 'KILN' : 'TIDE');
     // the tablet on its own slab, then the SPY stone
     const slab = bevBox(TW2 + .5, .2, TH2 + .35, .05, capMat); slab.position.set(0, .1, 3.7 + .45 + (TH2 + .35) / 2 + .15); bg.add(slab); shadowed(slab);
-    const tz = slab.position.z, tab = textPlane(1024, Math.round(1024 * TH2 / TW2), TW2, TH2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
-      c.fillStyle = col; c.fillRect(8, 8, 26, h - 16); const fit = (txt, y, size, fam, wt) => { let f = size; c.font = `${wt}${f}px ${fam}`; while (c.measureText(txt).width > w * .84 && f > 28) { f -= 2; c.font = `${wt}${f}px ${fam}`; } engrave(c, txt, w / 2 + 12, y, f, fam, wt); };
-      fit(o.name + ' · ' + o.members, 50, 70, FONT_CARVED, ''); fit('STAGES ' + o.stages + ' OF 12 · CUTS YOUR PRICES ×' + o.cuts, 112, 52, FONT_NUM, '700 ');
-      o.rows.forEach((r, k) => fit(r, 176 + k * 62, 50, FONT_NUM, '700 ')); fit(o.needs, 176 + 3 * 62, 50, FONT_NUM, '700 ');
+    const tz = slab.position.z, tab = textPlane(1024, CH2, TW2, TH2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
+      c.fillStyle = col; c.fillRect(8, 8, 26, h - 16); let y = 64; // every line is at least 52 canvas px (about 18px on a phone): long ones wrap at the dots instead of shrinking
+      for (const [txt, size, fam, wt] of o.lines) for (const ln of wrapDots(c, txt, w * .86, size, fam, wt)) { engrave(c, ln, w / 2 + 14, y, size, fam, wt); y += size + 9; }
       if (o.spied > 0) { c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(60, h - 30, w - 100, 14); c.fillStyle = PAL.ochre; c.fillRect(60, h - 30, (w - 100) * o.spied / SPY_T, 14); } });
     tab.rotation.x = -Math.PI / 2; tab.position.set(0, .212, tz); bg.add(tab);
     const spyZ = tz + (TH2 + .35) / 2 + 1.0, spy = stoneTab(4.8, 1.25, (c, w, h, o) => { c.fillStyle = o.on ? '#e2d3a8' : '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.on ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.on ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
       engrave(c, o.on ? 'SPYING · ' + Math.ceil(o.left) + 's' : 'SPY ON ' + o.name, w / 2, h * .38, 72); engrave(c, o.on ? 'NEXT STAGES SHOWN' : o.ready ? 'TAP · SEE ITS NEXT STAGES' : 'NEEDS A SPY STANCE', w / 2, h * .74, 40, FONT_NUM, '700 '); }, 'spy', i, 0, z0 + spyZ, rg);
     hitR(9.0, 4.0, 5.6, 0, 2.0, z0 + .9, 'arch', i);
+    const nz = z0 + spyZ + 1.9; if (i === 0) { navStone('WORKS', -1, 'back1', -2.15, nz, rg); navStone('TIDE', 1, 'next3', 2.15, nz, rg); } else { navStone('KILN', -1, 'back2', -2.15, nz, rg); grandNav = navStone('GRAND HALL', 1, 'grand', 2.15, nz, rg); }
     rivals.push({ bg, ws, lm, bans, tab, spy, tsig: '', ssig: '', wseq: 0, cuts: -1, kick: -9, cutT: -9, shown: false });
   }
-  const rivalTablet = (rv, i) => { const R = ROM; return { name: rv.name, members: rv.members.map(m => m.name).join(' · '), stages: rivalStages(rv), cuts: rv.cuts, spied: rv.spied,
-    rows: WORK_KINDS.map(k => { const w = rv.works.find(x => x.kind === k), nm = WORKS[k].label; if (!w) return nm + ' · ?'; if (w.stage >= WORK_STAGES) return nm + ' · FINISHED · ALL FOUR STAGES'; if (rv.spied <= 0) return nm + ' · NEXT STAGE AND NEEDS HIDDEN';
-      const lk = workLack(w); return nm + ' ' + R[w.stage] + ' · ' + (WORK_CARGOS.filter(c => lk[c]).map(c => CLAB(c) + ' ' + lk[c]).join(' · ') || 'COMPLETE'); }),
-    needs: rv.spied > 0 ? 'NEEDS · ' + rv.members.map(m => m.name + ' ' + CLAB(memberNeed(m).cargo)).join(' · ') : 'SPY ON IT BELOW TO SEE THEM' }; };
+  // wrap a line at its ' · ' breaks so no text ever drops under `size`; a single token wider than the stone shrinks (never under 46)
+  function wrapDots(c, txt, maxW, size, fam, wt) { c.font = `${wt}${size}px ${fam}`; const out = []; let cur = '';
+    for (const tok of txt.split(' · ')) { const nx = cur ? cur + ' · ' + tok : tok; if (cur && c.measureText(nx).width > maxW) { out.push(cur); cur = tok; } else cur = nx; } if (cur) out.push(cur); return out; }
+  const rivalTablet = (rv, i) => { const R = ROM, N = '700 ', ls = [[rv.name + ' · ' + rv.members.map(m => m.name).join(' · '), 62, FONT_CARVED, ''], ['STAGES ' + rivalStages(rv) + ' OF 12 · PRICES CUT ×' + rv.cuts, 54, FONT_NUM, N]];
+    for (const k of WORK_KINDS) { const w = rv.works.find(x => x.kind === k), nm = WORKS[k].label; if (!w) ls.push([nm + ' · ?', 54, FONT_NUM, N]); else if (w.stage >= WORK_STAGES) ls.push([nm + ' · FINISHED', 54, FONT_NUM, N]); else if (rv.spied <= 0) ls.push([nm + ' · HIDDEN', 54, FONT_NUM, N]);
+      else { const lk = workLack(w); ls.push([nm + ' ' + R[w.stage], 54, FONT_NUM, N], [WORK_CARGOS.filter(c => lk[c]).map(c => CLAB(c) + ' ' + lk[c]).join(' · ') || 'COMPLETE', 52, FONT_NUM, N]); } }
+    ls.push([rv.spied > 0 ? 'NEEDS · ' + rv.members.map(m => m.name + ' ' + CLAB(memberNeed(m).cargo)).join(' · ') : 'SPY ON IT BELOW TO SEE THEM', 52, FONT_NUM, N]);
+    return { lines: ls, spied: rv.spied }; };
   function syncRivals(s, dt, t, pg) {
-    const X = s.exhibition; if (!X) return; const vis = pg > 1.02; rg.visible = vis;
+    const X = s.exhibition; if (!X) return; const vis = pg > 1.02 && pg < 4.98; rg.visible = vis;
     X.rivals.forEach((rv, i) => { const R = rivals[i]; if (!R) return;
       for (const e of rv.wlog) if (e.seq > R.wseq) { R.wseq = e.seq; if (R.shown && R.ws[e.kind]) R.ws[e.kind].bump = t; }
       if (R.cuts >= 0 && rv.cuts > R.cuts) R.cutT = t; R.cuts = rv.cuts;
@@ -269,6 +280,62 @@ export function createHall({ world }) {
       const ks = clamp((t - R.cutT) / 1.6, 0, 1), swing = ks < 1 ? Math.sin(ks * 14) * .35 * Math.exp(-ks * 3) : 0;
       R.bans.forEach((b, k) => { b.rotation.x = Math.sin(t * 1.6 + k * 1.9 + i) * .07 + swing; b.rotation.z = Math.sin(t * 1.1 + k) * .03; });
       const kk = clamp((t - R.kick) / .5, 0, 1); R.spy.body.position.y = .34 + .2 - Math.sin(kk * Math.PI) * .08; });
+  }
+  // --- P7c M2: the Grand Hall, a fourth dais east of the rivals. A brass bell hangs in a stone frame at the back, three plaques stand on blocks (the live standings, first in the middle),
+  // and a carved tablet in front keeps the season clock and the ranks of seasons gone. When a season ends the bell rings, the camera cranes up and the new rank is chiselled in.
+  const gg = new THREE.Group(); gg.position.set(HALLV.wx * 3, 0, 0); g.add(gg); gg.visible = false; const GX = HALLV.wx * 3, ORD = ['', '1ST', '2ND', '3RD'], GW = 10.6, GH = 740, GTH = GW * GH / 1024;
+  { const d = bevBox(HALLV.w + 1.6, .34, 25.2, .06, capMat); d.position.set(0, .17, 1.9); gg.add(d); shadowed(d); }
+  const toRivals2 = navStone('TIDE', -1, 'back3', 0, 13.0, gg);
+  const crownG = textPlane(1024, 112, 10.4, 1.14, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = PAL.ochre; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'THE GRAND EXHIBITION', w / 2, h * .54, 76); });
+  { const sl = bevBox(10.8, .2, 1.5, .05, capMat); sl.position.set(0, .44, -10.1); gg.add(sl); shadowed(sl); crownG.rotation.x = -Math.PI / 2; crownG.position.set(0, .547, -10.1); gg.add(crownG); crownG.userData.redraw(); }
+  // the bell: two posts, a beam, a lathe-turned brass bell on a pivot that swings (anticipation back, then damped swings)
+  const brass = new THREE.MeshStandardMaterial({ color: '#b8923f', roughness: .38, metalness: .25 }), bellG = new THREE.Group(); bellG.position.set(0, .34 + 3.55, -6.6); gg.add(bellG);
+  { const bs = bevBox(5.2, .3, 2.2, .05, capMat); bs.position.set(0, .34 + .15, -6.6); gg.add(bs); shadowed(bs);
+    for (const sx of [-1, 1]) { const po = cyl(.22, .27, 3.7, capMat, sx * 2.1, .34 + 2.0, -6.6, 10); gg.add(po); shadowed(po); }
+    const bm = bevBox(4.9, .34, .5, .05, capMat); bm.position.set(0, .34 + 3.85, -6.6); gg.add(bm); shadowed(bm);
+    const pts = [[.05, 1.3], [.3, 1.22], [.44, 1.0], [.54, .62], [.72, .22], [.92, -.1], [1.04, -.34], [.95, -.4], [.82, -.24], [.05, -.22]].map(([x, y]) => new THREE.Vector2(x, y));
+    const bell = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), brass); bell.position.y = -1.3; bell.scale.set(1.1, 1.1, 1.1); bell.castShadow = true; bellG.add(bell);
+    const cl = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), brass); cl.position.y = -1.95; bellG.add(cl); bellG.userData.cl = cl; bellG.position.y = .34 + 3.55; }
+  hitBox(5.4, 4.4, 2.8, GX, 2.4, -6.6, 'bell', 0);
+  // plaques: three blocks (middle tallest); each carries the live place, name and score
+  const GPH = [.9, .62, .4], PLX = [0, -3.55, 3.55], PLZ = -1.5, plaques = [];
+  for (let i = 0; i < 3; i++) { const blk = bevBox(3.3, GPH[i], 3.4, .06, capMat); blk.position.set(PLX[i], .34 + GPH[i] / 2, PLZ); gg.add(blk); shadowed(blk);
+    const f = textPlane(512, 523, 3.1, 3.2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.col; c.lineWidth = 26; c.strokeRect(13, 13, w - 26, h - 26); c.strokeStyle = 'rgba(91,70,50,.45)'; c.lineWidth = 5; c.strokeRect(40, 40, w - 80, h - 80);
+      engrave(c, ORD[o.place], w / 2, h * .2, 104); engrave(c, o.name, w / 2, h * .46, 110); engrave(c, o.score + ' PTS', w / 2, h * .74, 96, FONT_NUM, '700 '); });
+    f.rotation.x = -Math.PI / 2; f.position.set(PLX[i], .34 + GPH[i] + .012, PLZ); f.receiveShadow = false; gg.add(f);
+    hitBox(3.3, 1.2, 3.4, PLX[i] + GX, .34 + GPH[i], PLZ, 'plaque', i); plaques.push({ blk, f, sig: '', kick: -9, h: GPH[i] }); }
+  const gslab = bevBox(GW + .4, .2, GTH + .35, .05, capMat), gtz = 2.4 + GTH / 2; gslab.position.set(0, .1 + .34, gtz); gg.add(gslab); shadowed(gslab);
+  const gtab = textPlane(1024, GH, GW, GTH, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
+    let y = 66, ri = 0; const nr = o.lines.filter(l => l[4]).length;
+    for (const [txt, size, fam, wt, rv] of o.lines) { const f = rv ? Math.max(0, Math.min(1, o.reveal * nr - ri++)) : 1;
+      for (const ln of wrapDots(c, txt, w * .88, size, fam, wt)) { if (f > 0) { c.save(); c.beginPath(); c.rect(30, y - size, (w - 60) * f, size * 2); c.clip(); engrave(c, ln, w / 2, y, size, fam, wt); c.restore(); } y += size + 9; } } });
+  gtab.rotation.x = -Math.PI / 2; gtab.position.set(0, .34 + .202, gtz); gg.add(gtab);
+  const gstate = { cer: null, cues: [], done: false, craneK: 0, bellT: -9, bellA: 0, tsig: '', last: 0 };
+  const youParts = s => standings(s).find(e => e.id === 'you');
+  const ordOf = n => ORD[n] || n + 'TH';
+  function grandLines(s, nowSec) { const X = s.exhibition, N = '700 ', Y = youParts(s), L = [['SEASON ' + X.season + ' · ' + Math.max(1, Math.ceil(seasonLeft(s) / 60)) + ' MIN LEFT', 62, FONT_CARVED, ''],
+      ['YOU · STAGES ' + Y.stages + ' · CARGOS ' + Y.cargos + ' · FAVOUR ' + Y.fav, 52, FONT_NUM, N]];
+    for (const r of X.ranks.slice(-2).reverse()) { const rv = !r.seen, me = r.rows.find(e => e.id === 'you');
+      L.push(['SEASON ' + r.season + ' · YOU TOOK ' + ordOf(r.place) + ' WITH ' + me.score, 54, FONT_NUM, N, rv], [r.rows.map(e => e.name + ' ' + e.score).join(' · '), 52, FONT_NUM, N, rv],
+        ['+' + r.dust + ' DUST' + (r.look ? ' · ' + r.look.label + (r.look.dust ? ' (OWNED, +' + r.look.dust + ' DUST)' : ' SHARD') : ''), 52, FONT_NUM, N, rv]); }
+    L.push(['REWARDS · 1ST 12 DUST AND A LOOK · 2ND 6 DUST AND A LOOK · 3RD 3 DUST', 48, FONT_NUM, N]); return L; }
+  function syncGrand(s, dt, t, pg) { const X = s.exhibition; if (!X) return; const vis = pg > 3.02; gg.visible = vis; const G = gstate;
+    const unseen = X.ranks.some(r => !r.seen);
+    if (!unseen) { G.cer = null; G.done = false; }
+    if (!vis) { G.craneK = 0; return; }
+    if (unseen && !G.cer && !G.done && pg > 3.95) G.cer = { t0: t, nextChip: 1.3, ring2: false };
+    let reveal = unseen ? 0 : 1; G.craneK = 0;
+    if (G.cer) { const k = t - G.cer.t0; G.craneK = Math.sin(clamp(k / 5.2, 0, 1) * Math.PI);
+      if (k >= .5 && G.bellT < G.cer.t0) { G.bellT = t; G.bellA = .62; G.cues.push('bell'); }
+      if (k >= 2.7 && !G.cer.ring2) { G.cer.ring2 = true; G.bellT = t; G.bellA = .4; G.cues.push('bell'); }
+      reveal = clamp((k - 1.3) / 3.2, 0, 1); while (k >= G.cer.nextChip && G.cer.nextChip < 4.5) { G.cues.push('chisel'); G.cer.nextChip += .26; }
+      if (k >= 5.4) { G.cer = null; G.done = true; G.cues.push('done'); reveal = 1; } }
+    const st = standings(s);
+    st.forEach((e, k) => { const pi = [0, 1, 2][k], P = plaques[pi]; if (!P) return; const col = e.id === 'you' ? PAL.ochre : RIVAL_COL[e.id - 1], sg = [k, e.id, e.score].join(); if (sg !== P.sig) { if (P.sig) P.kick = t; P.sig = sg; P.f.userData.redraw({ place: k + 1, name: e.name, score: e.score, col }); }
+      const kk = clamp((t - P.kick) / .6, 0, 1), bob = Math.sin(kk * Math.PI) * .12 * (1 - kk); P.blk.position.y = .34 + P.h / 2 + bob; P.f.position.y = .34 + P.h + .012 + bob; });
+    const ln = grandLines(s), sg = JSON.stringify([ln, Math.round(reveal * 60)]); if (sg !== G.tsig) { G.tsig = sg; gtab.userData.redraw({ lines: ln, reveal }); }
+    const bk = t - G.bellT, ang = bk >= 0 && bk < 6 ? G.bellA * Math.exp(-bk * .75) * Math.sin(bk * 4.4) : 0, pre = G.cer && t - G.cer.t0 < .5 ? -.22 * Math.sin((t - G.cer.t0) / .5 * Math.PI / 2) : 0;
+    bellG.rotation.z = ang + pre + Math.sin(t * .8) * .012; bellG.userData.cl.position.x = Math.sin((bk > 0 ? bk : 0) * 4.4 + 1.1) * .16 * Math.exp(-Math.max(0, bk) * .6);
   }
   const lastBy = (y, kind) => { for (let i = y.wlog.length - 1; i >= 0; i--) if (y.wlog[i].kind === kind && !y.wlog[i].done) return y.wlog[i]; return null; };
   function syncWorks(s, dt, t) {
@@ -297,16 +364,16 @@ export function createHall({ world }) {
   function sync(s, dt, t, f, u, open, page = 0) {
     const ms = s.syndicate && s.syndicate.members, m = ms && (ms[sel] || ms[0]); g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
     if (!m) return;
-    allM = ms; wg.visible = page > .02 && page < 2.98;
+    allM = ms; wg.visible = page > .02 && page < 2.98; const unseenR = !!s.exhibition && s.exhibition.ranks.some(r => !r.seen); if (grandNav && grandNav.o.glow !== unseenR) { grandNav.o.glow = unseenR; grandNav.f.userData.redraw(grandNav.o); }
     if (cue.visible) { const glow = !ms.some(x => x.youGave || x.gaveYou), sg = 'c' + glow; if (sg !== cueSig) { cueSig = sg; cueFace.userData.redraw({ glow }); }
       // chevrons march east in turn (a slight crouch west first), brightest when you have never visited
       chevs.forEach((m, i) => { const ph = (t * .5 + i / 3) % 1, k = easeInOut(ph); m.position.set(-.6 + k * 1.2 + (ph < .1 ? -.08 * Math.sin(ph / .1 * Math.PI) : 0), .52, -.3); m.material.opacity = Math.sin(ph * Math.PI) * (glow ? 1 : .65); });
       cue.position.y = Math.max(0, Math.sin(t * 2.2) * .02 * (glow ? 1 : 0)); }
-    if (!g.visible) { for (const x of ms) noteFrom(x, t, true); noteWorks(s, t, true); syncRivals(s, dt, t, 0); warmed = true; return; }
-    for (const x of ms) noteFrom(x, t); noteWorks(s, t); ally = m; syncWorks(s, dt, t); syncRivals(s, dt, t, page);
+    if (!g.visible) { for (const x of ms) noteFrom(x, t, true); noteWorks(s, t, true); syncRivals(s, dt, t, 0); syncGrand(s, dt, t, 0); warmed = true; return; }
+    for (const x of ms) noteFrom(x, t); noteWorks(s, t); ally = m; syncWorks(s, dt, t); syncRivals(s, dt, t, page); syncGrand(s, dt, t, page);
     if (selChanged) { selChanged = false; sigM = ''; plSig = ''; tl.sig = tr.sig = ''; vp.length = 0; cartIn.visible = false; lastAct.delete('par'); for (let i = 0; i < 4; i++) tabs[i].sig = ''; }
     for (let i = 0; i < 4 && ms[i]; i++) { const sg = ms[i].name + (i === sel); if (sg !== tabs[i].sig) { tabs[i].sig = sg; tabs[i].f.userData.redraw({ name: ms[i].name, on: i === sel }); } }
-    { const sg = 'w' + (!ms.some(x => x.youGave || x.gaveYou) ? 1 : 0); if (sg !== toWorks.sig) { toWorks.sig = sg; toWorks.f.userData.redraw({ glow: false }); toMembers.f.userData.redraw(); toRivals.f.userData.redraw(); toBack.f.userData.redraw(); } }
+    { const sg = 'w' + (!ms.some(x => x.youGave || x.gaveYou) ? 1 : 0); if (sg !== toWorks.sig) { toWorks.sig = sg; toWorks.f.userData.redraw({ glow: false }); toMembers.f.userData.redraw(); toRivals.f.userData.redraw(); for (const n of navList) n.f.userData.redraw(n.o); } }
     const st = m.state, hs = settlementOf(st, 0) || st;
     { const sg = m.id + st.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.level || 0) + (h.site ? 's' : '')).join('') + st.hall.level + st.charter.kind; if (sg !== sigM) { sigM = sg; rebuild(st); } }
     villagers(st, dt, t); flag.userData.cloth.rotation.y = Math.sin(t * 3) * .35;
@@ -323,10 +390,11 @@ export function createHall({ world }) {
     else { if (cartIn.visible && lastAct.get('par')) { bump = t; say('REACHED ' + m.name, t); } cartIn.visible = false; lastAct.delete('par'); }
     if (outRun) { const a = (t - outRun.t0) / outRun.dur; if (a >= 1) { outRun = null; cartOut.visible = false; } else { const p = onRoad(1 - easeInOut(a)); cartOut.visible = true; cartOut.position.copy(p.p); cartOut.rotation.y = Math.atan2(-p.dir.x, -p.dir.z); cartOut.userData.load.material.color.set(CARGO_COL[outRun.cargo]); cartOut.userData.load.visible = true; } }
     // toast
-    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.set(pageX(page), .34 - .7 + .7 * rise - .8 * sink + .3, -9.4 - Math.min(1, page) * 2.2 - Math.max(0, Math.min(1, page - 1)) * 1.2); toast.rotation.x = -.22; } }
+    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.set(pageX(page), .34 - .7 + .7 * rise - .8 * sink + .3, pageZ(page) - 12.4 - Math.min(1, page) * 2.2 - Math.max(0, Math.min(1, page - 1)) * 1.2); toast.rotation.x = -.22; } }
   }
   function pick(ray) { const h = ray.intersectObjects(hits, false)[0]; if (h) return { ...h.object.userData.hall }; return null; }
   const pickCue = ray => cue.visible && !!ray.intersectObject(cueHit, false).length;
   return { group: g, cue, cueCenter, pick, pickCue, sync, say, hitsOf: () => hits, kickSend: t => { kickT = t; }, sinkNote: (i, t) => { const n = notes[i]; if (n && n.grp.visible) n.t0 = Math.min(n.t0, t - HALLV.noteLife); },
-    addNote, setSel: i => { if (i !== sel) { sel = i; selChanged = true; } }, get sel() { return sel; }, kickSpy: (i, t) => { if (rivals[i]) rivals[i].kick = t; }, kickWork: (k, t) => { if (works[k]) works[k].bump = t; }, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; } };
+    addNote, setSel: i => { if (i !== sel) { sel = i; selChanged = true; } }, get sel() { return sel; }, kickSpy: (i, t) => { if (rivals[i]) rivals[i].kick = t; }, kickWork: (k, t) => { if (works[k]) works[k].bump = t; }, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; }, kickBell: t => { gstate.bellT = t; gstate.bellA = .5; },
+    cues: () => gstate.cues.splice(0), get crane() { return gstate.craneK; }, seasonSay: s => 'SEASON ' + s.exhibition.season + ' · ' + Math.max(1, Math.ceil(seasonLeft(s) / 60)) + ' MIN LEFT' };
 }

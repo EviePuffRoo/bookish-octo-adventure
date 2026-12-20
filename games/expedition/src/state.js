@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 27;
+export const VERSION = 28;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -303,8 +303,25 @@ function finishWorks(s) { const y = s.syndicate; if (!y) return;
 export const RIVAL_DEFS = [{ id: 1, name: 'KILN', members: [[11, 7201, 'OTTO', 'mason'], [12, 7202, 'LARK', 'granary'], [13, 7203, 'FERN', 'timberwright']] },
   { id: 2, name: 'TIDE', members: [[21, 7301, 'SABLE', 'timberwright'], [22, 7302, 'MOSS', 'granary'], [23, 7303, 'PIKE', 'mason']] }];
 export const RIVAL_CUT = 0.015, SPY_T = 90;
-export const mkRival = d => ({ id: d.id, name: d.name, members: d.members.map(r => ({ ...mkMember(...r), rt: 0 })), works: freshWorks(), wlog: [], wseq: 0, perks: {}, spied: 0, cuts: 0, last: null });
-export const freshExhibition = () => ({ season: 1, t: 0, rivals: RIVAL_DEFS.map(mkRival), ranks: [] });
+export const mkRival = d => ({ id: d.id, name: d.name, members: d.members.map(r => ({ ...mkMember(...r), rt: 0 })), works: freshWorks(), wlog: [], wseq: 0, perks: {}, spied: 0, cuts: 0, last: null, gave: {}, scut: 0 });
+export const freshExhibition = () => ({ season: 1, t: 0, rivals: RIVAL_DEFS.map(mkRival), ranks: [], base: { you: 0, 1: 0, 2: 0 }, gave: {} });
+// P7c M2: a season is SEASON_T seconds of play. Score = stages built this season x10 + distinct cargo types given x2 + culture favour (every drift stage) x1.
+// Rivals score the same way from their own works; their favour is one point per 30 carts they sent this season. Place 1-3 pays dust 12/6/3 and the first two a shard of a look. Nothing is lost.
+export const SEASON_T = 3600, SEASON_DUST = [12, 6, 3], SEASON_LOOK = ['jade', 'marble', null], SEASON_KEEP = 24;
+export const youStages = s => s.syndicate ? s.syndicate.works.reduce((n, w) => n + w.stage, 0) : 0;
+export const cultureFavour = s => s.cultures.reduce((n, c) => n + Object.values(c.stages || {}).reduce((a, b) => a + b, 0), 0);
+export function seasonScores(s) { const X = s.exhibition; if (!X) return [];
+  const mk = (id, name, stages, gave, fav) => ({ id, name, stages, cargos: Object.keys(gave || {}).length, fav, score: stages * 10 + Object.keys(gave || {}).length * 2 + fav });
+  const list = [mk('you', 'YOU', Math.max(0, youStages(s) - (X.base ? X.base.you : 0)), X.gave, cultureFavour(s)),
+    ...X.rivals.map(r => mk(r.id, r.name, Math.max(0, rivalStages(r) - (X.base ? X.base[r.id] || 0 : 0)), r.gave, Math.floor((r.scut || 0) / 30)))];
+  return list; }
+export const standings = s => seasonScores(s).map((e, i) => ({ ...e, i })).sort((a, b) => b.score - a.score || a.i - b.i); // a tie favours you (you are first in the list)
+export const seasonLeft = s => s.exhibition ? Math.max(0, SEASON_T - s.exhibition.t) : 0;
+function endSeason(s) { const X = s.exhibition, st = standings(s), place = st.findIndex(e => e.id === 'you') + 1, rel = RELICS.find(r => r.id === SEASON_LOOK[place - 1]);
+  const dust = SEASON_DUST[place - 1]; s.relics.dust += dust; let look = null; if (rel) { const was = s.relics.done.includes(rel.id); addShard(s, rel, 'season'); look = { id: rel.id, label: rel.label, dust: was ? DUST_OF[rel.tier] : 0 }; }
+  X.ranks.push({ season: X.season, place, dust, look, seen: false, rows: st.map(e => ({ id: e.id, name: e.name, score: e.score, stages: e.stages, cargos: e.cargos, fav: e.fav })) }); if (X.ranks.length > SEASON_KEEP) X.ranks.shift();
+  X.season++; X.t -= SEASON_T; X.gave = {}; X.base = { you: youStages(s) }; for (const r of X.rivals) { X.base[r.id] = rivalStages(r); r.gave = {}; r.scut = 0; } }
+
 export const rivalMembers = s => s.exhibition ? s.exhibition.rivals.flatMap(r => r.members) : [];
 export const canSpyRival = s => s.cultures.some(c => stanceOf(c) === 'spy');
 export const rivalStages = r => r.works.reduce((n, w) => n + w.stage, 0);
@@ -416,6 +433,7 @@ function migrate(s, core) {
     if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
     if (s.version < 23 && !s.syndicate && !core) s.syndicate = freshSyndicate();
     if (!s.exhibition && !core) s.exhibition = freshExhibition();
+    if (s.exhibition) { const X = s.exhibition; X.gave = X.gave || {}; if (!X.base) { X.base = { you: s.syndicate ? youStages(s) : 0 }; for (const r of X.rivals) X.base[r.id] = rivalStages(r); } for (const r of X.rivals) { r.gave = r.gave || {}; r.scut = r.scut || 0; } }
     if (s.exhibition) for (const r of s.exhibition.rivals) { r.wlog = r.wlog || []; r.wseq = r.wseq || 0; r.perks = r.perks || {}; r.spied = r.spied || 0; r.cuts = r.cuts || 0; r.last = r.last || null; for (const m of r.members) { m.rt = m.rt || 0; m.wtaken = m.wtaken || 0; m.wout = m.wout || []; m.out = m.out || []; if (m.state && m.state.version < VERSION) m.state = migrate(m.state, true) || newCore(); } }
     if (s.syndicate) { const y = s.syndicate; y.parcels = y.parcels || []; y.pend = y.pend || []; y.pseq = y.pseq || 0;
       y.wlog = y.wlog || []; y.wseq = y.wseq || 0; if (!y.works || !y.works.length) y.works = freshWorks();
@@ -767,23 +785,25 @@ export function step(state, action) {
   } else if (action.type === 'rivals') { // the rival worker hands back its members; their gifts feed their own works and their shipments cut your prices
     if (s.exhibition && Array.isArray(action.members)) for (const rv of s.exhibition.rivals) for (const om of rv.members) { const nm = action.members.find(x => x.id === om.id); if (!nm) continue;
       om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out; om.wt = nm.wt; om.wseq = nm.wseq; om.wout = nm.wout || [];
-      for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; addToWork(rv, e.kind, e.cargo, e.n, om.name); }
+      for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; if (addToWork(rv, e.kind, e.cargo, e.n, om.name) > 0) rv.gave[e.cargo] = 1; }
       for (const e of om.log) if (e.type === 'ship' && e.cid && e.t > (om.rt || 0)) { om.rt = e.t; const cu = s.cultures.find(x => x.id === e.cid);
-        if (cu && cu.id !== 'isle') { cu.price[e.cargo] = Math.max(PRICE_FLOOR, Math.round((priceOf(cu, e.cargo) - RIVAL_CUT) * 1000) / 1000); rv.cuts++; rv.last = { who: om.name, cid: e.cid, cargo: e.cargo, n: rv.cuts }; } }
+        if (cu && cu.id !== 'isle') { cu.price[e.cargo] = Math.max(PRICE_FLOOR, Math.round((priceOf(cu, e.cargo) - RIVAL_CUT) * 1000) / 1000); rv.cuts++; rv.scut = (rv.scut || 0) + 1; rv.last = { who: om.name, cid: e.cid, cargo: e.cargo, n: rv.cuts }; } }
       rv.perks = perksOf(rv); }
+  } else if (action.type === 'rankseen') { if (s.exhibition) for (const r of s.exhibition.ranks) r.seen = true;
   } else if (action.type === 'spyrival') { // Spy on a rival syndicate: needs a culture on the Spy stance
     const rv = s.exhibition && s.exhibition.rivals.find(r => r.id === action.rid); if (!rv || !canSpyRival(s)) return s; rv.spied = SPY_T;
   } else if (action.type === 'contribute') { // a hand of stock to a Great Work, from you
     if (!canContribute(s, action.kind, action.cargo)) return s;
     const n = Math.min(CART_CAP, cargoAvail(s, action.cargo), workLack(workOf(s, action.kind))[action.cargo]), put = addToWork(s.syndicate, action.kind, action.cargo, n, 'YOU');
     if (action.cargo === 'goods') s.refinery.goods -= put; else s.stock[action.cargo] -= put;
+    if (put > 0 && s.exhibition) s.exhibition.gave[action.cargo] = 1;
     for (const m of s.syndicate.members) bumpFav(m, 'player', put / 20); // members warm to whoever builds the works
     finishWorks(s);
   } else if (action.type === 'pendclear') {
     if (s.syndicate) s.syndicate.pend = [];
   } else if (action.type === 'gift') { // a cart of food or building stock to a member's hall
     if (!canGift(s, action.mid, action.cargo)) return s;
-    const n = Math.min(CART_CAP, s.stock[action.cargo]); s.stock[action.cargo] -= n; s.syndicate.pseq++;
+    const n = Math.min(CART_CAP, s.stock[action.cargo]); s.stock[action.cargo] -= n; s.syndicate.pseq++; if (s.exhibition) s.exhibition.gave[action.cargo] = 1;
     s.syndicate.parcels.push({ id: s.syndicate.pseq, mid: action.mid, cargo: action.cargo, qty: n, t: 0 });
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
@@ -793,7 +813,7 @@ export function step(state, action) {
     if (s.paused) return s;
     const dt = Math.min(action.dt, 0.25);
     if (s.syndicate) finishWorks(s);
-    if (s.exhibition) { s.exhibition.t += dt; for (const r of s.exhibition.rivals) if (r.spied > 0) r.spied = Math.max(0, r.spied - dt); }
+    if (s.exhibition) { s.exhibition.t += dt; for (const r of s.exhibition.rivals) if (r.spied > 0) r.spied = Math.max(0, r.spied - dt); if (s.exhibition.t >= SEASON_T) endSeason(s); }
     if (s.settlements) {
       if (s.region) { setAdj(s);
         for (const t of s.region.tiles) if (t.reseed != null) { t.reseed -= dt; if (t.reseed <= 0) { delete t.reseed; s.settlements[t.sid] = seedSettlement(s, t); } } }

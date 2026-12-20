@@ -22,7 +22,7 @@ await page.evaluate(() => window.__game.setPage(2)); await page.waitForTimeout(2
 console.log('rivals', JSON.stringify(await page.evaluate(() => window.__game.state.exhibition.rivals.map(r => ({ n: r.name, st: r.works.map(w => w.stage + ':' + JSON.stringify(w.given)), cuts: r.cuts, m: r.members.map(m => m.hand.acts) })))));
 const tp = (x, y) => desktop ? page.mouse.click(x, y) : page.touchscreen.tap(x, y);
 await page.evaluate(() => { const c = window.__game.state.cultures; c.forEach(x => x.stance = 'trade'); });
-const sy = Math.round(H * .895), sx = Math.round(W / 2);
+const sy = Math.round(H * .749), sx = Math.round(W / 2);
 await tp(sx, sy); await page.waitForTimeout(700); await shot('1b-locked');
 console.log('spied before', await page.evaluate(() => window.__game.state.exhibition.rivals.map(r => r.spied)));
 await page.evaluate(() => { const g = window.__game; const c = g.state.cultures[0]; c.stance = 'spy'; });

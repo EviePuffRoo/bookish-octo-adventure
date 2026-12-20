@@ -1,0 +1,31 @@
+// Dev check: walk to the Grand Hall, end a season (bell, crane, chiselled rank), screenshot each step. Also shots of both rival bays.
+// Usage: node games/expedition/playtest/grand.mjs [--desktop] [outDir]
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import path from 'node:path'; import fs from 'node:fs';
+import { start } from '../../../studio/serve.mjs';
+import { key, save } from './midgame.mjs';
+const desktop = process.argv.includes('--desktop'), W = desktop ? 960 : 412, H = desktop ? 600 : 915;
+const out = process.argv.filter(a => !a.startsWith('--')).slice(2)[0] || path.resolve(import.meta.dirname, '../.shots/grand'); fs.mkdirSync(out, { recursive: true });
+const server = await start(path.resolve(import.meta.dirname, '..'));
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage(desktop ? { viewport: { width: W, height: H } } : { viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+let s = JSON.parse(Buffer.from(save(), 'base64').toString()); delete s.startView; const str = Buffer.from(JSON.stringify(s)).toString('base64');
+await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, str]);
+await page.goto(`http://localhost:${server.address().port}/`); await page.waitForTimeout(7000);
+const shot = n => page.screenshot({ path: path.join(out, n + '.png') });
+await page.evaluate(() => window.__game.startFold()); await page.waitForTimeout(3500);
+await page.waitForTimeout(2000); await page.evaluate(() => window.__game.openHall()); await page.waitForTimeout(2500); console.log('hallU', await page.evaluate(() => window.__game.hallU));
+await page.evaluate(() => { const r = window.__game.state.exhibition.rivals; r[0].works[0].stage = 2; r[0].works[1].stage = 4; r[1].works[2].stage = 3; r[0].scut = 90; r[0].gave = { timber: 1, stone: 1 }; window.__game.state.cultures.forEach(x => x.stance = 'spy'); window.__game.state.exhibition.gave = { grain: 1, timber: 1 }; });
+await page.evaluate(() => window.__game.setPage(2)); await page.waitForTimeout(3200); await shot('1-kiln');
+await page.evaluate(() => window.__game.rsynd && 0); const tp = (x, y) => desktop ? page.mouse.click(x, y) : page.touchscreen.tap(x, y);
+await tp(Math.round(W / 2), Math.round(H * .7)); await page.waitForTimeout(1200);
+await page.evaluate(() => window.__game.setPage(3)); await page.waitForTimeout(2500); await shot('2-tide');
+await page.evaluate(() => window.__game.setPage(4)); await page.waitForTimeout(3500); await shot('3-grand');
+await page.evaluate(() => { window.__game.state.exhibition.t = 3599.5; }); await page.waitForTimeout(1500); await shot('4-bell');
+await page.waitForTimeout(1500); await shot('5-chisel'); await page.waitForTimeout(2200); await shot('6-crane');
+await page.waitForTimeout(3500); await shot('7-after');
+console.log('ranks', JSON.stringify(await page.evaluate(() => window.__game.state.exhibition.ranks)), 'dust', await page.evaluate(() => window.__game.state.relics.dust));
+await tp(Math.round(W / 2), Math.round(H * .22)); await page.waitForTimeout(800); await shot('8-belltap');
+await browser.close(); server.close(); console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 6).join('\n') : 'no console errors'); console.log('shots in ' + out);
