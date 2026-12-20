@@ -48,6 +48,7 @@ export function createBoard(kit) {
       engrave(g, String(side.v), x, h / 2 + 4, 120, FONT_NUM, '700 ');
       if (side.loss) { g.strokeStyle = 'rgba(250,246,230,.95)'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 62, h - 46); g.lineTo(x + 62, 46); g.stroke(); } }
     engrave(g, 'v', w / 2, h / 2 + 6, 56); o.tx.needsUpdate = true; }
+  const CW = 3.3, CH = 1.29;
   let autoT = -9, cseqSeen = 0, cT0 = -9, pending = [];
   // result plaque over the board when the fight ends
   const rC = document.createElement('canvas'); rC.width = 768; rC.height = 300; const rTx = new THREE.CanvasTexture(rC); rTx.colorSpace = THREE.SRGBColorSpace;
@@ -168,9 +169,10 @@ export function createBoard(kit) {
       const a = clamp((t - o.out.t0 - .5) / 1.3, 0, 1), e = a * a; o.g.position.x = o.out.fx + Math.sin(o.out.d) * e * (SLAB_R + 3); o.g.position.z = o.out.fz + Math.cos(o.out.d) * e * (SLAB_R + 3); o.g.visible = show && a < 1; o.body.rotation.y = o.out.d; o.ps.visible = a < .02; if (o.halo) o.halo.visible = false;
       o.men.forEach((m, i) => { m.visible = true; m.position.y = Math.abs(Math.sin(t * 8 + i)) * .07 * (a > 0 ? 1 : 0); }); }
     // clashes: a tally plaque over each pair, the loser shakes
-    if (cmd.cseq !== cseqSeen) { pending = cmd.cseq > cseqSeen ? (cmd.clashes || []).slice(0, 4) : []; cT0 = t + .45; cseqSeen = cmd.cseq; clashPool.forEach(o => { o.on = false; }); pending.forEach((cl, i) => { const o = clashPool[i]; o.on = true; o.t0 = cT0 + i * .12; o.sp.userData.cl = cl; drawClash(o, cl); const a = lp(cl.a.q, cl.a.r), b = lp(cl.b.q, cl.b.r); o.sp.position.set((a.x + b.x) / 2, Y0 + 2.2, (a.z + b.z) / 2 + 1.2); o.sh = false; }); }
+    if (cmd.cseq !== cseqSeen) { pending = cmd.cseq > cseqSeen ? (cmd.clashes || []).slice(0, 4) : []; cT0 = t + .45; cseqSeen = cmd.cseq; clashPool.forEach(o => { o.on = false; }); const placed = []; pending.forEach((cl, i) => { const o = clashPool[i]; o.on = true; o.t0 = cT0 + i * .12; o.sp.userData.cl = cl; drawClash(o, cl); const a = lp(cl.a.q, cl.a.r), b = lp(cl.b.q, cl.b.r); let px = (a.x + b.x) / 2, pz = (a.z + b.z) / 2 + 1.2, tier = 0; // plaques are CW wide and CH tall: stack any that would overlap into higher tiers, and nudge sideways
+      px = clamp(px, -4.6, 4.6); while (tier < 4 && placed.some(p => Math.abs(p.x - px) < CW + .2 && p.tier === tier)) tier++; placed.push({ x: px, tier }); o.tier = tier; o.sp.position.set(px, Y0 + 2.2 + tier * .5, pz - tier * 1.9); o.base = Y0 + 2.2 + tier * .5; o.sh = false; }); }
     clashPool.forEach(o => { const a = (t - o.t0) / .35, fade = o.on ? clamp((o.t0 + 2.6 - t) / .5, 0, 1) : 0; o.sp.visible = o.on && show && a >= 0 && fade > 0; if (o.on && a >= 0 && !o.sh) { o.sh = true; const cl = o.sp.userData.cl; { const A = lp(cl.a.q, cl.a.r), B = lp(cl.b.q, cl.b.r), both = cl.a.loss && cl.b.loss, my = Y0 + HEX_H + .15; ringFx((A.x + B.x) / 2, my, (A.z + B.z) / 2, PAL.ochre, 3.4, .5, t); ringFx((A.x + B.x) / 2, my + .02, (A.z + B.z) / 2, PAL.limestone, 5, .8, t); sfx.knock(both ? 1.2 : 1); jt = t; jamp = Math.max(jamp * .5, both ? .3 : .2); } if (cl.a.loss) shake['sq' + cl.a.id] = t; if (cl.b.loss) shake['tr' + cl.b.id] = t; }
-      const k = easeOutBack(clamp(a, 0, 1)); o.sp.scale.set(4.4 * k, 1.72 * k, 1); o.sp.position.y = Y0 + 2.2 + easeOut(clamp(a, 0, 1)) * .5; o.sp.material.opacity = fade; });
+      const k = easeOutBack(clamp(a, 0, 1)); o.sp.scale.set(CW * k, CH * k, 1); o.sp.position.y = (o.base || Y0 + 2.2) + easeOut(clamp(a, 0, 1)) * .5; o.sp.material.opacity = fade; });
     // chalk rings: hexes the selected squad can reach
     if (sel != null && cmd.over) sel = null;
     const mv = sel != null ? squadMoves(s, sel) : [], sg = sel + '|' + mv.map(h => key(h.q, h.r)).join();

@@ -2,6 +2,7 @@
 // Drawing only: reads state, never mutates it. The water lives in the gallery (visible at every scale); quays and harbours stand on the table.
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
+import { sfx } from './sound.js';
 import { M, mat, box, cyl, cone, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
 import { HARBOUR, SEA_HEXES, MAX_HARBOURS, shipCap, SHIP_T, coastDir, harbourAt, harbourOk, canHarbour, seaRing, nearRing, harbourRing, isleCulture, fisheryAt, fisherySites, FISHERY, MAX_FISHERIES, FISH_T, ISLE_STAGES, STORE_SHIP, PEARLS_PER_BP, STANCES, stanceOf, STANCE_REFORM_T, canStance, payMult, shipIdle, DRIFT_AT, fisheryOk, cargoRes } from './state.js';
 
@@ -61,6 +62,10 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     const pl = new THREE.Group(); for (const [x, y, z] of [[-.25, .88, -.95], [.2, .88, -.8], [0, .88, -1.2], [-.02, 1.08, -.95], [.3, .88, -1.15]]) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(x, y, z); pl.add(m); } pl.visible = false; g.add(pl); g.userData.pl = pl;
     g.scale.setScalar(1.15); return shadowed(g); }
   const ships = {}; // by id: { g, t0, hk }
+  // wakes: pale rings that spread and fade behind a sailing ship (pooled)
+  const wakeMat = new THREE.MeshBasicMaterial({ color: '#eaf3f0', transparent: true, opacity: .5, depthWrite: false, fog: true }), wakeGeo = new THREE.RingGeometry(.55, .85, 18); wakeGeo.rotateX(-Math.PI / 2);
+  const wakes = []; for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(wakeGeo, wakeMat.clone()); m.visible = false; m.renderOrder = 2; seaG.add(m); wakes.push({ m, t0: -9 }); } let wi = 0, wakeT = 0;
+  const splash = (x, z, t, big) => { const w = wakes[wi++ % wakes.length]; w.t0 = t; w.big = big ? 2.6 : 1; w.m.position.set(x, SEA_Y + .14, z); w.m.visible = true; };
 
   // ---- harbour dressing on the quay: warehouse, crane, crates, lamp, sign, dockhand ----
   const harbours = {}; let hSig = '';
@@ -82,14 +87,14 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     g.add(cyl(.05, .06, 2.9, M.wood, 2.1, 2.45, .7, 5)); const pn = new THREE.Mesh(new THREE.PlaneGeometry(.9, .36), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.45, 0, 0); pn.position.set(2.1, 3.55, .7); g.add(pn);
     for (const sx of [-1, 1]) g.add(box(3.2, .14, 1.1, M.wood, sx * 5.2, .22, 0), cyl(.07, .07, .9, M.dark, sx * 6.5, .05, .45, 5), cyl(.07, .07, .9, M.dark, sx * 6.5, .05, -.45, 5));
     for (const [x, z] of [[-.6, 2.4], [1.8, 2.2]]) { g.add(cyl(.34, .28, .3, wicker, x, 1.28, z, 8)); for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(x + (k - 1) * .13, 1.5, z + (k % 2) * .08); g.add(m); } }
-    const lab = stoneLabel(5.2, 1.5); lab.userData.redraw('ISLE FOLK'); lab.rotation.x = -Math.PI / 2 + .9; lab.position.set(0, 3.4, 2.7); g.add(lab); for (const sx of [-2.2, 2.2]) g.add(cyl(.05, .05, 1.8, M.dark, sx, 2.2, 2.7, 5));
+    const lab = stoneLabel(11, 3.1); lab.userData.redraw('ISLE FOLK'); lab.rotation.x = -Math.PI / 2 + 1.0; lab.position.set(0, 4.3, 4.4); g.add(lab); for (const sx of [-4.6, 4.6]) g.add(cyl(.07, .07, 3.4, M.dark, sx, 2.5, 4.4, 5));
     const P = [new THREE.Group(), new THREE.Group(), new THREE.Group()]; // rope walks, pearl beds, lantern pier
     for (const sx of [-1, 1]) P[0].add(cyl(.09, .1, 1.5, M.wood, sx * 2.7, 1.75, -2.4, 5)); P[0].add(box(5.4, .06, .06, ropeM, 0, 2.3, -2.4), box(5.4, .06, .06, ropeM, 0, 2.0, -2.4), cyl(.32, .32, .16, ropeM, -1.2, 1.2, -2.0, 10), cyl(.26, .26, .16, ropeM, -.7, 1.2, -2.3, 10));
     [-2.4, 0, 2.4].forEach((x, i) => { const r = new THREE.Group(); r.position.set(x, .22, out * 6.0); r.add(box(1.7, .12, 1.2, M.wood, 0, 0, 0), box(.1, .2, .1, M.dark, -.7, .08, -.5), box(.1, .2, .1, M.dark, .7, .08, .5)); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(-.5 + k * .33, .2, (k % 2) * .3 - .15); r.add(m); } r.userData.ph = i * 1.7; P[1].add(r); });
     P[2].add(cyl(.5, .72, 3.6, M.wall, -2.5, 2.8, -1.4, 8), cyl(.62, .56, .22, M.dark, -2.5, 4.7, -1.4, 8), cyl(.34, .34, .6, lampM, -2.5, 5.1, -1.4, 8), cone(.52, .5, M.ochre, -2.5, 5.65, -1.4, 8, 0));
     for (const q of P) { q.scale.setScalar(.001); q.visible = false; g.add(q); }
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 3, 12), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1; hit.userData.isle = I.id; g.add(hit); isleHits.push(hit);
-    shadowed(g); return { g, P, sc: [0, 0, 0], t0, I, hit, pn }; }
+    shadowed(g); return { g, P, sc: [0, 0, 0], t0, I, hit, pn, kick: -9, stg: 0 }; }
   // ---- fisheries: a wicker weir on a sea hex beside a harbour, a basket that hops with each grain; ochre rings mark the free hexes ----
   const fish = {}, hints = {}; const hintMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false, fog: false }), hintGeo = new THREE.RingGeometry(1.7, 2.25, 6); hintGeo.rotateX(-Math.PI / 2);
   function mkFishery(f, t0) { const p = pts[f.i], g = new THREE.Group(); g.position.set(p.x, SEA_Y, p.z); const w = new THREE.Group(); w.rotation.y = Math.atan2(-p.x, -p.z); g.add(w);
@@ -106,14 +111,14 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     engrave(g, 'FROM THE STORE · ONE SHIP · ' + shipCap(s) + ' UNITS', 384, 246, 40, FONT_NUM, '700 '); g.globalAlpha = 1; tabTx.needsUpdate = true; }
 
   // ---- the Isle folk tablet (pearls, five cargos, four stances) and the fishery tablet; buttons are rectangles in canvas space, hit by uv ----
-  const isleC = document.createElement('canvas'); isleC.width = 768; isleC.height = 660; const isleTx = new THREE.CanvasTexture(isleC); isleTx.colorSpace = THREE.SRGBColorSpace;
+  const isleC = document.createElement('canvas'); isleC.width = 768; isleC.height = 720; const isleTx = new THREE.CanvasTexture(isleC); isleTx.colorSpace = THREE.SRGBColorSpace;
   const isleTab = new THREE.Sprite(new THREE.SpriteMaterial({ map: isleTx, fog: false, depthTest: false, transparent: true })); isleTab.renderOrder = 12; isleTab.visible = false; reg.add(isleTab);
   const fishC = document.createElement('canvas'); fishC.width = 768; fishC.height = 300; const fishTx = new THREE.CanvasTexture(fishC); fishTx.colorSpace = THREE.SRGBColorSpace;
   const fishTab = new THREE.Sprite(new THREE.SpriteMaterial({ map: fishTx, fog: false, depthTest: false, transparent: true })); fishTab.renderOrder = 12; fishTab.visible = false; reg.add(fishTab);
   const IS_STANCES = ['trade', 'teach', 'spy', 'patron'], STANCE_NOTE = { trade: 'FULL PEARLS', teach: 'NO PEARLS · SCROLLS', spy: 'HALF PEARLS', patron: 'HALF PEARLS · DRIFT x2' }, CARGO_LABEL = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE', goods: 'GOODS', ore: 'ORE' };
   let IB = [], isleSig = '', fishSig = '', selIsle = null, selFish = null, isleT = -9, fishT = -9, isleShake = -9;
-  function drawIsle(s) { const g = isleC.getContext('2d'), cu = isleCulture(s), st = s.region.store, S = s.sea, n = S.pearls || 0, sg = cu.stages.food, tot = cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal;
-    IB = []; g.clearRect(0, 0, 768, 660); slabCard(g, 8, 8, 752, 644, 34, true);
+  function drawIsle(s) { const g = isleC.getContext('2d'), cu = isleCulture(s), st = s.region.store, S = s.sea, n = (S.pearls || 0) | 0, sg = cu.stages.food, tot = cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal;
+    IB = []; g.clearRect(0, 0, 768, 720); slabCard(g, 8, 8, 752, 704, 34, true);
     engrave(g, 'ISLE FOLK', 384, 62, 84); engrave(g, (sg ? ISLE_STAGES[sg - 1].toUpperCase() + ' · ' : 'NO DRIFT YET · ') + Math.floor(tot) + (sg < 3 ? ' OF ' + DRIFT_AT[sg] : ''), 384, 122, 38, FONT_NUM, '700 ');
     const btn = (k, x, y, w, h, glow, lines, extra) => { slabCard(g, x, y, w, h, 22, glow); g.globalAlpha = glow ? 1 : .72; for (const [txt, yy, size, fam, wt] of lines) engrave(g, txt, x + w / 2, y + yy, size, fam, wt); g.globalAlpha = 1; IB.push({ k, x, y, w, h, ...extra }); };
     btn('pearls', 24, 150, 720, 96, n >= PEARLS_PER_BP, [['PEARLS ' + n + '  ·  ' + PEARLS_PER_BP + ' BUY A BLUEPRINT', 48, 44, FONT_NUM, '700 ']]);
@@ -123,14 +128,14 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     engrave(g, 'STANCE', 384, 436, 34, FONT_NUM, '700 ');
     IS_STANCES.forEach((k, i) => { const cur = stanceOf(cu) === k, nxt = cu.reform && cu.reform.to === k; btn('stance', 24 + i * 183, 456, 174, 96, cur, [[k.toUpperCase(), nxt ? 34 : 48, 32], ...(nxt ? [[Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', 72, 30, FONT_NUM, '700 ']] : [])], { to: k }); });
     const ships = S.ships, idle = ships.filter(x => x.ph === 'idle').length, away = ships.find(x => x.ph !== 'idle'), secs = away ? Math.ceil((away.ph === 'out' ? SHIP_T * 2 - away.t : SHIP_T - away.t)) : 0, o = cu.order;
-    engrave(g, !ships.length ? 'NO SHIPS · BUILD A HARBOUR' : idle + ' OF ' + ships.length + ' SHIPS IN PORT' + (away ? ' · HOME IN ' + secs + 's' : ''), 384, 586, 34, FONT_NUM, '700 ');
-    engrave(g, o && !o.done ? 'ORDER ' + o.qty + ' ' + o.cargo.toUpperCase() + ' · ' + o.got + '/' + o.qty : STANCE_NOTE[stanceOf(cu)] || '', 384, 626, 32, FONT_NUM, '700 ');
+    engrave(g, !ships.length ? 'NO SHIPS · BUILD A HARBOUR' : idle + ' OF ' + ships.length + ' SHIPS IN PORT' + (away ? ' · HOME IN ' + secs + 's' : ''), 384, 594, 34, FONT_NUM, '700 ');
+    engrave(g, o && !o.done ? 'ORDER ' + o.qty + ' ' + o.cargo.toUpperCase() + ' · ' + o.got + '/' + o.qty : STANCE_NOTE[stanceOf(cu)] || '', 384, 640, 32, FONT_NUM, '700 ');
     isleTx.needsUpdate = true; }
   function drawFish(s, i) { const g = fishC.getContext('2d'), st = s.region.store, f = fisheryAt(s, i); g.clearRect(0, 0, 768, 300);
     if (f) { slabCard(g, 8, 8, 752, 284, 34, true); engrave(g, 'LIFT FISHERY', 384, 86, 92); engrave(g, 'REFUND ' + FISHERY.timber + ' TIMBER', 384, 172, 56, FONT_NUM, '700 '); engrave(g, 'CAUGHT ' + (f.made || 0) + ' GRAIN', 384, 246, 44, FONT_NUM, '700 '); }
     else { const ok = fisheryOk(s); slabCard(g, 8, 8, 752, 284, 34, ok); g.globalAlpha = ok ? 1 : .8; engrave(g, 'BUILD FISHERY', 384, 86, 92); engrave(g, 'TIMBER ' + (st.timber || 0) + '/' + FISHERY.timber, 384, 172, 58, FONT_NUM, '700 '); engrave(g, 'FROM THE STORE · +1 GRAIN EVERY ' + FISH_T + 's', 384, 246, 38, FONT_NUM, '700 '); g.globalAlpha = 1; }
     fishTx.needsUpdate = true; }
-  const isleHit = uv => { if (!uv) return null; const x = uv.x * 768, y = (1 - uv.y) * 660; return IB.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null; };
+  const isleHit = uv => { if (!uv) return null; const x = uv.x * 768, y = (1 - uv.y) * 720; return IB.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null; };
 
   // a ship's route to an isle: out of the mooring, round the ring the short way, to a dock on the isle's near side (arc length parametrised)
   function mkPath(moor, isle) { const N = SEA_HEXES, i0 = nearRing(moor.x, moor.z), fwd = (isle.idx - i0 + N) % N, dir = fwd <= N / 2 ? 1 : -1, steps = dir === 1 ? fwd : N - fwd, P = [{ x: moor.x, z: moor.z }];
@@ -161,6 +166,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
       H.jib.rotation.y = Math.sin(t * .45 + H.d) * .5 + (H.t0 > 0 && t - H.t0 < 2 ? Math.sin((t - H.t0) * 6) * .4 : 0); H.hook.position.y = -1.35 + Math.sin(t * 1.3) * .08;
       const w = (t * .22 + H.q.z) % 2, u = w < 1 ? w : 2 - w; H.v.position.x = -.9 - u * 1.0; H.v.rotation.y = w < 1 ? Math.PI / 2 : -Math.PI / 2; H.v.position.y = .08 + Math.abs(Math.sin(t * 7)) * .04; if (H.v.userData.tool) H.v.userData.tool.rotation.z = -.2 + Math.sin(t * 7) * .25; }
     const ids = new Set(s.sea.ships.map(x => x.id));
+    wakeT = wakeT > t + 5 ? 0 : wakeT; // (clock never runs back; guard a reset)
     for (const sh of s.sea.ships) { let o = ships[sh.id]; const q = quays.find(x => x.tl.q === sh.q && x.tl.r === sh.r); if (!q) continue; if (!o) { o = ships[sh.id] = { g: mkShip(), t0: first ? -99 : t, d: q.d, z: q.z, ph: sh.id * 29, paths: {} }; seaG.add(o.g); }
       const a = clamp((t - o.t0) / 1.4, 0, 1), moor = { x: o.d * (SEA.TW + STEPS * STEP_W + 1.25), z: o.z }, away = sh.ph !== 'idle', isle = away ? (s.sea.isles || []).find(i => i.id === sh.isle) || (s.sea.isles || [])[0] : null;
       let x = moor.x, z = moor.z, hd = 0, u = 0, dir = 1;
@@ -170,18 +176,24 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
       o.yaw = o.yaw == null ? 0 : o.yaw; o.yaw += Math.atan2(Math.sin(hd - o.yaw), Math.cos(hd - o.yaw)) * Math.min(1, dt * 3);
       o.g.position.set(x, SEA_Y + .1 + Math.sin(t * 1.4 + o.ph) * .05 + (1 - easeOut(a)) * 3.5, z); o.g.rotation.set(Math.sin(t * 1.1 + o.ph) * .03, o.yaw, Math.sin(t * 1.3 + o.ph) * .04 + (away ? .05 * Math.sin(u * Math.PI) : 0));
       o.g.scale.setScalar(1.15 * Math.max(.001, easeOutBack(a))); o.g.userData.pn.rotation.y = Math.PI / 2 + Math.sin(t * 3 + o.ph) * .35; o.g.userData.rig.rotation.y = Math.sin(t * .8 + o.ph) * .08 + (away ? .25 : 0); o.g.visible = settled;
-      o.g.userData.cr.visible = sh.ph !== 'back'; o.g.userData.pl.visible = sh.ph === 'back'; }
+      o.g.userData.cr.visible = sh.ph !== 'back'; o.g.userData.pl.visible = sh.ph === 'back';
+      if (o.lph != null && o.lph !== sh.ph && settled) { // anticipation and follow-through at every change of leg
+        if (o.lph === 'idle') { sfx.sail(); o.kick = t; splash(x, z, t, true); } else if (sh.ph === 'back') { sfx.splash(); o.kick = t; const I = isles[sh.isle]; if (I) I.kick = t; splash(x, z, t, true); } else if (sh.ph === 'idle') { sfx.dock(); o.kick = t; splash(x, z, t, true); } }
+      o.lph = sh.ph; if (o.kick != null) { const k = clamp((t - o.kick) / .9, 0, 1); o.g.position.y -= Math.sin(k * Math.PI * 3) * (1 - k) * .22; o.g.rotation.x += Math.sin(k * Math.PI * 4) * (1 - k) * .09; }
+      if (away && settled && u > .02 && u < .98 && t - wakeT > .22) { wakeT = t; const bx = Math.sin(o.yaw), bz = Math.cos(o.yaw); splash(x - bx * 2.1, z - bz * 2.1, t, false); } }
+    for (const w of wakes) if (w.m.visible) { const a = (t - w.t0) / (w.big > 1 ? 1.6 : 1.3); if (a >= 1 || a < 0) { w.m.visible = false; continue; } w.m.scale.setScalar((1 + easeOut(a) * 2.6) * w.big); w.m.material.opacity = .5 * (1 - a) * (w.big > 1 ? 1 : .7); }
     for (const id in ships) if (!ids.has(+id)) { seaG.remove(ships[id].g); delete ships[id]; }
     // the Isle folk's two islands, and the props their drift raises
     if (s.sea.isles) { const cu = isleCulture(s), stg = cu ? cu.stages.food : 0;
-      for (const I of s.sea.isles) { let o = isles[I.id]; if (!o) { o = isles[I.id] = mkIsle(I, first ? -99 : t); seaG.add(o.g); }
+      for (const I of s.sea.isles) { let o = isles[I.id]; if (!o) { o = isles[I.id] = mkIsle(I, first ? -99 : t); o.stg = stg; seaG.add(o.g); }
         const a = clamp((t - Math.max(o.t0, floodT0 + 1.2)) / 1.1, 0, 1), sc = Math.max(.001, easeOutBack(a)) * clamp((f - .6) / .3, 0, 1); o.g.scale.setScalar(sc); o.g.visible = sc > .002;
         o.P.forEach((q, k) => { o.sc[k] += ((stg > k ? 1 : 0) - o.sc[k]) * Math.min(1, dt * 2.2); const e = Math.max(.001, easeOutBack(clamp(o.sc[k], 0, 1))); q.scale.setScalar(e); q.visible = o.sc[k] > .01; });
-        o.P[1].children.forEach(r => { r.position.y = .22 + Math.sin(t * 1.2 + r.userData.ph) * .05; r.rotation.z = Math.sin(t * .9 + r.userData.ph) * .04; }); o.pn.rotation.y = Math.sin(t * 2.6 + I.id) * .35; } }
+        o.P[1].children.forEach(r => { r.position.y = .22 + Math.sin(t * 1.2 + r.userData.ph) * .05; r.rotation.z = Math.sin(t * .9 + r.userData.ph) * .04; }); o.pn.rotation.y = Math.sin(t * 2.6 + I.id) * .35;
+        { const k = clamp((t - o.kick) / 1.0, 0, 1); o.g.position.y = SEA_Y - Math.sin(k * Math.PI * 3) * (1 - k) * .3; if (stg !== o.stg) { if (o.stg != null && settled && stg > o.stg) { sfx.stage(); o.kick = t; splash(pts[I.idx].x, pts[I.idx].z, t, true); } o.stg = stg; } } } }
     // fisheries: wicker weirs on free sea hexes; ochre rings invite the next one
     { const fl = s.sea.fisheries || [], sites = fisherySites(s), more = fl.length < MAX_FISHERIES, ids2 = new Set(fl.map(x => x.i));
       for (const F of fl) { let o = fish[F.i]; if (!o) { o = fish[F.i] = mkFishery(F, first ? -99 : t); seaG.add(o.g); } const a = clamp((t - o.t0) / .9, 0, 1), sc = Math.max(.001, easeOutBack(a)) * clamp((f - .6) / .3, 0, 1);
-        o.g.scale.setScalar(sc); o.g.visible = sc > .002; if (F.made !== o.made) { o.made = F.made; o.kick = t; } const k = clamp((t - o.kick) / .6, 0, 1);
+        o.g.scale.setScalar(sc); o.g.visible = sc > .002; if ((F.made || 0) !== o.made) { o.made = F.made || 0; o.kick = t; if (settled) { sfx.fish(); splash(pts[F.i].x, pts[F.i].z, t, false); } } const k = clamp((t - o.kick) / .6, 0, 1);
         o.bk.position.y = .1 + Math.sin(t * 1.6 + F.i) * .05 + Math.sin(k * Math.PI) * .45 * (1 - k); o.bk.rotation.z = Math.sin(t * 1.3 + F.i) * .06; const rp = (t * .5 + F.i * .37) % 1; o.rip.scale.setScalar(1 + rp * 1.8); o.rip.material.opacity = .5 * (1 - rp); }
       for (const i in fish) if (!ids2.has(+i)) { seaG.remove(fish[i].g); delete fish[i]; }
       for (const i of sites) { const want = more && !ids2.has(i) && f > .9; let h = hints[i]; if (want && !h) { h = hints[i] = new THREE.Mesh(hintGeo, hintMat); h.position.set(pts[i].x, SEA_Y + .16, pts[i].z); h.renderOrder = 2; seaG.add(h); } if (h) { h.visible = want; h.scale.setScalar(1 + Math.sin(t * 2.4 + i) * .06); } } }
@@ -193,7 +205,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     { const show = selIsle != null && settled && !!s.sea.isles && !!isleCulture(s);
       if (show) { const sa = s.sea.ships.find(x => x.ph !== 'idle'), sg = JSON.stringify([s.region.store, s.sea.pearls, s.sea.ships.length, s.sea.ships.filter(x => x.ph === 'idle').length, sa && sa.ph, sa && Math.ceil(sa.t), s.oreSeen, shipCap(s)]) + JSON.stringify(isleCulture(s), (k, v) => k === 'queue' || k === 'fed' || k === 'price' || k === 'ot' ? undefined : (typeof v === 'number' ? Math.floor(v) : v));
         if (sg !== isleSig) { isleSig = sg; drawIsle(s); } const a = easeOutBack(clamp((t - isleT) / .35, 0, 1)), sk = t - isleShake, sx = sk >= 0 && sk < .4 ? Math.sin(sk * 50) * .5 * (1 - sk / .4) : 0;
-        isleTab.scale.set(30 * a, 25.8 * a, 1); isleTab.position.set(sx, TOPR + 3.2, 2.5); }
+        isleTab.scale.set(30 * a, 28.1 * a, 1); isleTab.position.set(sx, TOPR + 3.2, 2.5); }
       isleTab.visible = show; if (!show && selIsle != null && !s.sea.on) selIsle = null; }
     { const show = selFish != null && settled && !!s.sea.on && (!!fisheryAt(s, selFish) || (fisherySites(s).includes(selFish) && (s.sea.fisheries || []).length < MAX_FISHERIES));
       if (show) { const sg = JSON.stringify(s.region.store) + (fisheryAt(s, selFish) ? 'L' + fisheryAt(s, selFish).made : 'B') + selFish; if (sg !== fishSig) { fishSig = sg; drawFish(s, selFish); } const a = easeOutBack(clamp((t - fishT) / .35, 0, 1)), p = pts[selFish];

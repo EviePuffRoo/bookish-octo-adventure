@@ -1,5 +1,5 @@
 // Synthesised sound (WebAudio), no asset files. Starts on the first touch. Quiet by design.
-let muted = false, ctx = null, master = null, windGain = null, noiseBuf = null;
+let muted = false, ctx = null, master = null, windGain = null, noiseBuf = null, surfGain = null, surfWant = 0;
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -13,6 +13,8 @@ export function initAudio() {
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 140; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
     windGain = ctx.createGain(); windGain.gain.value = 0.05; src.connect(f); f.connect(windGain); windGain.connect(master); src.start();
+    // surf: slow swells of filtered noise, silent until the sea rises
+    const s2 = ctx.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true; s2.playbackRate.value = .7; const f2 = ctx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 700; const l2 = ctx.createOscillator(), lg2 = ctx.createGain(); l2.frequency.value = .09; lg2.gain.value = .03; surfGain = ctx.createGain(); surfGain.gain.value = surfWant; l2.connect(lg2); lg2.connect(surfGain.gain); s2.connect(f2); f2.connect(surfGain); surfGain.connect(master); s2.start(); l2.start();
   } catch (e) { ctx = null; }
 }
 
@@ -30,6 +32,7 @@ function noise(dur, freq, q, vol, when = 0, type = 'bandpass') {
   s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
 
+export function setSurf(v) { surfWant = v ? .05 : 0; if (surfGain) surfGain.gain.setTargetAtTime(surfWant, ctx.currentTime, .8); }
 export function setMuted(m, instant = false) {
   muted = m; if (!ctx) return;
   master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, instant ? .01 : m ? .35 : .04);
@@ -122,5 +125,10 @@ export const sfx = {
     n.forEach((f, i) => tone(f, k === 'cavern' ? 1.6 : .9, 'sine', .07, .12 + i * .09)); if (k === 'vein') noise(.05, 5000, 3, .06, .15); },
   oreClink() { tone(1560, .16, 'sine', .08, 0, 1300); tone(2350, .1, 'sine', .04, .02); noise(.03, 4200, 3, .06); },
   mushPop() { tone(380, .12, 'sine', .08, 0, 620); tone(520, .08, 'sine', .05, .06, 700); },
+  // P6b M3: the sea. A sail snaps and the hull creaks away; the pearl-laden ship splashes and bumps the isle; a quay dock is a wooden knock and a bell; a fish is a small plop
+  sail() { noise(.18, 2200, .8, .09); tone(130, .5, 'triangle', .12, .05, 175); noise(.7, 600, .6, .07, .1); },
+  splash() { noise(.45, 900, .5, .13); noise(.3, 2600, .8, .06, .05); tone(220, .3, 'sine', .06, 0, 120); },
+  dock() { tone(100, .16, 'triangle', .26, 0, 60); noise(.12, 600, .8, .16); tone(1175, .9, 'sine', .06, .12); tone(1760, .6, 'sine', .03, .14); },
+  fish() { tone(520, .1, 'sine', .07, 0, 820); noise(.12, 2000, .7, .06, .02); },
   pip() { tone(700, .08, 'sine', .06, 0, 520); },
 };
