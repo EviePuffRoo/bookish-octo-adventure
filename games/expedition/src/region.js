@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 const FONT_NUM_R = FONT_NUM;
-import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE } from './world.js';
-import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
+import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
+import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, nextCaravan, BLOCK_T, FIGHT_T, FIGHT_HOLD, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
 
 export const RS = 3; // region hex circumradius
 const SQ3 = Math.sqrt(3), TOPR = .35, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -249,7 +249,7 @@ export function createRegion(world, state) {
       if (T.sheet) { const gone = T.tl.sid != null && !dorm, ea = gone ? clamp((t - T.foundT) / .55, 0, 1) : 0; T.open += ((selTl && selTl.q === T.tl.q && selTl.r === T.tl.r && !gone ? 1 : 0) - T.open) * Math.min(1, dt * 7);
         const a = clamp((f - .78 - T.idx * .008) / .2, 0, 1), hp = t - T.hop, hop = hp >= 0 && hp < .5 ? Math.sin(hp / .5 * Math.PI) : 0; T.sheet.visible = a > .01 && ea < 1 && T.rk < .98 && !T.salted; T.sheet.scale.setScalar(Math.max(.001, easeOutBack(a)) * (1 + hop * .06) * (1 - easeInOut(ea)) * (1 - T.rk));
         T.sheet.position.y = hop * .45 + T.open * .55 + easeIn(ea) * 4; T.sheet.rotation.z = Math.sin(hp * 28) * .05 * hop + Math.sin(t * 1.9 + T.idx) * .045 + T.open * .22 + ea * 1.2; T.sheet.rotation.x = Math.sin(t * 1.5 + T.idx * 2) * .04 - T.open * .1; } }
-    syncSalt(s, t, f);
+    syncSalt(s, t, f); syncRival(s, dt, t, f);
     // tablet beside the selected empty tile
     { const tl = selTl && cur[selTl.q + ',' + selTl.r]; if (tl && tl.sid != null) selTl = null; const show = !!selTl && f > .97;
       if (show) { const mode = isBuilt(s, selTl.q, selTl.r) ? 'lift' : 'found', sg = JSON.stringify(s.region.store) + foundedCount(s) + mode; if (sg !== tabSig) { tabSig = sg; tabMode = mode; drawTablet(s, mode); } const p = rpos(selTl.q, selTl.r), e = easeOutBack(clamp((t - tabT) / .35, 0, 1));
@@ -272,6 +272,85 @@ export function createRegion(world, state) {
     saltSeen = new Set(ks);
     for (const o of saltObjs) { const a = clamp((t - o.t0) / .9, 0, 1), e = Math.max(.001, easeOutBack(a)) * clamp((f - .8) / .2, 0, 1); o.g.scale.setScalar(e); o.g.visible = e > .002;
       o.cloth.forEach((c, i) => { c.rotation.y = Math.sin(t * 2.6 + i * 1.7) * .45; }); o.tents.forEach((tn, i) => { tn.rotation.z = Math.sin(t * 1.3 + i) * .015; }); }
+  }
+
+  // P4b M2 caravans: mule trains walk the roads; the garrison's spearmen march out to a tally stone; a loss fells a log (with a sand-glass) across the road
+  const rival = new THREE.Group(); table.add(rival);
+  const muleMat = mat('#8d7b66', .9), muleDark = mat('#5a4b3c', .9), glassMat = new THREE.MeshStandardMaterial({ color: '#d6e6e4', roughness: .15, transparent: true, opacity: .38, depthWrite: false }), sandMat = mat('#d8b46a', .9), logEnd = mat('#c9a56a', .9);
+  function mkMule() { const g = new THREE.Group(), legs = [];
+    g.add(box(.52, .38, 1.02, muleMat, 0, .64, 0), box(.2, .34, .36, muleMat, 0, .9, .62), box(.15, .15, .22, muleDark, 0, .83, .86), cone(.045, .2, muleDark, -.07, 1.14, .6, 4, 0), cone(.045, .2, muleDark, .07, 1.14, .6, 4, 0), box(.05, .05, .3, muleDark, 0, .66, -.62));
+    const bl = box(.58, .1, .66, stripeMat(), 0, .86, -.02); g.add(bl); const sb = makeSaltBlocks(3); sb.position.set(0, .9, -.02); sb.scale.setScalar(1.15); g.add(sb);
+    for (const [x, z] of [[-.17, .36], [.17, .36], [-.17, -.36], [.17, -.36]]) { const l = new THREE.Group(); l.position.set(x, .46, z); l.add(box(.11, .48, .11, muleDark, 0, -.24, 0)); g.add(l); legs.push(l); }
+    g.userData.legs = legs; g.scale.setScalar(2); return shadowed(g); }
+  function mkSpear(col) { const g = new THREE.Group(), tun = mat(col, .85), hel = mat('#9a9486', .6), wd = mat('#8a6a42', .8);
+    const sp = cyl(.02, .02, 1.2, wd, .16, .68, 0, 5), tip = cone(.055, .2, hel, .16, 1.38, 0, 4, 0), sh = cyl(.12, .12, .03, mat(PAL.ochre, .7), -.15, .34, .08, 10); sh.rotation.x = Math.PI / 2;
+    const pn = new THREE.Mesh(new THREE.PlaneGeometry(.3, .16), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.15, 0, 0); pn.position.set(.17, 1.22, 0);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), mat('#d7b48f', .8)); hd.position.y = .56;
+    g.add(cone(.15, .5, tun, 0, .28, 0, 7, 0), hd, cyl(.09, .1, .08, hel, 0, .63, 0, 8), sp, tip, sh, pn); g.userData.pn = pn; g.scale.setScalar(2.3); return shadowed(g); }
+  const robj = {}, bobj = {}, pdots = [], pdotG = new THREE.Group(); rival.add(pdotG);
+  const pdotGeo = new THREE.CylinderGeometry(.3, .3, .06, 10), pdotMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, fog: false });
+  const plC = document.createElement('canvas'); plC.width = 512; plC.height = 192; const plTx = new THREE.CanvasTexture(plC); plTx.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.Sprite(new THREE.SpriteMaterial({ map: plTx, fog: false, depthTest: false, transparent: true })); plaque.renderOrder = 10; plaque.scale.set(6.2, 2.33, 1); plaque.center.set(.5, 0); plaque.visible = false; rival.add(plaque);
+  plaque.userData.redraw = o => { const g = plC.getContext('2d'), w = 512, h = 192; g.clearRect(0, 0, w, h); slabCard(g, 6, 6, w - 12, h - 12, 28, false); engrave(g, o.trade ? 'TRADERS ' + o.str : 'NEXT ' + o.str, w / 2, h * .38, 82); engrave(g, o.in + 's', w / 2, h * .72, 58, FONT_NUM_R, '700 '); plTx.needsUpdate = true; };
+  let pSig = '', plSig = '';
+  const faceFor = (F, stage) => (g, w, h) => { g.clearRect(0, 0, w, h); slabCard(g, 6, 6, w - 12, h - 12, 36, false);
+    const lw = stage && F.win, rw = stage && !F.win, gv = stage ? F.gr : F.g, cv = stage ? F.cr : F.c;
+    if (stage) { g.fillStyle = 'rgba(200,150,62,.5)'; g.beginPath(); g.roundRect(lw ? 30 : w / 2 + 6, 30, w / 2 - 36, h - 130, 22); g.fill(); }
+    engrave(g, 'GARRISON', w * .25, 70, 50); engrave(g, 'SALT', w * .75, 70, 50); engrave(g, 'VS', w / 2, h * .4, 54);
+    engrave(g, String(gv), w * .25, h * .42, 170, FONT_NUM_R, '700 '); engrave(g, String(cv), w * .75, h * .42, 170, FONT_NUM_R, '700 ');
+    engrave(g, stage ? (F.win ? 'GARRISON HELD' : 'CARAVAN BROKE THROUGH') : 'ROLLING 2 EACH SIDE', w / 2, h - 52, stage ? 56 : 46); };
+  function mkFight(c, F) { const o = { g: new THREE.Group(), flip: 0, shown: 0 }, hp = PT(F.q, F.r), cp = rpos(CULT_AT[F.cid].q, CULT_AT[F.cid].r);
+    o.g.position.set(hp.x, hp.y, hp.z - 1.6); const slab = new THREE.Group(), body = bevBox(4.8, .36, 3.3, .08, capMat); body.position.set(0, .18, -1.65); const fc = textPlane(768, 528, 4.5, 3.1, (g, w, h, fn) => fn(g, w, h));
+    fc.rotation.x = -Math.PI / 2; fc.position.set(0, .375, -1.65); fc.receiveShadow = false; fc.material.polygonOffset = true; fc.material.polygonOffsetFactor = -2; slab.add(body, fc); slab.rotation.x = 1.0; o.slab = slab; o.fc = fc; o.g.add(slab);
+    const mk = (col, x) => { const pg = new THREE.Group(), pn = col ? makePennant(2.4) : makeFlag(); if (!col) pn.scale.setScalar(2.6); pg.position.set(x, 0, -.2); pg.add(pn); o.g.add(pg); return { pg, pn }; };
+    o.bl = mk(0, -3.0); o.br = mk(1, 3.0); o.fc.userData.redraw(faceFor(F, false)); o.fdraw = 'a'; o.cp = cp; o.hp = hp; shadowed(o.g); rival.add(o.g); return o; }
+  function mkBlock(b, t, fresh) { const o = { g: new THREE.Group(), t0: fresh ? t : -99, gone: null, key: key(b.q, b.r) }, p = PT(b.q, b.r); o.g.position.copy(p);
+    let ang = 0; { const nb = DIRS.map(([a, c]) => ({ q: b.q + a, r: b.r + c })).filter(h => (!h.q && !h.r) || isRoadHex(lastS, h.q, h.r)); if (nb.length >= 2) { const a = rpos(nb[0].q, nb[0].r), c = rpos(nb[1].q, nb[1].r); ang = Math.atan2(c.x - a.x, c.z - a.z); } }
+    const lg = new THREE.Group(); lg.rotation.y = ang + Math.PI / 2;
+    for (const [y, z, r] of [[.42, 0, .4], [.4, .55, .36], [.82, .27, .34]]) { const L = cyl(r, r, 3.8, M.wood, 0, y, z, 9); L.rotation.z = Math.PI / 2; lg.add(L); for (const sx of [-1, 1]) { const e = cyl(r * .97, r * .97, .04, logEnd, sx * 1.91, y, z, 9); e.rotation.z = Math.PI / 2; lg.add(e); } }
+    for (const sx of [-1.3, 1.3]) lg.add(cone(.16, .9, M.wood, sx, .45, -.55, 4, 0)); o.log = lg; o.g.add(lg);
+    const gl = new THREE.Group(); gl.position.set(1.6, 0, 1.9); gl.rotation.y = -.4; gl.scale.setScalar(1.6);
+    for (const y of [.04, 1.02]) gl.add(cyl(.34, .36, .08, M.wood, 0, y, 0, 10)); for (let i = 0; i < 3; i++) { const a = i * 2.094; gl.add(cyl(.025, .025, 1.0, M.wood, Math.cos(a) * .29, .53, Math.sin(a) * .29, 5)); }
+    const up = new THREE.Mesh(new THREE.ConeGeometry(.28, .42, 10), glassMat), dn = new THREE.Mesh(new THREE.ConeGeometry(.28, .42, 10), glassMat); up.position.y = .76; up.rotation.x = Math.PI; dn.position.y = .3; gl.add(up, dn);
+    const su = new THREE.Mesh(new THREE.ConeGeometry(.24, .38, 10), sandMat), sd = new THREE.Mesh(new THREE.ConeGeometry(.24, .38, 10), sandMat), th = cyl(.012, .012, .4, sandMat, 0, .53, 0, 4); su.position.y = .76; su.rotation.x = Math.PI; sd.position.y = .27; gl.add(su, sd, th); o.su = su; o.sd = sd; o.th = th; o.gl = gl; o.g.add(gl);
+    shadowed(o.g); rival.add(o.g); return o; }
+  let lastS = null;
+  function syncRival(s, dt, t, f) {
+    lastS = s; const sl = s.salt, on = f > .97 && !!sl; rival.visible = f > .5;
+    // blocks
+    const bl = on ? s.blocks || [] : [], bk = new Set(bl.map(b => key(b.q, b.r)));
+    for (const b of bl) { const k = key(b.q, b.r); if (!bobj[k]) bobj[k] = mkBlock(b, t, true); const o = bobj[k]; o.gone = null; const fr = clamp(b.t / BLOCK_T, 0, 1), a = clamp((t - o.t0) / .5, 0, 1), drop = (1 - a * a) * 4.5, sq = a >= 1 && t - o.t0 < .8 ? 1 - Math.sin((t - o.t0 - .5) / .3 * Math.PI) * .05 : 1;
+      o.log.position.y = drop; o.log.scale.y = sq; o.gl.scale.setScalar(1.6 * Math.max(.001, easeOutBack(clamp((t - o.t0 - .3) / .5, 0, 1)))); o.su.scale.set(1, Math.max(.001, fr), 1); o.su.position.y = .55 + .21 * fr; o.sd.scale.set(1, Math.max(.001, 1 - fr), 1); o.sd.position.y = .1 + .19 * (1 - fr); o.th.visible = fr > .01 && fr < .995 && a >= 1; o.g.visible = true; }
+    for (const k in bobj) if (!bk.has(k)) { const o = bobj[k]; if (o.gone == null) o.gone = t; const a = clamp((t - o.gone) / .5, 0, 1); o.g.scale.setScalar(Math.max(.001, 1 - easeInOut(a))); o.g.position.y = TOPR + .02 - easeInOut(a) * .3; if (a >= 1) { rival.remove(o.g); delete bobj[k]; } }
+    // spy: the route of the next caravan as ochre chalk dots, and its strength on a plaque
+    const nc = on ? nextCaravan(s) : null, ps = nc ? nc.path.map(h => key(h.q, h.r)).join('|') : '';
+    if (ps !== pSig) { pSig = ps; while (pdotG.children.length) pdotG.remove(pdotG.children[0]); pdots.length = 0;
+      if (nc) { let n = 0; for (let i = 0; i < nc.path.length - 1; i++) { const a = PT(nc.path[i].q, nc.path[i].r), b = PT(nc.path[i + 1].q, nc.path[i + 1].r); for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(pdotGeo, pdotMat); m.position.lerpVectors(a, b, (j + .5) / 4); m.position.y = TOPR + .12; m.renderOrder = 4; pdotG.add(m); pdots.push(m); n++; } } } }
+    pdotG.visible = !!nc; pdots.forEach((m, i) => { m.scale.setScalar(.7 + .5 * Math.max(0, Math.sin(t * 3.2 - i * .7))); });
+    if (nc) { const a = PT(nc.path[0].q, nc.path[0].r), b = PT(nc.path[1].q, nc.path[1].r), sg = nc.str + '|' + nc.trade + '|' + Math.ceil(nc.in); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ str: nc.str, in: Math.ceil(nc.in), trade: nc.trade }); } plaque.position.set(a.x, TOPR + 2.4, a.z); }
+    plaque.visible = !!nc;
+    // caravans
+    const cs = on ? sl.caravans : [], ids = new Set(cs.map(c => c.id));
+    for (const c of cs) { let o = robj[c.id]; if (!o) { const n = 2 + (c.str >= 5 ? 1 : 0) + (c.str >= 7 ? 1 : 0), g = new THREE.Group(); o = robj[c.id] = { g, mules: [], t0: t, fx: null, ret: null, h: [] }; rival.add(g);
+        for (let i = 0; i < n; i++) { const m = mkMule(); m.userData.ph = i * 1.3; g.add(m); o.mules.push(m); o.h.push(null); }
+        const pn = c.trade ? makePennant(1.6) : makePennant(1.8); pn.position.set(0, .8, -.3); pn.scale.setScalar(.55); o.mules[0].add(pn); o.pn = pn.userData.cloth; const dv = makeVillager(); dv.scale.setScalar(.95); dv.position.set(.6, 0, .1); o.mules[0].add(dv); o.dv = dv; }
+      const len = c.path.length, e = c.ph === 'walk' ? easeInOut(clamp(c.f, 0, 1)) : 0, u0 = c.i + c.dir * e, grow = Math.max(.001, easeOutBack(clamp((t - o.t0) / .6, 0, 1))), moving = c.ph === 'walk' && !c.done;
+      o.mules.forEach((m, k) => { const u = u0 - c.dir * k * .46, a = clamp(Math.floor(u), 0, len - 2), fr = u - a, A = PT(c.path[a].q, c.path[a].r), B = PT(c.path[a + 1].q, c.path[a + 1].r), hd = Math.atan2(B.x - A.x, B.z - A.z) + (c.dir < 0 ? Math.PI : 0);
+        m.position.lerpVectors(A, B, fr); const ph = t * 7 + m.userData.ph; m.position.y += moving ? Math.abs(Math.sin(ph)) * .05 : 0; if (o.h[k] == null) m.rotation.y = hd; else m.rotation.y += Math.atan2(Math.sin(hd - m.rotation.y), Math.cos(hd - m.rotation.y)) * Math.min(1, dt * 7); o.h[k] = hd;
+        m.userData.legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(ph + (i % 2 ? Math.PI : 0) + (i > 1 ? 1.6 : 0)) * .55 : 0; }); m.scale.setScalar(2 * grow); m.rotation.z = moving ? Math.sin(ph * .5) * .02 : 0; });
+      o.pn.rotation.y = Math.sin(t * 2.6) * .45; o.dv.userData.tool.rotation.z = -.2 + Math.sin(t * 7) * .25; o.dv.visible = c.dir > 0 || true;
+      if (c.fight && !o.fx && !o.fdone) { const F = c.fight, cu = s.cultures.find(x => x.id === F.cid); o.fx = mkFight(c, F); o.sp = []; const n = Math.max(1, Math.min(5, F.g)), col = F.cid === 'river' ? '#6f8e9a' : '#a8794a'; for (let i = 0; i < n; i++) { const sm = mkSpear(col); sm.userData.i = i; sm.userData.n = n; rival.add(sm); o.sp.push(sm); } o.fT = t; o.ret = null; }
+      if (o.fx) { const F = c.fight, fighting = c.ph === 'fight'; if (!fighting && o.ret == null) o.ret = t;
+        const rise = o.ret == null ? easeOutBack(clamp((t - o.fT - .2) / .6, 0, 1)) : 1 - easeInOut(clamp((t - o.ret) / .7, 0, 1)), X = o.fx; X.g.visible = rise > .003; X.g.scale.setScalar(Math.max(.001, rise) * 1.4); X.g.position.y = X.hp.y - (1 - Math.min(1, rise)) * 1.4;
+        if (F.res && X.shown === 0) { X.shown = 1; X.flipT = t; } const fa = X.shown ? clamp((t - X.flipT) / .6, 0, 1) : 1; if (X.shown) { if (fa >= .5 && X.fdraw === 'a') { X.fdraw = 'b'; X.fc.userData.redraw(faceFor(F, true)); } X.slab.scale.x = Math.max(.02, Math.abs(Math.cos(fa * Math.PI))); } else X.slab.scale.x = 1;
+        const dip = X.shown ? easeOutBack(clamp((t - X.flipT - .5) / .6, 0, 1)) : 0; X.bl.pg.rotation.z = F.win ? 0 : dip * 1.1; X.br.pg.rotation.z = F.win ? -dip * 1.1 : 0; X.bl.pg.position.y = F.win ? 0 : -dip * .5; X.br.pg.position.y = F.win ? -dip * .5 : 0; X.bl.pn.userData.cloth.rotation.y = Math.sin(t * 2.4) * .45; X.br.pn.userData.cloth.rotation.y = Math.sin(t * 2.9) * .45;
+        const a = o.ret == null ? easeInOut(clamp((t - o.fT) / 1.5, 0, 1)) : 1 - easeInOut(clamp((t - o.ret) / 1.5, 0, 1)), hx = X.hp.x, hz = X.hp.z, dx = X.cp.x - hx, dz = X.cp.z - hz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
+        o.sp.forEach((m, i) => { const off = (i - (m.userData.n - 1) / 2) * 1.05, tx = hx + ux * 2.4 - uz * off, tz = hz + uz * 2.4 + ux * off, sx = X.cp.x - uz * off * .6, sz = X.cp.z + ux * off * .6;
+          m.visible = a > .01 || o.ret == null; m.position.set(sx + (tx - sx) * a, TOPR + .02 + (a > .01 && a < .99 ? Math.abs(Math.sin(t * 9 + i)) * .12 : 0), sz + (tz - sz) * a); m.rotation.y = Math.atan2(-ux, -uz) + (o.ret != null && a > .01 ? Math.PI : 0);
+          m.rotation.x = X.shown && !F.win ? dip * .25 : 0; m.scale.setScalar(2.3 * Math.max(.001, a > .02 ? 1 : a * 50)); m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; });
+        if (o.ret != null && t - o.ret > 1.6) { rival.remove(X.g); o.sp.forEach(m => rival.remove(m)); o.fx = null; o.fdone = true; } } // a caravan fights at most once
+    }
+    for (const id in robj) if (!ids.has(+id)) { const o = robj[id]; if (o.gone == null) o.gone = t; const a = clamp((t - o.gone) / .5, 0, 1); o.g.scale.setScalar(Math.max(.001, 1 - easeInOut(a))); if (o.fx) { o.fx.g.visible = false; o.sp.forEach(m => { m.visible = false; }); } if (a >= 1) { rival.remove(o.g); if (o.fx) { rival.remove(o.fx.g); o.sp.forEach(m => rival.remove(m)); } delete robj[id]; } }
   }
   const easeIn = u => u * u;
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };

@@ -304,13 +304,19 @@ let nextGust = INTRO + 1.5, introRip = false, reseedArm = 0;
 let clock = startView || foldP === 1 ? INTRO : 0, last = performance.now(), lastSig = '', saveT = 0;
 const sigOf = () => JSON.stringify(state.stock) + state.hall.level + [state.charter.kind, state.charter.carving && state.charter.carving.to, state.refinery.on, state.refinery.goods, state.carts.map(c => c.ph).join('')].join() + state.cultures.map(c => Object.values(c.price).map(v => Math.round(v * 10)).join('.') + (c.order ? c.order.cargo + (c.order.done ? 1 : 0) : '')).join() + state.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.clear != null ? 'c' : '') + (h.razing != null ? 'r' : '')).join('');
 let saltN = state.salt ? (state.salt.camp ? 1 + state.salt.claims.length : 0) : 0;
-let visitId = null, trkSeen = state.region ? state.region.trkN || 0 : 0;
+let cvSeen = {}, visitId = null, trkSeen = state.region ? state.region.trkN || 0 : 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
   act({ type: 'tick', dt }); stanceTick(dt);
   { const nb = state.blueprints || 0; if (nb > bpSeen) { world.rackKick(clock); sfx.order(); world.floater('+' + (nb - bpSeen) + ' SCROLL', new THREE.Vector3(RACK_POS.x + .6, 1.6, RACK_POS.z - .6), clock, undefined, true); } bpSeen = nb;
     const ns = state.cultures.reduce((n, c) => n + (c.stolen || []).length, 0); if (ns > stolenSeen) { const cu = state.cultures.find(c => (c.stolen || []).length && STEAL[c.id] && c.stolen.includes(STEAL[c.id].id) && true), l = Object.values(STEAL).filter(x => state.cultures.some(c => (c.stolen || []).includes(x.id))).pop(); sfx.stage(); world.floater('STOLEN: ' + (l ? l.label : 'BLUEPRINT'), new THREE.Vector3(0, 1.6, visit ? world.CULT[visit].z + 1.8 : -7), clock, undefined, true); } stolenSeen = ns; } { const n = state.region ? state.region.trkN || 0 : 0; if (n > trkSeen) { sfx.trickle(); } trkSeen = n; }
   { const n = state.salt && state.salt.camp ? 1 + state.salt.claims.length : 0; if (n > saltN) { if (saltN === 0) { world.floater('SALT CARAVANS HAVE ARRIVED', new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); sfx.stage(); } else { const c = state.salt.claims[state.salt.claims.length - 1], tl = c && state.region.tiles.find(t => t.q === c.q && t.r === c.r); if (tl && foldP > .9) region.say('SALT CLAIMS', tl, clock); sfx.tablet(); } } saltN = n; }
+ { const sl = state.salt, cv = sl ? sl.caravans : [];
+    for (const c of cv) { const seen = cvSeen[c.id] || 0, res = c.fight && c.fight.res ? 2 : c.fight ? 1 : 0;
+      if (!seen && foldP > .9) sfx.tablet();
+      if (res > seen - 1) { if (res === 1 && foldP > .9) sfx.crouch(); if (res === 2) { const F = c.fight, tl = state.region.tiles.find(t => t.q === F.q && t.r === F.r); if (foldP > .9 && tl) region.say(F.win ? 'HELD  +1 SCROLL' : 'ROAD BLOCKED', tl, clock); F.win ? sfx.filled() : sfx.deny(); } }
+      cvSeen[c.id] = 1 + res; }
+    const nb = (state.blocks || []).length; if (nb > (cvSeen.nb || 0) && foldP > .9) sfx.stone(); cvSeen.nb = nb; }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }
   world.setHint(clock > INTRO ? hintFor(state) : null);

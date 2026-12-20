@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 14;
+export const VERSION = 15;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -49,7 +49,7 @@ export const stanceOf = cu => (cu && cu.stance) || 'trade';
 export const hasPerk = (cu, p) => !!cu && !!cu.perks && cu.perks.includes(p);
 // P4a M3 Garrison: food (grain, bread) delivered in the last 5 minutes sets strength, 1 per 10 units, max 10; the walls perk adds 2.
 export const GARRISON_WINDOW = 300, GARRISON_PER = 10, GARRISON_MAX = 10;
-export const garrisonOf = (s, cu) => Math.min(GARRISON_MAX, Math.floor((cu.fed || []).reduce((a, f) => a + (s.time - f.t < GARRISON_WINDOW ? f.n : 0), 0) / GARRISON_PER)) + (hasPerk(cu, 'walls') ? 2 : 0);
+export const garrisonOf = (s, cu) => Math.max(0, Math.min(GARRISON_MAX, Math.floor((cu.fed || []).reduce((a, f) => a + (s.time - f.t < GARRISON_WINDOW ? f.n : 0), 0) / GARRISON_PER)) - 2 * (cu.dents || []).filter(t => s.time - t < GARRISON_WINDOW).length) + (hasPerk(cu, 'walls') ? 2 : 0); // a lost fight dents the garrison by 2 for 5 min
 // P4a M2 Teach: every 30 value delivered earns a blueprint; blueprints buy upgrades from the home charter's list (+ Surveyor). Spy: foresight, and every 5th cart steals a blueprint.
 export const BP_EVERY = 30, SPY_EVERY = 5, FORESIGHT = 2;
 export const UPGRADES = {
@@ -78,7 +78,7 @@ const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h
 
 // P4b Rival: Salt Caravans arrive 10 min after the first fold, camp on an empty outer tile and claim a tile every 4 min (max 4). Claimed tiles can't be founded or roaded.
 export const SALT_ARRIVE = 600, SALT_CLAIM_T = 240, SALT_MAX_CLAIMS = 4;
-export const freshSalt = () => ({ camp: null, claims: [], next: 0, caravans: [] });
+export const freshSalt = () => ({ camp: null, claims: [], next: 0, caravans: [], cT: 0, cid: 0 });
 export const isClaimed = (s, q, r) => !!s.salt && ((!!s.salt.camp && s.salt.camp.q === q && s.salt.camp.r === r) || s.salt.claims.some(h => h.q === q && h.r === r));
 
 export const dist = (a, b) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
@@ -127,7 +127,7 @@ export function newState() {
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
-const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount']; // global state that settlement ticks read and write
+const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks']; // global state that settlement ticks read and write
 const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
@@ -217,6 +217,7 @@ export function deserialize(str) {
     if (s.version < 12) { Object.assign(s, { blueprints: 0, upgrades: [], teachAcc: 0, spyCount: 0 }); for (const c of s.cultures) Object.assign(c, { stolen: [], queue: [] }); }
     if (s.version < 13) for (const c of s.cultures) Object.assign(c, { fed: [], garrison: 0 });
     if (s.version < 14) Object.assign(s, { salt: freshSalt(), saltT: 0, blocks: [] });
+    if (s.version < 15) { if (s.salt) Object.assign(s.salt, { cT: 0, cid: 0 }); if (!s.blocks) s.blocks = []; }
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
     s.muted = !!s.muted; s.version = VERSION;
@@ -270,22 +271,67 @@ const stepToward = (a, b) => {
 const add = (s, res, n) => { const room = Math.max(0, caps(s).storage - s.stock[res]), a = Math.min(room, n); s.stock[res] += a; s.surplus[res] += n - a; };
 const grow = s => { while (s.villagers.length < villagerCap(s)) s.villagers.push(mkVillager(s.villagers.length)); };
 
+// P4b M2 caravans: every 90s a mule train walks from the camp over your roads toward home. Garrison culture beside the road: fight (each side +-2).
+export const CARAVAN_T = 90, CARAVAN_STEP = 3, FIGHT_T = 4.5, FIGHT_HOLD = 1.5, BLOCK_T = 120, CARAVAN_MAX = 7, SERAI_STAGE = 3, TRADE_PAY = 10;
+export const caravanStr = s => Math.min(CARAVAN_MAX, 3 + (s.salt ? s.salt.claims.length : 0));
+export const isSerai = s => { const c = s.cultures.find(x => x.id === 'salt'); return !!c && c.stages.food >= SERAI_STAGE; };
+export const isBlocked = (s, cid) => !!CULT_AT[cid] && (s.blocks || []).some(b => b.t > 0 && roadPathTo(cid).some(h => h.q === b.q && h.r === b.r));
+export const blockAt = (s, q, r) => (s.blocks || []).find(b => b.q === q && b.r === r);
+// camp -> nearest road hex cross-country (round the home tile), then along the linked roads to home
+export function saltPath(s) {
+  const sl = s.salt; if (!sl || !sl.camp) return null;
+  const L = linkedRoads(s), tiles = new Set(s.region.tiles.map(t => key(t.q, t.r))), cult = h => Object.values(CULT_AT).some(c => c.q === h.q && c.r === h.r);
+  const bfs = (from, goal, ok) => { const prev = { [key(from.q, from.r)]: null }, todo = [{ q: from.q, r: from.r }];
+    while (todo.length) { const h = todo.shift(); if (goal(h)) { const out = []; for (let x = h; x; x = prev[key(x.q, x.r)]) out.push({ q: x.q, r: x.r }); return out.reverse(); }
+      for (const n of nbrsOf(h.q, h.r)) { const k = key(n.q, n.r); if (!(k in prev) && ok(n)) { prev[k] = h; todo.push(n); } } } return null; };
+  const leg1 = bfs(sl.camp, h => L.has(key(h.q, h.r)) && !cult(h), n => tiles.has(key(n.q, n.r)) && (n.q || n.r) && !cult(n)); if (!leg1) return null;
+  const leg2 = bfs(leg1[leg1.length - 1], h => !h.q && !h.r, n => L.has(key(n.q, n.r)) || (!n.q && !n.r)); if (!leg2) return null;
+  return [...leg1, ...leg2.slice(1)];
+}
+export const nextCaravan = s => { const cu = s.cultures.find(x => x.id === 'salt'), sl = s.salt; if (!cu || stanceOf(cu) !== 'spy' || !sl || !sl.camp) return null; const p = saltPath(s); return p ? { str: caravanStr(s), path: p, in: Math.max(0, CARAVAN_T - (sl.cT || 0)), trade: isSerai(s) } : null; };
+const garrisonNear = (s, h) => s.cultures.find(c => CULT_AT[c.id] && stanceOf(c) === 'garrison' && dist(h, CULT_AT[c.id]) <= 1);
+const setBlock = (s, h) => { const b = blockAt(s, h.q, h.r); if (b) b.t = BLOCK_T; else (s.blocks = s.blocks || []).push({ q: h.q, r: h.r, t: BLOCK_T }); };
+function arrive(s, sl, c) {
+  if (c.dir < 0) { if (c.i <= 0) c.done = true; return; }
+  const h = c.path[c.i];
+  if (!c.trade && !c.fought && c.i >= 1 && c.i < c.path.length - 1 && isRoadHex(s, h.q, h.r)) { const cu = garrisonNear(s, h);
+    if (cu) { const g = cu.garrison || 0, roll = () => Math.floor(nextRng(s) * 5) - 2, gr = g + roll(), cr = c.str + roll();
+      c.fought = true; c.ph = 'fight'; c.t = 0; c.f = 0; c.fight = { cid: cu.id, q: h.q, r: h.r, g, c: c.str, gr, cr, win: gr > cr, res: null }; return; } }
+  if (c.i >= c.path.length - 1) { if (c.trade) { const st = s.region.store, k = (st.timber || 0) <= (st.stone || 0) ? 'timber' : 'stone'; st[k] = (st[k] || 0) + TRADE_PAY; c.traded = k; }
+    else setBlock(s, c.path[Math.max(0, c.path.length - 2)]); c.done = true; }
+}
+function caravanTick(s, sl, dt) {
+  sl.cT = (sl.cT || 0) + dt;
+  if (sl.cT >= CARAVAN_T) { sl.cT -= CARAVAN_T; const path = saltPath(s); if (path && path.length > 1) sl.caravans.push({ id: sl.cid = (sl.cid || 0) + 1, path, i: 0, f: 0, dir: 1, ph: 'walk', str: caravanStr(s), trade: isSerai(s), fought: false, fight: null, t: 0, done: false }); }
+  for (const c of sl.caravans) {
+    if (c.ph === 'fight') { c.t += dt; const F = c.fight;
+      if (!F.res && c.t >= FIGHT_T) { F.res = F.win ? 'win' : 'lose'; const cu = s.cultures.find(x => x.id === F.cid);
+        if (F.win) { s.blueprints = (s.blueprints || 0) + 1; sl.claims.pop(); } else { setBlock(s, F); if (cu) { (cu.dents = cu.dents || []).push(s.time); cu.garrison = garrisonOf(s, cu); } } }
+      if (c.t >= FIGHT_T + FIGHT_HOLD) { c.ph = 'walk'; c.dir = F.win ? -1 : 1; c.f = 0; }
+      continue; }
+    c.f += dt / CARAVAN_STEP;
+    while (c.f >= 1 && c.ph === 'walk' && !c.done) { c.f -= 1; c.i += c.dir; arrive(s, sl, c); }
+  }
+  sl.caravans = sl.caravans.filter(c => !c.done);
+}
 const OUTER_OK = ['plains', 'forest', 'uplands', 'riverland'];
 const saltFree = (s, t) => OUTER_OK.includes(t.kind) && t.sid == null && !isRoadHex(s, t.q, t.r) && !isClaimed(s, t.q, t.r);
 function saltTick(s, dt) {
   const sl = s.salt; if (!sl) return;
   s.saltT = (s.saltT || 0) + dt;
+  s.blocks = (s.blocks || []).map(b => ({ ...b, t: b.t - dt })).filter(b => b.t > 0);
   if (!sl.camp) {
     if (s.saltT < SALT_ARRIVE) return;
     const c = s.region.tiles.filter(t => dist(t, { q: 0, r: 0 }) === REGION_R && saltFree(s, t)); if (!c.length) return;
-    const t = c[Math.floor(nextRng(s) * c.length)]; sl.camp = { q: t.q, r: t.r }; sl.next = SALT_CLAIM_T;
+    const t = c[Math.floor(nextRng(s) * c.length)]; sl.camp = { q: t.q, r: t.r }; sl.next = SALT_CLAIM_T; sl.cT = 0;
     if (!s.cultures.some(x => x.id === 'salt')) s.cultures.push(mkCulture('salt'));
     return;
   }
-  if (sl.claims.length >= SALT_MAX_CLAIMS) return;
-  sl.next = Math.max(0, sl.next - dt); if (sl.next > 0) return;
-  const seeds = [sl.camp, ...sl.claims], c = s.region.tiles.filter(t => saltFree(s, t) && seeds.some(h => dist(h, t) === 1)); if (!c.length) return;
-  const t = c[Math.floor(nextRng(s) * c.length)]; sl.claims.push({ q: t.q, r: t.r }); sl.next = SALT_CLAIM_T;
+  if (sl.claims.length < SALT_MAX_CLAIMS) {
+    sl.next = Math.max(0, sl.next - dt);
+    if (sl.next <= 0) { const seeds = [sl.camp, ...sl.claims], c = s.region.tiles.filter(t => saltFree(s, t) && seeds.some(h => dist(h, t) === 1));
+      if (c.length) { const t = c[Math.floor(nextRng(s) * c.length)]; sl.claims.push({ q: t.q, r: t.r }); sl.next = SALT_CLAIM_T; } } }
+  caravanTick(s, sl, dt);
 }
 
 export function step(state, action) {
@@ -388,7 +434,7 @@ export function step(state, action) {
       if (cu.id === 'salt') { const ss = stageOf('food', cu.tracks.food + cu.tracks.wood + cu.tracks.stone); cu.stages = { food: ss, wood: 0, stone: 0 }; } // salt pans, smokehouses, caravanserai: one drift over all tracks
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone;
       if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] }); if (!cu.stolen) cu.stolen = []; if (!cu.queue) cu.queue = []; while (cu.queue.length < FORESIGHT) cu.queue.push(genOrder(s));
-      cu.fed = (cu.fed || []).filter(f => s.time - f.t < GARRISON_WINDOW); cu.garrison = garrisonOf(s, cu);
+      cu.fed = (cu.fed || []).filter(f => s.time - f.t < GARRISON_WINDOW); if (cu.dents) cu.dents = cu.dents.filter(t => s.time - t < GARRISON_WINDOW); cu.garrison = garrisonOf(s, cu);
       if (cu.reform) { cu.reform.t += dt; if (cu.reform.t >= STANCE_REFORM_T) { cu.stance = cu.reform.to; cu.reform = null; } }
       if (cu.stance === 'patron') for (const t of ['food', 'wood', 'stone']) if (cu.stages[t] >= STAGES[t].length && !cu.perks.includes(PERK_AT[t])) cu.perks.push(PERK_AT[t]);
       const o = cu.order;
@@ -397,6 +443,7 @@ export function step(state, action) {
       if (cu.ot >= ORDER_EVERY) { cu.ot -= ORDER_EVERY; if (!cu.order) { const n = cu.queue.shift(); cu.order = { cargo: n.cargo === 'goods' && !s.refinery.on ? 'grain' : n.cargo, qty: n.qty, got: 0, t: 0, done: 0 }; cu.queue.push(genOrder(s)); } }
     }
     for (const c of s.carts) if (c.ph !== 'idle') {
+      if (isBlocked(s, c.to)) continue; // a felled log: the cart waits
       c.t += dt;
       const ct = cartT(s, c.to);
       if (c.t >= ct && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty * (stanceOf(cu) === 'patron' ? PATRON_DRIFT : 1);

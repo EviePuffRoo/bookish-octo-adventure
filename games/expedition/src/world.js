@@ -194,7 +194,7 @@ export function makeFlag() {
 
 // P4b Salt Caravans: striped slate-and-ochre canvas (tents, pennants) and white salt crust
 let stripeTex = null;
-const stripeMat = () => { if (!stripeTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? PAL.ochre : PAL.slate; g.fillRect(i * 16, 0, 16, 32); }
+export const stripeMat = () => { if (!stripeTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? PAL.ochre : PAL.slate; g.fillRect(i * 16, 0, 16, 32); }
     g.fillStyle = 'rgba(255,248,230,.08)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * 128, Math.random() * 32, 6, 1); stripeTex = new THREE.CanvasTexture(c); stripeTex.colorSpace = THREE.SRGBColorSpace; stripeTex.wrapS = THREE.RepeatWrapping; }
   return new THREE.MeshStandardMaterial({ map: stripeTex, roughness: .95, side: THREE.DoubleSide }); };
 export const SALT_WHITE = mat('#eee9dc', .95);
@@ -798,8 +798,8 @@ export function createWorld(canvas, state) {
     // Garrison: one spearman per strength point along the back rim, and a carved shield on a post with the number
     const GN = 12, spearM = mat('#8a6a42', .8), tunicM = mat(k === 'river' ? '#6f8e9a' : '#a8794a', .85), helmM = mat('#9a9486', .6), men = [];
     for (let i = 0; i < GN; i++) { const a = Math.PI - .35 + i / (GN - 1) * (Math.PI + .7), m = new THREE.Group(), R = 1.12; m.position.set(Math.cos(a) * R, 0, Math.sin(a) * R); m.rotation.y = -a + Math.PI / 2;
-      const sp = cyl(.012, .012, .75, spearM, .1, .42, 0, 5), tip = cone(.03, .1, helmM, .1, .84, 0, 4, 0), sh = cyl(.075, .075, .02, tunicM, -.09, .22, .05, 10); sh.rotation.x = Math.PI / 2;
-      m.add(cone(.085, .3, tunicM, 0, .17, 0, 7, 0), new THREE.Mesh(new THREE.SphereGeometry(.052, 8, 6), mat('#d7b48f', .8)), cyl(.054, .06, .05, helmM, 0, .385, 0, 8), sp, tip, sh); m.children[1].position.y = .34; m.scale.setScalar(.001); m.visible = false; m.userData.s = 1.45; shadowed(m); cv.add(m); men.push({ m, v: 0, i }); }
+      const sp = cyl(.022, .022, .8, spearM, .1, .45, 0, 5), tip = cone(.055, .16, helmM, .1, .93, 0, 4, 0), sh = cyl(.095, .095, .03, mat(PAL.ochre, .7), -.1, .22, .06, 10); sh.rotation.x = Math.PI / 2;
+      m.add(cone(.085, .3, tunicM, 0, .17, 0, 7, 0), new THREE.Mesh(new THREE.SphereGeometry(.052, 8, 6), mat('#d7b48f', .8)), cyl(.054, .06, .05, helmM, 0, .385, 0, 8), sp, tip, sh); m.children[1].position.y = .34; m.scale.setScalar(.001); m.visible = false; m.userData.s = 2.3; shadowed(m); cv.add(m); men.push({ m, v: 0, i }); }
     const shield = new THREE.Group(), shFace = textPlane(256, 320, .62, .78, (g, w, h, o) => { g.clearRect(0, 0, w, h); const path = () => { g.beginPath(); g.moveTo(14, 14); g.lineTo(w - 14, 14); g.lineTo(w - 14, h * .52); g.quadraticCurveTo(w - 26, h * .86, w / 2, h - 10); g.quadraticCurveTo(26, h * .86, 14, h * .52); g.closePath(); };
       path(); g.fillStyle = '#d9ccb0'; g.fill(); g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 9; g.stroke(); g.save(); g.translate(5, 6); path(); g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 4; g.stroke(); g.restore();
       g.fillStyle = 'rgba(200,150,62,.5)'; g.fillRect(24, h * .70, w - 48, 6); drawGlyph(g, 'garrison', w / 2, 64, 70);
@@ -832,7 +832,7 @@ export function createWorld(canvas, state) {
       { const gar = stanceOf(cu) === 'garrison', n = Math.min(S2.men.length, gar ? (cu.garrison || 0) : 0), gs = (gar ? 1 : 0) + ':' + n; S2.gV = (S2.gV || 0) + ((gar && on ? 1 : 0) - (S2.gV || 0)) * Math.min(1, dt * 4);
         S2.shield.visible = S2.gV > .03; S2.shield.scale.setScalar(1.15 * Math.max(.001, easeOutBack(Math.min(1, S2.gV)))); S2.shield.rotation.y = Math.sin(t * .9 + cu.id.length) * .04;
         if (gs !== S2.gSig) { if (synced && S2.gSig && n > S2.gN && S2.vis > .5) { onEvent('stage'); const cvp = cultureViews[cu.id].g.position; pulseAt(cvp.x + S2.men[n - 1].m.position.x * CULT_S, cvp.z + S2.men[n - 1].m.position.z * CULT_S, t, '#C8963E', .7, .3); } S2.gSig = gs; S2.gN = n; S2.shield.userData.redraw({ n }); }
-        S2.men.forEach((M2, i) => { const want = i < n ? 1 : 0; M2.v += (want - M2.v) * Math.min(1, dt * (want ? 5 : 8)) * (want ? 1 : 1); if (!synced && want) M2.v = 1; const vv = M2.v; M2.m.visible = vv > .03 && S2.vis > .5; M2.m.scale.setScalar(1.45 * Math.max(.001, vv > .98 ? 1 : easeOutBack(Math.min(1, vv)))); M2.m.position.y = (1 - Math.min(1, vv)) * .25 + Math.abs(Math.sin(t * 1.3 + i * 1.7)) * .004; M2.m.children[3].rotation.z = Math.sin(t * 1.1 + i) * .025; }); }
+        S2.men.forEach((M2, i) => { const want = i < n ? 1 : 0; M2.v += (want - M2.v) * Math.min(1, dt * (want ? 5 : 8)) * (want ? 1 : 1); if (!synced && want) M2.v = 1; const vv = M2.v; M2.m.visible = vv > .03 && S2.vis > .5; M2.m.scale.setScalar(2.3 * Math.max(.001, vv > .98 ? 1 : easeOutBack(Math.min(1, vv)))); M2.m.position.y = (1 - Math.min(1, vv)) * .25 + Math.abs(Math.sin(t * 1.3 + i * 1.7)) * .004; M2.m.children[3].rotation.z = Math.sin(t * 1.1 + i) * .025; }); }
       const pk = cu.perks || []; S2.medals.forEach((m, i) => { const has = patron && i < pk.length; if (has && !m.visible) { m.visible = true; S2.medalT[i] = synced ? t : t - 9; if (synced) { pulseAt(cultureViews[cu.id].g.position.x + m.position.x * CULT_S, cultureViews[cu.id].g.position.z + m.position.z * CULT_S, t, '#C8963E', .8, .2); onEvent('stage'); } } if (!has) m.visible = false; m.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - S2.medalT[i]) / .5)))); }); } }
   const stoneHits = () => Object.values(stones).filter(x => x.root.visible && x.vis > .5).flatMap(x => [x.hit, x.phit]);
 

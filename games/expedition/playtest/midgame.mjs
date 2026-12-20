@@ -57,6 +57,17 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.evaluate(() => { window.__game.state.saltT = 599.8; }); await page.waitForTimeout(1800); await shot('7c-salt-camp');
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { window.__game.state.salt.next = 0; }); await page.waitForTimeout(500); }
   await page.waitForTimeout(1500); await shot('7d-salt-claims');
+  // P4b M2: the river holds Garrison (5), the next Salt caravan is spied, a caravan walks in and fights, then a lost fight blocks the road.
+  await page.evaluate(() => { const g = window.__game, st = g.state, r = st.cultures.find(c => c.id === 'river'), sa = st.cultures.find(c => c.id === 'salt'); for (const c of st.cultures) if (c.id !== 'salt') { c.reform = null; c.stance = 'garrison'; c.fed = [{ t: st.time, n: 50 }]; } sa.reform = null; sa.stance = 'spy'; st.salt.cT = 40; st.salt.next = 999; });
+  await page.waitForTimeout(1500); await shot('7e-salt-spy');
+  await page.evaluate(() => { window.__game.state.salt.cT = 88.5; });
+  await page.waitForFunction(() => window.__game.state.salt.caravans.length > 0, null, { timeout: 8000 }).catch(() => console.log('no caravan'));
+  await page.waitForTimeout(2500); await shot('7f-caravan-walk');
+  await page.waitForFunction(() => window.__game.state.salt.caravans.some(c => c.ph === 'fight'), null, { timeout: 40000 }).catch(() => console.log('no fight reached'));
+  await page.waitForTimeout(2500); await shot('7g-fight');
+  await page.waitForTimeout(3500); await shot('7h-result');
+  await page.evaluate(() => { const st = window.__game.state; st.blocks = [{ q: 0, r: -1, t: 70 }]; });
+  await page.waitForTimeout(2500); await shot('7i-block');
   // P3 M3: fill the store, found settlements by the roads, lay a road to a third, frame the region, then dive in and pull out.
   await page.evaluate(() => { const g = window.__game; g.state.region.store = { goods: 80, timber: 140, stone: 40 }; const t = g.state.region.tiles; const ok = () => t.filter(x => x.sid == null && g.canFound(x.q, x.r));
     const f = ok()[0]; g.act({ type: 'found', q: f.q, r: f.r }); const p = ok().find(x => Math.max(Math.abs(x.q - f.q), Math.abs(x.r - f.r), Math.abs(x.q + x.r - f.q - f.r)) === 1) || ok()[0]; g.act({ type: 'found', q: p.q, r: p.r });

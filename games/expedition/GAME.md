@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P4b M2 (caravans, fights, blocks)
+Status: building P4c M1 (tactical board)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -49,6 +49,7 @@ the one they need.
 - **command** (P4c): Tactical board. Take command of a caravan fight on a 7-hex board: move or brace squads for up to 6 turns. → `systems/command.md`
 - **relics** (P5): Expeditions + dig shards. Provisioned carts explore beyond the region; digs and expeditions yield shards; 3 shards make a relic (a look); dust stops bad luck. → `systems/relics.md`
 - **layers** (P6): Strata Drawers. An under-map drawer per settlement (ore, Smith charter), then a flooded sea ring with harbours and the Isle folk. → `systems/layers.md`
+- **syndicates** (P7): Great Works + Grand Exhibition. Simulated members play the real rules beside you (offline); build staged Great Works together; rival syndicates compete in hour-long seasons. → `systems/syndicates.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
@@ -134,7 +135,7 @@ the one they need.
   - [ ] M4 playtest fixes; juice and sound for stances.
 - **P4b Rival**: Salt Caravans contest tiles and stall roads; fights auto-resolve against garrisons (rival.md).
   - [x] M1 arrival after 10 min post-fold; camp on an outer tile; claims every 4 min (max 4) with pennants, blocking found/road; SALT as a third culture with tracks and Trade/Teach/Spy/Patron stances; save migration.
-  - [ ] M2 caravans every 90s along roads; fights against garrisons with the tally stone; road blocks with log and sand-glass; Spy shows the next caravan; caravanserai turns them into traders. Plus: spearmen read clearly (P4a M3 note).
+  - [x] M2 caravans every 90s along roads; fights against garrisons with the tally stone; road blocks with log and sand-glass; Spy shows the next caravan; caravanserai turns them into traders. Plus: spearmen read clearly (P4a M3 note).
   - [ ] M3 juice and sound for the rival.
 - **P4c Command**: take command of a caravan fight on a 7-hex tactical board (command.md).
   - [ ] M1 TAKE COMMAND stone (8s); the board slab rises, camera dives; squads and mule trains placed; move and brace with chalk rings; MARCH stone and turn tally.
@@ -153,7 +154,19 @@ the one they need.
   - [ ] M1 the flood (once, after 10 hexes explored below); 24 sea hexes, coastal tiles, harbours and ships.
   - [ ] M2 Isle folk culture on two islands (drift, stances, pearls → blueprints); fisheries.
   - [ ] M3 juice and sound for the sea.
-- **P7 Syndicates**: optional co-op guilds for bigger content. Needs a server.
+- **P7 Syndicates**: optional co-op guilds for bigger content. Offline, with simulated members (syndicates.md).
+- **P7a Member AI**
+  - [ ] M1 member engine: a full settlement on `step()` in a Web Worker; utility-AI hand with personality traits, 4–12s cadence and breaks; seeded, saved, ticks only while you play.
+  - [ ] M2 one ally: their hall reached by swiping from the region; live miniature plinth; note-stones; needs board and favour both ways.
+- **P7b Syndicate + Great Works**
+  - [ ] M1 four members; the Works plinth with Span, Lighthouse, Observatory in 4 stages; contributions from anyone; scaffolding rises.
+  - [ ] M2 finished-work perks and relics; member favour shaping who helps whom.
+- **P7c Grand Exhibition**
+  - [ ] M1 two rival syndicates (1 Hz) building works and trading with the same cultures; rival halls through arches; Spy on a rival.
+  - [ ] M2 60-min seasons, scoring, the Grand Hall dais, bell and carved ranks; look and dust rewards.
+- **P7d Co-op**
+  - [ ] M1 allies lend and command squads on the tactical board.
+  - [ ] M2 import a friend's ledger code as a member (snapshot + AI hand).
 
 ## Open Questions  (only the human resolves)
 - Real title (human is still deciding).
@@ -181,7 +194,8 @@ the one they need.
 - [builder] P3 M1: the fold seal sits on the plinth's front face, which is below the bottom of the phone frame at the default tilted camera, so its crack and glow only show in the opening crane shot (tap radius is 50px but nothing visible to tap). Pinch-out and mouse wheel past full zoom-out also fold, so the move still works. → confirm, or give the seal a second home on the top rim (e.g. beside the sundial). Also: `settlements[]` and `active` are not split out yet (state keeps one settlement at the top level plus `scale`, `region{tiles,roads,store}`, `active:0`); the split lands with M2 when a second settlement exists. Region store drums are M2. Region view tap on an empty tile only hops its sheet and says UNFOUNDED. **Resolved (human): second seal on the top rim (M1b); settlements[] and empty-tile tap wait for M2.**
 - [builder] P3 M3: roads: tap an empty tile beside a road for a tablet with FOUND and ROAD (10 stone from the store); tap a built road for LIFT (full refund). Founding needs a tile next to a road; a settlement only sends goods and surplus to the store while its tile touches a road linked to home (spurs are drawn). Store stone only comes from settlement surplus (stock at cap), so roads are slow to afford early; consider a stone trickle or a lower cost. Adjacency is a flat +10% (not per neighbour): different charters = refinery rate, same charter = raw yield, shown as an ochre "+10%" strip. Re-seed: a lichen seal beside the fold seal inside a founded settlement, tap twice; it folds out, empties stock into the store and re-seeds from the home charter for 60s (tile is sheeted meanwhile). The centre-tile swap is hidden behind a limestone dust haze. Cultures are now one shared top-level state (save v10). → confirm or redirect. **Resolved (human): approved, plus a stone trickle: every road-linked settlement sends 1 stone from its own stock to the store every 10s (goes into M4). Flat adjacency and home-charter re-seed approved.**
 - [builder] P3 M4: the stone trickle includes the home settlement (every road-linked settlement, home counts) and takes 1 stone from its own stock every 10s, independent of the 10s surplus sweep. The Waystation plaque now leans upright toward the camera (the flat one was hidden by the plinth rim). Region camera pitch is 62 (was 74) so the map fills more of portrait. Store drum labels show the count only (no /need) so the letters could grow. → confirm or redirect. **Resolved (human): approved as built.**
-- [builder] P4b M1: SALT sits on its own plinth north of RIVER and HILLS on the forecourt (appears at arrival; tap the camp tile in the region to fold in and visit it). Trade pays the raw stock (grain, timber or stone) you hold least in the settlement's own stock (the region store has no grain). Salt drift is one track over all deliveries (25 / 50 / 100 units: salt pans, smokehouses, caravanserai); Garrison is refused for SALT, though its glyph still shows on the stance stone. Claims may fall on inner ring tiles next to the camp. The visit view is crowded by the neighbouring plinths. -> confirm or redirect.
+- [builder] P4b M1: SALT sits on its own plinth north of RIVER and HILLS on the forecourt (appears at arrival; tap the camp tile in the region to fold in and visit it). Trade pays the raw stock (grain, timber or stone) you hold least in the settlement's own stock (the region store has no grain). Salt drift is one track over all deliveries (25 / 50 / 100 units: salt pans, smokehouses, caravanserai); Garrison is refused for SALT, though its glyph still shows on the stance stone. Claims may fall on inner ring tiles next to the camp. The visit view is crowded by the neighbouring plinths. -> confirm or redirect. **Resolved (human): approved as built.**
+- [builder] P4b M2: caravans walk camp -> nearest road hex (cross-country, round home) -> home over linked roads, 3s per hex; a fight happens once, at the first road hex within 1 of a culture in Garrison stance (a culture on Trade/Teach/Spy/Patron lets them pass). Ties go to the garrison. Win: it walks back, +1 blueprint, the newest claim lifts. Lose: that hex is blocked 120s (a cart to a culture whose road runs through it waits; blocks on built roads only show) and the garrison dents 2 for 5 min. Unopposed: blocks the hex before home. Caravanserai (SALT stage 3) caravans never fight or block and pay 10 into whichever of timber/stone the store holds less. Spy on SALT shows the route as ochre dots and a NEXT plaque (strength, seconds). Visit-view spearmen are 60% larger with ochre shields. Save v15. -> confirm or redirect.
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
 - 2026-12-19 (P4a M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Stance stone, plaque,
