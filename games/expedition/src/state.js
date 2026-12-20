@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 21;
+export const VERSION = 22;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -30,7 +30,7 @@ export const CHARTERS = {
 export const CARVE_T = 30, RECARVE_T = 60, CHARTER_BONUS = 0.25, REFINE_T = 4, GOODS_CAP = 20;
 const freshExport = () => ({ charter: { kind: null, carving: null }, refinery: { on: false, good: null, prog: 0, goods: 0, made: 0 } });
 // P2 M2: two cultures on their own plinths; carts carry stock out and payment back; Waystations add carts (max 3).
-export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, hills: { label: 'HILLS', pays: ['stone'] }, salt: { label: 'SALT', pays: ['grain', 'timber', 'stone'] } };
+export const CULTURES = { river: { label: 'RIVER', pays: ['grain', 'timber'] }, hills: { label: 'HILLS', pays: ['stone'] }, salt: { label: 'SALT', pays: ['grain', 'timber', 'stone'] }, isle: { label: 'ISLE FOLK', pays: ['pearls'] } };
 export const BASE_CULTURES = ['river', 'hills'];
 export const CART_CAP = 10, CART_T = 12, MAX_CARTS = 3, WAYSTATION = { timber: 12, stone: 6 }, ROUTE_KEEP = 200;
 export const CARGOS = ['grain', 'timber', 'stone', 'goods', 'ore'], ORDER_CARGOS = ['grain', 'timber', 'stone', 'goods'];
@@ -68,7 +68,7 @@ export const homeCharter = s => { const h = s.active === 0 ? s : (s.settlements 
 export const upgradeList = s => { const k = homeCharter(s) || 'granary'; return [...Object.keys(UPGRADES).filter(id => UPGRADES[id].charter === k), 'surveyor']; };
 export const canBuyUp = (s, id) => { const u = UPGRADES[id]; return !!u && !hasUp(s, id) && (s.blueprints || 0) >= u.cost && (id === 'surveyor' || u.charter === homeCharter(s)); };
 export const cartT = (s, cid) => (hasUp(s, 'wheelwright') ? 9 : CART_T) - (hasPerk(s.cultures.find(c => c.id === cid), 'shipwrights') ? 2 : 0);
-export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && !(cid === 'salt' && to === 'garrison') && stanceOf(cu) !== to && !cu.reform; };
+export const canStance = (s, cid, to) => { const cu = s.cultures.find(c => c.id === cid); return !!s.folded && !!cu && STANCE_LIVE.includes(to) && !((cid === 'salt' || cid === 'isle') && to === 'garrison') && stanceOf(cu) !== to && !cu.reform; };
 export const stageOf = (track, v) => Math.min(STAGES[track].length, DRIFT_AT.filter(a => v >= a).length);
 const genOrder = s => { const opts = ORDER_CARGOS; return { cargo: opts[Math.floor(nextRng(s) * opts.length)], qty: 5 + Math.floor(nextRng(s) * 11) }; };
 const nextRng = s => { s.rng = (s.rng * 16807) % 2147483647; return s.rng / 2147483647; };
@@ -182,7 +182,31 @@ export function canTunnel(s, q, r) {
 // P6b Sea: once any settlement has explored SEA_NEED hexes below, the gallery floods (once). A ring of 24 sea hexes surrounds the region table;
 // outer tiles with an open east or west edge become coastal and get quays. A harbour on a founded coastal tile adds a ship.
 export const SEA_NEED = 10, SEA_HEXES = 24, HARBOUR = { timber: 30, stone: 20 }, MAX_HARBOURS = 2, SHIP_CAP = 25, SHIP_T = 30;
-export const freshSea = () => ({ on: false, t0: null, harbours: [], ships: [], isles: null });
+export const freshSea = () => ({ on: false, t0: null, harbours: [], ships: [], isles: null, pearls: 0, fisheries: [] });
+// P6b M2: two islands in the ring (sea hexes 6 and 18, the centre of the south and north runs) hold the Isle folk. Ships carry 25 units from the region store, 30s each way, and bring back pearls (5 = 1 blueprint).
+// A fishery stands on a free sea hex beside a harbour's mooring and adds 1 grain to the store every 6s.
+export const SEA_A = 20.0, SEA_B = 25.8, SEA_TW = 14.95, ISLE_IDX = [6, 18], FISHERY = { timber: 20 }, MAX_FISHERIES = 4, FISH_T = 6, FISH_CAP = 60, PEARL_DIV = 10, PEARLS_PER_BP = 5, STORE_SHIP = ['grain', 'timber', 'stone', 'goods', 'ore'];
+export const ISLE_STAGES = ['rope walks', 'pearl beds', 'lantern pier'];
+let ringCache = null;
+export function seaRing() { if (ringCache) return ringCache;
+  const raw = [], N = 480; for (let i = 0; i <= N; i++) { const th = i / N * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th); raw.push([SEA_A * Math.sign(c) * Math.pow(Math.abs(c), .5), SEA_B * Math.sign(sn) * Math.pow(Math.abs(sn), .5)]); }
+  const cum = [0]; for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+  const out = []; let j = 0; for (let k = 0; k < SEA_HEXES; k++) { const d = cum[cum.length - 1] * k / SEA_HEXES; while (j < raw.length - 2 && cum[j + 1] < d) j++; const u = (d - cum[j]) / ((cum[j + 1] - cum[j]) || 1); out.push({ x: raw[j][0] + (raw[j + 1][0] - raw[j][0]) * u, z: raw[j][1] + (raw[j + 1][1] - raw[j][1]) * u }); }
+  return (ringCache = out); }
+export const nearRing = (x, z) => { const R = seaRing(); let bi = 0, bd = 1e9; R.forEach((p, i) => { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; bi = i; } }); return bi; };
+export const harbourRing = (q, r) => nearRing(coastDir(q, r) * SEA_TW, 4.5 * r); // the sea hex a harbour's ship moors at
+export const isleCulture = s => s.cultures.find(c => c.id === 'isle');
+export const fisheryAt = (s, i) => !!s.sea && (s.sea.fisheries || []).find(f => f.i === i);
+export function fisherySites(s) { if (!s.sea || !s.sea.on) return []; const moor = s.sea.harbours.map(h => harbourRing(h.q, h.r)), out = [];
+  for (const m of moor) for (const k of [-1, 1]) { const i = (m + k + SEA_HEXES) % SEA_HEXES; if (!moor.includes(i) && !ISLE_IDX.includes(i) && !out.includes(i)) out.push(i); }
+  return out; }
+export const fisheryOk = s => Object.entries(FISHERY).every(([k, v]) => (s.region.store[k] || 0) >= v);
+export const canFish = (s, i) => s.scale === 'region' && fisherySites(s).includes(i) && !fisheryAt(s, i) && (s.sea.fisheries || []).length < MAX_FISHERIES && fisheryOk(s);
+export const shipIdle = s => s.sea && s.sea.ships.find(x => x.ph === 'idle');
+// why a sailing cannot start (null = it can)
+export const sailBlock = (s, cargo) => !s.sea || !s.sea.on || !s.sea.isles ? 'NO ISLE FOLK YET' : !s.sea.ships.length ? 'BUILD A HARBOUR FIRST' : !shipIdle(s) ? 'SHIPS ARE AT SEA' : !(s.region.store[cargo] > 0) ? 'THE STORE HAS NO ' + cargo.toUpperCase() : null;
+export const canSail = (s, cargo) => s.scale === 'region' && STORE_SHIP.includes(cargo) && !sailBlock(s, cargo);
+export const pearlAmt = (cu, cargo, n, pm) => payMult(cu) === 0 ? 0 : Math.max(1, Math.round(unitValue(cargo, n) * pm * payMult(cu) / PEARL_DIV));
 const seaReady = s => [s, ...(s.settlements || [])].some(o => o && o.below && o.below.lit && o.below.lit.length - 1 >= SEA_NEED);
 
 // P3 First Fold: a matured settlement folds into the centre of a 19-hex region; culture routes become roads.
@@ -213,7 +237,7 @@ export const harbourAt = (s, q, r) => !!s.sea && s.sea.harbours.find(h => h.q ==
 export const harbourOk = s => Object.entries(HARBOUR).every(([k, v]) => (s.region.store[k] || 0) >= v);
 export function canHarbour(s, q, r) { const t = s.region.tiles.find(x => x.q === q && x.r === r);
   return !!t && s.scale === 'region' && isCoastal(s, q, r) && t.sid != null && t.sid > 0 && t.reseed == null && !harbourAt(s, q, r) && s.sea.harbours.length < MAX_HARBOURS && harbourOk(s); }
-const freshRegion = () => ({ tiles: regionTiles(), roads: [], built: [], store: { goods: 0, timber: 0, stone: 0, ore: 0 }, xfer: 0 });
+const freshRegion = () => ({ tiles: regionTiles(), roads: [], built: [], store: { goods: 0, timber: 0, stone: 0, ore: 0, grain: 0 }, xfer: 0 });
 export const roadPathTo = cid => { const to = CULT_AT[cid], path = [{ q: 0, r: 0 }]; while (dist(path[path.length - 1], to) > 0) path.push(stepToward(path[path.length - 1], to)); return path; };
 function syncRoads(s) { if (s.active !== 0) return; s.region.roads = BASE_CULTURES.map(cid => ({ cid, path: roadPathTo(cid), level: roadLevel(s.routes.filter(r => r.to === cid).length, hasUp(s, 'paving') ? 2 : 1) })); }
 const mkVillager = id => ({ id, at: { q: 0, r: 0 }, next: null, target: null, task: 'idle',
@@ -331,6 +355,7 @@ export function deserialize(str) {
       fix(s); for (const o of s.settlements || []) fix(o); if (s.region && s.region.store) s.region.store.ore = s.region.store.ore || 0;
       for (const c of s.cultures || []) { c.tracks.metal = c.tracks.metal || 0; c.stages.metal = c.stages.metal || 0; } }
     if (s.version < 21) s.sea = freshSea();
+    if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
@@ -356,7 +381,7 @@ export const canCarve = (s, kind) => s.hall.level >= 2 && (kind !== 'smith' || !
 export const cargoAvail = (s, c) => c === 'goods' ? (s.refinery.on ? s.refinery.goods : 0) : s.stock[c] || 0;
 export const cargoRes = (s, c) => c === 'goods' ? (s.charter.kind ? CHARTERS[s.charter.kind].res : s.refinery.good && CHARTERS[s.refinery.good].res) : c;
 export const idleCart = s => s.carts.find(c => c.ph === 'idle');
-export const canShip = (s, cid, c) => !!CULTURES[cid] && s.cultures.some(x => x.id === cid) && CARGOS.includes(c) && !!idleCart(s) && cargoAvail(s, c) > 0;
+export const canShip = (s, cid, c) => !!CULTURES[cid] && cid !== 'isle' && s.cultures.some(x => x.id === cid) && CARGOS.includes(c) && !!idleCart(s) && cargoAvail(s, c) > 0;
 export const canWaystation = s => s.carts.length < maxCarts(s) && costOk(s, WAYSTATION);
 export const payRes = (s, cid) => { if (cid === 'salt') return ['grain', 'timber', 'stone'].reduce((a, b) => (s.stock[b] < s.stock[a] ? b : a)); // salt pays the raw stock you hold least
   const p = CULTURES[cid].pays; return p.length === 1 ? p[0] : (s.stock.timber < s.stock.grain ? 'timber' : 'grain'); }; // river pays whichever you hold less of
@@ -506,6 +531,24 @@ function autoCommand(s) {
     march(s); }
 }
 
+// a delivery reaches its culture (cart or ship): drift, then what the stance earns, then any order it fills. Ships pay pearls, a tenth of a cart's coin.
+function deliver(s, c, cu, div = 1) {
+  const tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty * (stanceOf(cu) === 'patron' ? PATRON_DRIFT : 1);
+  if (cu && stanceOf(cu) === 'teach') { s.teachAcc = (s.teachAcc || 0) + unitValue(c.cargo, c.qty); while (s.teachAcc >= BP_EVERY) { s.teachAcc -= BP_EVERY; s.blueprints = (s.blueprints || 0) + 1; } }
+  if (cu && stanceOf(cu) === 'garrison' && c.res === 'grain') { (cu.fed = cu.fed || []).push({ t: s.time, n: c.qty }); cu.garrison = garrisonOf(s, cu); }
+  if (cu && stanceOf(cu) === 'spy') { s.spyCount = (s.spyCount || 0) + 1; const st = STEAL[cu.id]; if (st && s.spyCount % SPY_EVERY === 0 && !cu.stolen.includes(st.id)) cu.stolen.push(st.id); }
+  if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { let b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS * (hasPerk(cu, 'market') ? 1.25 : 1) * payMult(cu)); if (div > 1 && b > 0) b = Math.max(1, Math.round(b / div)); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } }
+}
+// P6b M2 ships: 30s out to the Isle folk, 30s back with pearls. Fisheries add grain to the store.
+function seaTick(s, dt) {
+  const S = s.sea; if (!S.isles) S.isles = ISLE_IDX.map((idx, id) => ({ id, idx })); if (!s.cultures.some(x => x.id === 'isle')) s.cultures.push(mkCulture('isle'));
+  if (S.pearls == null) S.pearls = 0; if (!S.fisheries) S.fisheries = []; if (s.region.store.grain == null) s.region.store.grain = 0;
+  for (const sh of S.ships) if (sh.ph !== 'idle') { sh.t += dt;
+    if (sh.ph === 'out' && sh.t >= SHIP_T) { sh.ph = 'back'; sh.t = 0; deliver(s, sh, s.cultures.find(x => x.id === 'isle'), PEARL_DIV); }
+    else if (sh.ph === 'back' && sh.t >= SHIP_T) { S.pearls += sh.pay.n; S.last = { n: sh.pay.n, bonus: sh.pay.bonus, t: s.time, id: sh.id }; Object.assign(sh, { ph: 'idle', t: 0, cargo: null, qty: 0, pay: null, res: null, isle: null }); } }
+  for (const f of S.fisheries) { f.acc = (f.acc || 0) + dt; while (f.acc >= FISH_T) { f.acc -= FISH_T; s.region.store.grain = Math.min(FISH_CAP, (s.region.store.grain || 0) + 1); f.made = (f.made || 0) + 1; } }
+}
+
 export function step(state, action) {
   const s = JSON.parse(JSON.stringify(state));
   if (action.type === 'assign') {
@@ -572,6 +615,20 @@ export function step(state, action) {
     if (!canHarbour(s, action.q, action.r)) return s;
     for (const [k, c] of Object.entries(HARBOUR)) s.region.store[k] -= c;
     const id = (s.sea.ships.reduce((a, x) => Math.max(a, x.id), 0)) + 1; s.sea.harbours.push({ q: action.q, r: action.r, t: s.time }); s.sea.ships.push({ id, q: action.q, r: action.r, ph: 'idle', cap: SHIP_CAP });
+  } else if (action.type === 'sail') { // a ship takes up to 25 units from the store to an isle
+    if (!canSail(s, action.cargo)) return s;
+    const sh = shipIdle(s), cu = isleCulture(s), n = Math.min(SHIP_CAP, s.region.store[action.cargo]), pm = priceOf(cu, action.cargo), res = action.cargo === 'goods' ? (cargoRes(s, 'goods') || 'grain') : action.cargo;
+    s.region.store[action.cargo] -= n; cu.price[action.cargo] = Math.max(PRICE_FLOOR, Math.round((pm - PRICE_CUT) * 100) / 100);
+    Object.assign(sh, { ph: 'out', t: 0, cargo: action.cargo, qty: n, res, isle: action.isle || 0, pay: { res: 'pearls', n: pearlAmt(cu, action.cargo, n, pm), bonus: 0 }, t0: s.time });
+  } else if (action.type === 'pearls') { // 5 pearls buy a blueprint
+    if (!s.sea || (s.sea.pearls || 0) < PEARLS_PER_BP) return s;
+    s.sea.pearls -= PEARLS_PER_BP; s.blueprints = (s.blueprints || 0) + 1;
+  } else if (action.type === 'fishery') {
+    if (!canFish(s, action.i)) return s;
+    for (const [k, c] of Object.entries(FISHERY)) s.region.store[k] -= c; s.sea.fisheries.push({ i: action.i, acc: 0, made: 0, t: s.time });
+  } else if (action.type === 'unfish') { // lift it again: full refund
+    const f = fisheryAt(s, action.i); if (!f || s.scale !== 'region') return s;
+    s.sea.fisheries = s.sea.fisheries.filter(x => x.i !== action.i); for (const [k, c] of Object.entries(FISHERY)) s.region.store[k] += c;
   } else if (action.type === 'stance') { // Reform: the culture grinds to a new stance over 60s; the old one holds until then
     if (!canStance(s, action.cid, action.to)) return s;
     s.cultures.find(c => c.id === action.cid).reform = { to: action.to, t: 0 };
@@ -661,11 +718,12 @@ export function step(state, action) {
     if (!s.inner && s.folded) saltTick(s, dt);
     if (!s.inner) expTick(s, dt);
     if (!s.inner && s.sea && !s.sea.on && seaReady(s)) { s.sea.on = true; s.sea.t0 = s.time; } // the flood, once
+    if (!s.inner && s.sea && s.sea.on) seaTick(s, dt);
     if (!s.inner) for (const cu of s.cultures) {
       for (const k of Object.keys(cu.price)) { cu.price[k] = Math.min(1, Math.round((cu.price[k] + PRICE_REC * dt) * 10000) / 10000); if (cu.price[k] >= 1) delete cu.price[k]; }
       if (cu.tracks.metal == null) { cu.tracks.metal = 0; cu.stages.metal = 0; }
       for (const t of ['food', 'wood', 'stone', 'metal']) { cu.tracks[t] = Math.max(0, cu.tracks[t] - DRIFT_DECAY * dt); cu.stages[t] = stageOf(t, cu.tracks[t]); }
-      if (cu.id === 'salt') { const ss = stageOf('food', cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal); cu.stages = { food: ss, wood: 0, stone: 0, metal: 0 }; } // salt pans, smokehouses, caravanserai: one drift over all tracks
+      if (cu.id === 'salt' || cu.id === 'isle') { const ss = stageOf('food', cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal); cu.stages = { food: ss, wood: 0, stone: 0, metal: 0 }; } // salt pans, smokehouses, caravanserai: one drift over all tracks
       cu.stage = cu.stages.food + cu.stages.wood + cu.stages.stone + (cu.stages.metal || 0);
       if (!cu.perks) Object.assign(cu, { stance: 'trade', reform: null, perks: [] }); if (!cu.stolen) cu.stolen = []; if (!cu.queue) cu.queue = []; while (cu.queue.length < FORESIGHT) cu.queue.push(genOrder(s));
       cu.fed = (cu.fed || []).filter(f => s.time - f.t < GARRISON_WINDOW); if (cu.dents) cu.dents = cu.dents.filter(t => s.time - t < GARRISON_WINDOW); cu.garrison = garrisonOf(s, cu);
@@ -680,11 +738,7 @@ export function step(state, action) {
       if (isBlocked(s, c.to)) continue; // a felled log: the cart waits
       c.t += dt;
       const ct = cartT(s, c.to);
-      if (c.t >= ct && c.ph === 'out') { c.ph = 'back'; c.t = 0; const cu = s.cultures.find(x => x.id === c.to), tr = TRACK[c.res]; if (cu && tr) cu.tracks[tr] += c.qty * (stanceOf(cu) === 'patron' ? PATRON_DRIFT : 1);
-        if (cu && stanceOf(cu) === 'teach') { s.teachAcc = (s.teachAcc || 0) + unitValue(c.cargo, c.qty); while (s.teachAcc >= BP_EVERY) { s.teachAcc -= BP_EVERY; s.blueprints = (s.blueprints || 0) + 1; } }
-        if (cu && stanceOf(cu) === 'garrison' && c.res === 'grain') { (cu.fed = cu.fed || []).push({ t: s.time, n: c.qty }); cu.garrison = garrisonOf(s, cu); }
-        if (cu && stanceOf(cu) === 'spy') { s.spyCount = (s.spyCount || 0) + 1; const st = STEAL[cu.id]; if (st && s.spyCount % SPY_EVERY === 0 && !cu.stolen.includes(st.id)) cu.stolen.push(st.id); }
-        if (cu && cu.order && !cu.order.done && cu.order.cargo === c.cargo) { cu.order.got += c.qty; if (cu.order.got >= cu.order.qty) { const b = Math.ceil(unitValue(c.cargo, cu.order.qty) * ORDER_BONUS * (hasPerk(cu, 'market') ? 1.25 : 1) * payMult(cu)); c.pay.n += b; c.pay.bonus = b; cu.order.done = ORDER_DONE_T; cu.bow = { kind: 'filled', t: s.time }; } } }
+      if (c.t >= ct && c.ph === 'out') { c.ph = 'back'; c.t = 0; deliver(s, c, s.cultures.find(x => x.id === c.to)); }
       else if (c.t >= ct) {
         add(s, c.pay.res, c.pay.n); s.routes.push({ id: c.id, to: c.to, cargo: c.cargo, qty: c.qty, pay: c.pay, t0: c.t0, t1: s.time }); if (s.routes.length > ROUTE_KEEP) s.routes.shift(); if (s.region && s.region.roads.length) syncRoads(s);
         Object.assign(c, mkCart(c.id));
