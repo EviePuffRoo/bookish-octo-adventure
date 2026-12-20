@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: all Roadmap phases built. Deferred polish: P4a M4 built; building P4b M3 (juice and sound for the rival).
+Status: all Roadmap phases built. Deferred polish: P4a M4, P4b M3 built; building P4c M3 (juice and sound for the board).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -136,7 +136,7 @@ the one they need.
 - **P4b Rival**: Salt Caravans contest tiles and stall roads; fights auto-resolve against garrisons (rival.md).
   - [x] M1 arrival after 10 min post-fold; camp on an outer tile; claims every 4 min (max 4) with pennants, blocking found/road; SALT as a third culture with tracks and Trade/Teach/Spy/Patron stances; save migration.
   - [x] M2 caravans every 90s along roads; fights against garrisons with the tally stone; road blocks with log and sand-glass; Spy shows the next caravan; caravanserai turns them into traders. Plus: spearmen read clearly (P4a M3 note).
-  - [ ] M3 juice and sound for the rival.
+  - [x] M3 juice and sound for the rival.
 - **P4c Command**: take command of a caravan fight on a 7-hex tactical board (command.md).
   - [x] M1 TAKE COMMAND stone (8s); the board slab rises, camera dives; squads and mule trains placed; move and brace with chalk rings; MARCH stone and turn tally.
   - [x] M2 clashes with the tally stone, terrain and brace modifiers, routing, win/lose at 6 turns, AUTO stone; a mid-fight save auto-resolves on load.

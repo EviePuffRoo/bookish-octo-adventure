@@ -92,5 +92,15 @@ export const sfx = {
   grind2() { noise(1.4, 240, .7, .16); tone(62, 1.3, 'triangle', .16, 0, 44); },
   settle(k) { tone(75, .45, 'triangle', .34, 0, 42); noise(.2, 500, .8, .16); this.face(k); [330, 440].forEach((f, i) => tone(f, .8, 'sine', .06, .15 + i * .1)); },
   chisel() { noise(.05, 2800, 2, .09); tone(520, .06, 'triangle', .05, 0, 300); },
+  // P4b M3: the rival. Horn and bells for the camp, a pennant snap for claims, hooves, the tally stone clash, a log thud for blocks
+  saltCamp() { tone(98, 1.6, 'sawtooth', .07, 0, 90); tone(147, 1.4, 'triangle', .08, .05, 140); [784, 988, 1175].forEach((f, i) => tone(f, .9, 'sine', .05, .5 + i * .18)); noise(.5, 1800, .5, .05, .1); },
+  saltClaim() { noise(.07, 2600, 1.2, .12); tone(160, .14, 'triangle', .22, .05, 90); noise(.18, 3400, .8, .05, .1); },
+  horn() { tone(110, .7, 'sawtooth', .06, 0, 100); tone(165, .6, 'triangle', .07, .02, 150); },
+  hoof() { tone(190, .05, 'triangle', .07, 0, 120); noise(.03, 900, 1.2, .06); tone(160, .05, 'triangle', .05, .11, 110); },
+  clash() { tone(95, .22, 'triangle', .3, 0, 55); noise(.1, 1500, 1.2, .16); tone(120, .2, 'triangle', .26, .16, 60); noise(.14, 2400, 1.5, .1, .17); noise(.4, 700, .8, .06, .3); },
+  held() { tone(196, .3, 'triangle', .16, 0, 160); [392, 523, 659, 784].forEach((f, i) => tone(f, .7, 'sine', .09, .12 + i * .1)); },
+  broke() { tone(130, .5, 'triangle', .22, 0, 70); noise(.3, 500, .7, .14); tone(247, .7, 'sine', .07, .15, 165); },
+  logdrop() { tone(80, .25, 'triangle', .38, 0, 45); noise(.16, 450, .7, .22); tone(70, .2, 'triangle', .18, .22, 48); noise(.08, 1200, 1, .08, .22); },
+  traders() { [1175, 1568, 1760].forEach((f, i) => tone(f, .5, 'sine', .06, i * .1)); tone(180, .3, 'triangle', .08); noise(.04, 4500, 3, .05, .05); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
 };
