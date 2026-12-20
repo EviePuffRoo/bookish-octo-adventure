@@ -77,9 +77,10 @@ function applyCam(c) {
 // signature moment: start level with the carved title, crane up as the sun rises
 const INTRO = 5.4;
 const from = { sun: 4 }, lastCult = (state.routes && state.routes.length ? state.routes[state.routes.length - 1].to : null) || 'river';
-const introRig = u => { // glide home along the last culture's chalk line, then crest the plinth over the title
-  const a = easeInOut(clamp(u / .72, 0, 1)), b = easeInOut(clamp((u - .5) / .5, 0, 1)), p = world.routePoint(lastCult, 1 - a), lift = Math.sin(clamp(u / .72, 0, 1) * Math.PI) * .25;
-  const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 40 + a * 4, dist: cam.dist * .78 };
+const introRig = u => { // open level with the carved title, crane up and back along the chalk line, then settle home
+  const a = easeInOut(clamp((u - .1) / .5, 0, 1)), b = easeInOut(clamp((u - .52) / .48, 0, 1)), m = world.routePoint(lastCult, .5), lift = Math.sin(clamp((u - .1) / .5, 0, 1) * Math.PI) * .3;
+  const T = { x: 0, y: .35, z: world.zFront - .3, pitch: 18 + u * 8, dist: cam.dist * .66 }, M = { x: m.x * .4, y: .45 + lift, z: m.z + 3.5, pitch: 46, dist: cam.dist * .8 };
+  const A = { x: T.x + (M.x - T.x) * a, y: T.y + (M.y - T.y) * a, z: T.z + (M.z - T.z) * a, pitch: T.pitch + (M.pitch - T.pitch) * a, dist: T.dist + (M.dist - T.dist) * a };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
 let drSel = null, drOpen = false, drU = 0, dgSeen = null, litN = -1;

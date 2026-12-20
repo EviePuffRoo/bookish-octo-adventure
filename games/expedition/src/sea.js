@@ -117,10 +117,27 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   const fishTab = new THREE.Sprite(new THREE.SpriteMaterial({ map: fishTx, fog: false, depthTest: false, transparent: true })); fishTab.renderOrder = 12; fishTab.visible = false; reg.add(fishTab);
   const IS_STANCES = ['trade', 'teach', 'spy', 'patron'], STANCE_NOTE = { trade: 'FULL PEARLS', teach: 'NO PEARLS · SCROLLS', spy: 'HALF PEARLS', patron: 'HALF PEARLS · DRIFT x2' }, CARGO_LABEL = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE', goods: 'GOODS', ore: 'ORE' };
   let IB = [], isleSig = '', fishSig = '', selIsle = null, selFish = null, isleT = -9, fishT = -9, isleShake = -9;
+  // carved plaque: a chamfered dressed-stone slab with a chiselled double border and iron studs, and sunk niches for its buttons (no rounded cards)
+  const chamfer = (g, x, y, w, h, c) => { g.beginPath(); g.moveTo(x + c, y); g.lineTo(x + w - c, y); g.lineTo(x + w, y + c); g.lineTo(x + w, y + h - c); g.lineTo(x + w - c, y + h); g.lineTo(x + c, y + h); g.lineTo(x, y + h - c); g.lineTo(x, y + c); g.closePath(); };
+  function plaque(g, x, y, w, h) {
+    g.save(); g.fillStyle = 'rgba(40,28,18,.55)'; chamfer(g, x + 5, y + 10, w - 4, h - 4, 26); g.fill(); g.restore();
+    g.save(); g.fillStyle = '#d3c6a7'; chamfer(g, x, y, w - 8, h - 10, 26); g.fill(); g.clip();
+    let n = 11; const rn = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 520; i++) { g.fillStyle = i % 2 ? `rgba(255,248,230,${.05 + rn() * .1})` : `rgba(91,70,50,${.04 + rn() * .1})`; g.fillRect(x + rn() * w, y + rn() * h, 2 + rn() * 9, 1.5 + rn() * 2); }
+    g.restore();
+    g.lineWidth = 7; g.strokeStyle = 'rgba(60,44,30,.92)'; chamfer(g, x, y, w - 8, h - 10, 26); g.stroke();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(255,250,235,.85)'; chamfer(g, x + 5, y + 5, w - 18, h - 20, 20); g.stroke();
+    g.lineWidth = 5; g.strokeStyle = 'rgba(60,44,30,.7)'; chamfer(g, x + 12, y + 12, w - 32, h - 34, 12); g.stroke();
+    for (const [px, py] of [[x + 22, y + 22], [x + w - 38, y + 22], [x + 22, y + h - 40], [x + w - 38, y + h - 40]]) { g.fillStyle = 'rgba(40,28,18,.8)'; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(200,150,62,.9)'; g.beginPath(); g.arc(px - 1, py - 1, 6, 0, 7); g.fill(); } }
+  function niche(g, x, y, w, h, glow) {
+    g.save(); g.fillStyle = glow ? '#cdbd96' : '#bdb092'; g.fillRect(x, y, w, h); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = 'rgba(40,28,18,.38)'; g.fillRect(x, y, w, 8); g.fillRect(x, y, 8, h); g.fillStyle = 'rgba(255,250,235,.7)'; g.fillRect(x, y + h - 5, w, 5); g.fillRect(x + w - 5, y, 5, h); g.restore();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(60,44,30,.85)'; g.strokeRect(x, y, w, h);
+    if (glow) { g.lineWidth = 6; g.strokeStyle = PAL.ochre; g.strokeRect(x + 7, y + 7, w - 14, h - 14); } }
   function drawIsle(s) { const g = isleC.getContext('2d'), cu = isleCulture(s), st = s.region.store, S = s.sea, n = (S.pearls || 0) | 0, sg = cu.stages.food, tot = cu.tracks.food + cu.tracks.wood + cu.tracks.stone + cu.tracks.metal;
-    IB = []; g.clearRect(0, 0, 768, 720); slabCard(g, 8, 8, 752, 704, 34, true);
+    IB = []; g.clearRect(0, 0, 768, 720); plaque(g, 4, 4, 760, 712);
     engrave(g, 'ISLE FOLK', 384, 62, 84); engrave(g, (sg ? ISLE_STAGES[sg - 1].toUpperCase() + ' · ' : 'NO DRIFT YET · ') + Math.floor(tot) + (sg < 3 ? ' OF ' + DRIFT_AT[sg] : ''), 384, 122, 38, FONT_NUM, '700 ');
-    const btn = (k, x, y, w, h, glow, lines, extra) => { slabCard(g, x, y, w, h, 22, glow); g.globalAlpha = glow ? 1 : .72; for (const [txt, yy, size, fam, wt] of lines) engrave(g, txt, x + w / 2, y + yy, size, fam, wt); g.globalAlpha = 1; IB.push({ k, x, y, w, h, ...extra }); };
+    const btn = (k, x, y, w, h, glow, lines, extra) => { niche(g, x, y, w, h, glow); g.globalAlpha = glow ? 1 : .72; for (const [txt, yy, size, fam, wt] of lines) engrave(g, txt, x + w / 2, y + yy, size, fam, wt); g.globalAlpha = 1; IB.push({ k, x, y, w, h, ...extra }); };
     btn('pearls', 24, 150, 720, 96, n >= PEARLS_PER_BP, [['PEARLS ' + n + '  ·  ' + PEARLS_PER_BP + ' BUY A BLUEPRINT', 48, 44, FONT_NUM, '700 ']]);
     engrave(g, 'SHIP A CARGO · ' + shipCap(s) + ' UNITS · ' + SHIP_T + 's', 384, 276, 36, FONT_NUM, '700 ');
     const list = STORE_SHIP.filter(c => c !== 'ore' || s.oreSeen || (st.ore || 0) > 0), cw = Math.floor(720 / list.length) - 6;

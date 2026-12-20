@@ -217,9 +217,9 @@ export function createWorld(canvas, state) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0006;
   const SUNCOL = col('#ffd9a0'), DUSKCOL = col('#ff9a5a'), tmpC = new THREE.Color();
-  let sunElev = SUN_ELEV, dusk = 0, night = 0; const NIGHTCOL = col('#38434d');
+  let sunElev = SUN_ELEV, dusk = 0, night = 0, sunDrift = 0, sunBob = 0; const NIGHTCOL = col('#38434d');
   const applySun = () => {
-    const e = (sunElev + (4 - sunElev) * dusk) * Math.PI / 180, a = 235 * Math.PI / 180;
+    const e = (sunElev + sunBob + (4 - sunElev) * dusk) * Math.PI / 180, a = (235 + sunDrift) * Math.PI / 180;
     sun.position.set(focusX + Math.cos(e) * Math.sin(a) * 35, Math.sin(e) * 35, focusZ + Math.cos(e) * Math.cos(a) * 35);
     sun.color.copy(SUNCOL).lerp(DUSKCOL, dusk); sun.intensity = 2.6 - dusk * 1.5; hemi.intensity = .75 - dusk * .35;
     realScene.background.set(BG).lerp(tmpC.set('#8d7f68'), dusk).lerp(NIGHTCOL, night); realScene.fog.color.copy(realScene.background);
@@ -1054,6 +1054,14 @@ export function createWorld(canvas, state) {
   const hintVill = new THREE.Mesh(new THREE.RingGeometry(.32, .42, 20), new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, side: THREE.DoubleSide, fog: false, depthTest: false }));
   hintVill.rotation.x = -Math.PI / 2; hintVill.renderOrder = 8; hintVill.visible = false; scene.add(hintVill);
 
+  // idle life: hearth smoke curling off the Hall roof, and a sun that drifts slowly through the day
+  const hearth = []; { const hp = hexPos(0, 0); for (let i = 0; i < 7; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(.15, 8, 6), new THREE.MeshStandardMaterial({ color: '#e4dccb', transparent: true, roughness: 1, depthWrite: false })); p.castShadow = false; p.userData.ph = i / 7; scene.add(p); hearth.push(p); } hearth.base = V3(hp.x + .5, TOP + 1.9, hp.z - .35); }
+  function idleLife(s, t) {
+    const on = !s.paused && foldF < .2 && visitE < .5;
+    hearth.forEach(p => { const ph = (p.userData.ph + t * .11) % 1, o = on ? (1 - ph) * .5 * Math.min(1, ph * 6) : 0, sw = Math.sin(t * .7 + ph * 5) * .05 + ph * .5;
+      p.visible = o > .02; p.position.set(hearth.base.x + sw + ph * .35, hearth.base.y + ph * 1.7, hearth.base.z + Math.cos(ph * 6 + p.userData.ph * 9) * .06); p.scale.setScalar(.5 + ph * 1.7); p.material.opacity = o; });
+    const d = Math.sin(t * .055) * 10, b = Math.sin(t * .035 + 1) * 1.6; if (Math.abs(d - sunDrift) > .01 || Math.abs(b - sunBob) > .01) { sunDrift = d; sunBob = b; applySun(); }
+  }
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length); vill.forEach((m, i) => { const on = i < s.villagers.length; if (!on) { m.visible = false; m.userData.gone = true; flags[i].visible = false; } else if (m.userData.gone) { m.userData.gone = false; m.visible = true; } });
     for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .22 * e); } u.plab.visible = e > .5; }
@@ -1214,7 +1222,7 @@ export function createWorld(canvas, state) {
           wander = Math.cos(ph) > 0 ? Math.PI / 2 : -Math.PI / 2; bob = Math.abs(Math.sin(t * 8 + i)) * .06;
         } else {
           x += Math.cos(a2) * r0; z += Math.sin(a2) * r0 + (atHall ? .2 : 0);
-          if (idle) { const da = Math.cos(t * .33 + i * 1.7); if (Math.abs(da) > .25) { wander = Math.atan2(-Math.sin(a2) * Math.sign(da), Math.cos(a2) * Math.sign(da)); bob = Math.abs(Math.sin(t * 4.2 + i)) * .035; } }
+          if (idle) { const sw = Math.sin(t * .42 + i * 1.9), da = Math.cos(t * .42 + i * 1.9); x += -Math.sin(a2) * sw * .36; z += Math.cos(a2) * sw * .36; if (Math.abs(da) > .2) { wander = Math.atan2(-Math.sin(a2) * Math.sign(da), Math.cos(a2) * Math.sign(da)); bob = Math.abs(Math.sin(t * 5.2 + i)) * .045; } }
         }
       }
       const tgt = v.target ? hexPos(v.target.q, v.target.r) : null;
@@ -1287,7 +1295,7 @@ export function createWorld(canvas, state) {
     foldF = ui.fold || 0; const ripe = !!ui.mature; if (ripe !== sealRipe) { sealRipe = ripe; sealFace.userData.redraw(ripe); seal2Face.userData.redraw(ripe); if (ripe && synced) onEvent('seal'); }
     { const tp = t - sealTapT, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; sealMat.emissiveIntensity = ripe ? .5 + .35 * Math.sin(t * 2.4) + hop * .6 : hop * .3; const sk = 1 + hop * .14 + (ripe ? .03 * Math.sin(t * 2.4) : 0); sealG.scale.setScalar(sk); seal2.scale.setScalar(1.45 * sk); }
     { const on = !!ui.reseedable, tp = t - seal3Tap, hop = tp >= 0 && tp < .4 ? Math.sin(tp / .4 * Math.PI) : 0; seal3.visible = seal3Lab.visible = on; seal3.scale.setScalar(1.45 * (1 + hop * .16)); seal3Face.rotation.z = (ui.reseedArmed ? t * 1.6 : 0) + hop * 1.2; seal3Mat.emissiveIntensity = ui.reseedArmed ? .5 + .3 * Math.sin(t * 6) : .15 + hop * .5; }
-    visitE = ui.visit ? ui.visit.e : 0; visitK = ui.visit ? ui.visit.id : null; syncTrade(s, dt, t); syncStances(s, dt, t, ui); syncBlueprints(s, dt, t, ui);
+    idleLife(s, t); visitE = ui.visit ? ui.visit.e : 0; visitK = ui.visit ? ui.visit.id : null; syncTrade(s, dt, t); syncStances(s, dt, t, ui); syncBlueprints(s, dt, t, ui);
     ledgerLabel.visible = lo < .05; book.userData.open = lo; synced = true;
   }
 

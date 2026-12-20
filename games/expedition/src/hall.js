@@ -45,7 +45,7 @@ export function createHall({ world }) {
   const { realScene, capMat, PH } = world;
   const g = new THREE.Group(); g.position.set(HALLV.x, -PH, HALLV.z); g.visible = false; realScene.add(g);
   const hits = [], hitBox = (w, h, d, x, y, z, k, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, y, z); m.userData.hall = { k, i }; g.add(m); hits.push(m); return m; };
-  const slate = mat(PAL.slate, .9), rope = mat('#8a7350', .95);
+  const slate = mat(PAL.slate, .9), slateIn = mat('#c9bb99', .95), rope = mat('#8a7350', .95);
   // the dais, the plinth, the stone the plaque lies on
   const dais = bevBox(HALLV.w + 1.6, .34, 19.0, .06, capMat); dais.position.set(0, .17, 3.9); g.add(dais);
   const plinth = bevBox(6.8, 1.12, 5.0, .07, capMat); plinth.position.set(0, .34 + .56, -.3); g.add(plinth);
@@ -102,14 +102,14 @@ export function createHall({ world }) {
   const TW = 4.5, TH = 2.7;
   function tablet(x, hitK) {
     const pv = new THREE.Group(); pv.position.set(x, .34 + BY - .1, BZ + .1); g.add(pv);
-    const sl = bevBox(TW, TH, .2, .05, slate); sl.position.y = -1.0 - TH / 2; pv.add(sl); shadowed(sl);
-    for (const sx of [-1, 1]) { const r = box(.04, 1.0, .04, rope, sx * TW * .36, -.5, 0); pv.add(r); }
-    const face = textPlane(768, Math.round(768 * TH / TW), TW - .26, TH - .26, (c, w, h, o) => { c.clearRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(238,231,211,.55)'; c.lineWidth = 5; c.setLineDash([22, 10]); c.strokeRect(14, 14, w - 28, h - 28); c.setLineDash([]);
-      const chalk = (txt, y, size, fam, wt, a = .95) => { c.font = `${wt}${size}px ${fam}`; let f = size; while (c.measureText(txt).width > w * .86 && f > 24) { f -= 3; c.font = `${wt}${f}px ${fam}`; }
-        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = `rgba(238,231,211,${a})`; c.fillText(txt, w / 2, y); c.fillStyle = 'rgba(238,231,211,.22)'; c.fillText(txt, w / 2 + 2, y + 2); };
-      chalk(o.l1, h * .2, 74, FONT_CARVED, ''); chalk(o.l2, h * .5, 130, FONT_NUM, '700 '); chalk(o.l3, h * .8, 64, FONT_CARVED, '', .85); });
-    Object.assign(face.material, { transparent: true }); face.position.set(0, -1.0 - TH / 2, .115); face.receiveShadow = false; pv.add(face); face.userData.sig = '';
+    const sl = bevBox(TW, TH, .24, .05, capMat); sl.position.y = -1.0 - TH / 2; pv.add(sl); shadowed(sl);
+    const inset = bevBox(TW - .5, TH - .5, .08, .03, slateIn); inset.position.set(0, -1.0 - TH / 2, .12); pv.add(inset);
+    for (const sx of [-1, 1]) { const r = box(.04, 1.0, .04, rope, sx * TW * .36, -.5, 0); pv.add(r); for (const sy of [-1, 1]) { const st = cyl(.07, .07, .05, M.ochre, sx * (TW / 2 - .17), -1.0 - TH / 2 + sy * (TH / 2 - .17), .13, 8); st.rotation.x = Math.PI / 2; pv.add(st); } }
+    const face = textPlane(768, Math.round(768 * TH / TW), TW - .56, TH - .56, (c, w, h, o) => { c.clearRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(60,44,30,.6)'; c.lineWidth = 5; c.strokeRect(12, 12, w - 24, h - 24); c.strokeStyle = 'rgba(255,248,230,.55)'; c.lineWidth = 3; c.strokeRect(17, 18, w - 24, h - 24);
+      const carve = (txt, y, size, fam, wt, a = 1) => { let f = size; c.font = `${wt}${f}px ${fam}`; while (c.measureText(txt).width > w * .84 && f > 24) { f -= 3; c.font = `${wt}${f}px ${fam}`; } c.globalAlpha = a; engrave(c, txt, w / 2, y, f, fam, wt); c.globalAlpha = 1; };
+      carve(o.l1, h * .2, 74, FONT_CARVED, ''); carve(o.l2, h * .5, 130, FONT_NUM, '700 '); carve(o.l3, h * .8, 64, FONT_CARVED, '', .85); });
+    Object.assign(face.material, { transparent: true }); face.position.set(0, -1.0 - TH / 2, .2); face.receiveShadow = false; pv.add(face); face.userData.sig = '';
     hitBox(TW, TH, .6, x, .34 + BY - .1 - 1.0 - TH / 2, BZ + .15, hitK);
     return { pv, face, sig: '', kick: -9 };
   }

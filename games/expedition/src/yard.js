@@ -6,7 +6,7 @@ import { M, mat, box, cyl, cone, shadowed, textPlane, carve, engrave, bevBox, ea
 import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, maxLegs } from './state.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const YARD = { dial: { x: 0, z: -16.9 }, park: { x: 6.9, z: -19.3 }, gate: { x: 6.9, z: -20.75 }, slab: { x: 7.25, z: -15.85 }, sacks: [[-5.5, -15.5], [-8.2, -15.5], [-5.5, -18.3], [-8.2, -18.3], [-2.9, -18.3]], crates: [-8.1, -6.6, -5.1, -3.6].map(x => [x, -20.05]) };
+export const YARD = { dial: { x: 0, z: -16.9 }, park: { x: 6.9, z: -19.3 }, gate: { x: 6.9, z: -20.75 }, slab: { x: 6.9, z: -15.85 }, sacks: [[-5.5, -15.5], [-8.2, -15.5], [-5.5, -18.3], [-8.2, -18.3], [-2.9, -18.3]], crates: [-8.1, -6.6, -5.1, -3.6].map(x => [x, -20.05]) };
 const TW = 14.95, TD = 20.75, RAMP_Z = -26.4, HEXR = 2.3, WIDE = 19.8;
 export const TIER_COL = ['#a9a392', '#7E8B5E', '#4F5F6B', '#C8963E'];
 
@@ -47,7 +47,7 @@ export function createYard({ world, table, reg, slabCard }) {
     hitMesh(1.3, 1.6, x, .7, z, { k: 'sack', i }); return { g, body, bm, tie, neck, val: i === 0 ? 1 : 0, vel: 0, kick: -9 }; });
 
   // ---- SET OUT slab (tilted toward the camera) ----
-  const SL = YARD.slab, slabG = new THREE.Group(); slabG.position.set(SL.x, 0, SL.z); slabG.scale.setScalar(1.12); yard.add(slabG);
+  const SL = YARD.slab, slabG = new THREE.Group(); slabG.position.set(SL.x, 0, SL.z); slabG.scale.setScalar(1.04); yard.add(slabG);
   const slabTilt = new THREE.Group(); slabTilt.rotation.x = .26; slabG.add(slabTilt);
   { const b = bevBox(6.5, .46, 3.5, .07, capMat); b.position.y = .23; slabTilt.add(b); }
   const slabTx = textPlane(1024, 560, 6.1, 3.33, (g, w, h, o) => { g.clearRect(0, 0, w, h); slabCard(g, 6, 6, w - 12, h - 12, 44, !!o.glow); g.globalAlpha = o.dim ? .72 : 1;
@@ -124,7 +124,8 @@ export function createYard({ world, table, reg, slabCard }) {
     const a = P[i - 1], c = P[i], seg = cum[i] - cum[i - 1] || 1, u = (d - cum[i - 1]) / seg, p = a.clone().lerp(c, u), hz = Math.hypot(c.x - a.x, c.z - a.z) || 1;
     return { p, yaw: Math.atan2(c.x - a.x, c.z - a.z), slope: -(c.y - a.y) / hz }; };
 
-  function sync(s, dt, t, f) {
+  function sync(s, dt, t, f, cf = 1) {
+    slabG.scale.setScalar(1.04 * Math.max(.001, cf));
     const ex = s.expedition, away = ex.phase === 'away'; yard.visible = f > .5; outer.visible = f > .93; cart.visible = f > .93;
     if (!yard.visible) return;
     // dial: spring to the bearing; the lug and needle swing round with a little overshoot

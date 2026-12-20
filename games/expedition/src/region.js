@@ -218,7 +218,7 @@ export function createRegion(world, state) {
   const yard = createYard({ world, table, reg, slabCard }), sea = createSea({ world, table, reg, slabCard, rpos, RS, TOPR });
   let roadSig = '', lastF = -1, homeMark = null, homeKind = null;
   function sync(s, dt, t, f, ui = {}) {
-    sea.sync(s, dt, t, f); reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0); yard.sync(s, dt, t, f);
+    sea.sync(s, dt, t, f); reg.visible = f > .005; if (!reg.visible) return; board.sync(s, dt, t, ui.cmdU || 0); const cf = 1 - easeInOut(clamp((ui.cmdU || 0) * 2.2, 0, 1)); plate.scale.setScalar(Math.max(.001, cf)); yard.sync(s, dt, t, f, cf);
     const rise = easeInOut(clamp((f - .15) / .4, 0, 1)); table.position.y = -(1 - rise) * (PH + 3);
     for (let i = fx.length - 1; i >= 0; i--) { const o = fx[i], a = (t - o.t0) / (o.kind === 'say' ? 1.6 : .9); o.m.visible = a >= 0; if (a < 0) continue;
       if (a >= 1) { reg.remove(o.m); o.m.material.dispose(); fx.splice(i, 1); continue; }
@@ -237,7 +237,7 @@ export function createRegion(world, state) {
       w.v.visible = settled; w.v.position.set(p.x, p.y, p.z); w.v.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + (ph < 1 ? 0 : Math.PI); w.v.position.y += Math.abs(Math.sin(t * 7 + w.u0 * 9)) * .05; w.v.userData.tool.rotation.z = -.2 + Math.sin(t * 7 + w.u0 * 9) * .25; }
     { const n = s.region.trkN || 0; if (trkSeen === null) trkSeen = n; if (n > trkSeen && f > .9) launchTrickle(t); trkSeen = n; moveChips(t); }
     // store drums
-    for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (D.prev == null) D.prev = n; if (n > D.prev && f > .9) D.bump = t; D.prev = n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + ''); }
+    for (const k in drumG) { const D = drumG[k], n = s.region.store[k] || 0, sg = D.name + n; if (D.prev == null) D.prev = n; if (n > D.prev && f > .9) D.bump = t; D.prev = n; if (sg !== D.sig) { D.sig = sg; D.lab.userData.redraw(D.name + ' ' + n + ''); } D.lab.scale.setScalar(.8 * Math.max(.001, cf));
       D.n += (n - D.n) * Math.min(1, dt * 4); const h = .08 + 1.3 * Math.min(1, D.n / D.need); D.fill.scale.y = h; D.fill.position.y = .2 + h / 2; D.fill.visible = D.n > .05; const bp = D.bump != null ? t - D.bump : 9; D.g.scale.setScalar(.88 * (1 + (bp >= 0 && bp < .4 ? Math.sin(bp / .4 * Math.PI) * .08 : 0))); }
     const cur = {}; for (const tl of s.region.tiles) cur[tl.q + ',' + tl.r] = tl;
     // home charter mark on the live tile's frame

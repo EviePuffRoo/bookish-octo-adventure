@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: all Roadmap phases and polish built. Full playtest done (Fid 4, UI 4, Dist 5, Feel 3, Hook 4, Phone 3); awaiting human decision on fixes.
+Status: all Roadmap phases and P8 M1 polish built. Queue empty; awaiting human direction.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -167,6 +167,8 @@ the one they need.
 - **P7d Co-op**
   - [x] M1 allies lend and command squads on the tactical board.
   - [x] M2 import a friend's ledger code as a member (snapshot + AI hand).
+- **P8 Full-game polish** (from the 2026-12-20 full playtest)
+  - [x] M1 (1) opening frame: plinth and title framed sooner, WAYSTATION plaque clear of the RIVER plinth; (2) phone width: the region store's ORE drum and the SET OUT card inside 412px; (3) idle life in the settlement and on desktop (villagers, smoke, sun drift); (4) the Isle Folk panel and friend banners as carved plaques, not cards.
 
 ## Open Questions  (only the human resolves)
 - Real title (human is still deciding).
