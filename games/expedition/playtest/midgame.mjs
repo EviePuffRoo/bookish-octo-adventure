@@ -96,6 +96,21 @@ export async function extra(page, shot, motion = async () => {}) {
   await page.evaluate(() => { const g = window.__game, t = g.state.region.tiles.find(x => x.sid === 1); g.enterTile(t); });
   await page.waitForTimeout(700); await shot('9-dissolve');
   await page.waitForTimeout(2400); await shot('9-settlement');
+  // P5 M2: a dig mound in the settlement, tapped (a villager digs it, 30s), the shard carried west; then the vitrine opened, a shard bought with dust.
+  await page.evaluate(() => { const g = window.__game, s = g.state, free = x => !x.building && !x.site && (x.q || x.r), h = s.hexes.filter(x => x.terrain === 'rock' && free(x)).sort((a, b) => Math.hypot(a.q, a.r) - Math.hypot(b.q, b.r))[0] || s.hexes.find(x => x.terrain === 'forest' && free(x)); h.mound = { prog: 0, paid: false, worker: null, t0: s.time }; s.stock.stone = 20; window.__moundHex = { q: h.q, r: h.r };
+    s.relics.shards = { basalt: 2, linen: 1, marble: 2, jade: 1 }; s.relics.done = ['oakcart', 'moss', 'gilded']; s.relics.shards.oakcart = 3; s.relics.shards.moss = 3; s.relics.shards.gilded = 3; s.relics.dust = 15; });
+  await page.waitForTimeout(1500); await shot('9a-mound');
+  { const p = await page.evaluate(() => { const g = window.__game, h = window.__moundHex, v = g.digs.posOf(h.q, h.r).project(g.world.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight + 18 }; });
+    if (page.context()._options?.hasTouch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); }
+  await page.waitForTimeout(3500); await shot('9b-digging');
+  await page.evaluate(() => { const h = window.__game.state.hexes.find(x => x.mound); if (h) h.mound.prog = 29.5; });
+  await page.waitForTimeout(1800); await shot('9c-shard-carried');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__game.openVit()); await page.waitForTimeout(2200); await shot('9d-vitrine');
+  { const p = await page.evaluate(() => { const g = window.__game, w = g.vit.slotWorld('jade').project(g.world.camera); return { x: (w.x + 1) / 2 * innerWidth, y: (1 - w.y) / 2 * innerHeight }; });
+    if (page.context()._options?.hasTouch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); }
+  await page.waitForTimeout(700); await shot('9e-buy-flying'); await page.waitForTimeout(1200); await shot('9f-bought');
+  await page.evaluate(() => window.__game.closeVit()); await page.waitForTimeout(1800);
   // P4b M1: visit the SALT camp plinth (stance stone, cargo stacks, drift).
   await page.evaluate(() => window.__game.visit('salt')); await page.waitForTimeout(2200); await shot('10-salt-visit');
 }

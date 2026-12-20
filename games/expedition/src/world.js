@@ -881,7 +881,7 @@ export function createWorld(canvas, state) {
   function pulse(q, r, t, color = PAL.ochre) { const p = hexPos(q, r); pulseAt(p.x, p.z, t, color); }
   const surplusG = new THREE.Group(); scene.add(surplusG);
   const surplusCount = { grain: 0, timber: 0, stone: 0 };
-  const fliers = [];
+  const fliers = [], shardMats = ['#a9a392', '#7E8B5E', '#4F5F6B', '#C8963E'].map(c => mat(c, .7)), shardDest = new THREE.Vector3(-9.3, 1.6, CENTER_Z - .4);
 
   // villagers (grow with the state) and their target flags
   const vill = [], vstate = [], flags = [];
@@ -1146,10 +1146,13 @@ export function createWorld(canvas, state) {
       d.tool.rotation.z = v.task === 'work' ? -.4 + swing : -.2 - (v.next ? .2 : 0);
       const hop = Math.max(0, 1 - (t - vs.hop) / .35), hopY = hop > 0 ? Math.sin((1 - hop) * Math.PI) * .22 : 0;
       m.position.set(x, TOP + (lift[key(v.at.q, v.at.r)] || 0) + bob + hopY, z); m.scale.setScalar(1.35 * Math.max(.001, 1 - visitE * 1.05));
-      const wh = v.task === 'work' && !v.next ? hexAt(s, v.at.q, v.at.r) : null, cr = v.carry || (wh && RES_OF[wh.terrain]);
+      const wh = v.task === 'work' && !v.next ? hexAt(s, v.at.q, v.at.r) : null, cr = v.carry || (wh && !v.dig && RES_OF[wh.terrain]);
       d.carry.visible = !!cr; d.carry.scale.setScalar(v.carry ? 1.9 : 1.15);
-      if (cr) { d.carry.material = cr === 'timber' ? M.wood : cr === 'stone' ? M.stone : M.thatch; d.carry.position.y = (v.carry ? .78 : .66) + Math.sin(t * 6) * .01; }
-      if (v.carry && vs.carry !== v.carry) { // a unit lands: the carried item arcs to its counter drum
+      if (cr) { d.carry.material = cr === 'shard' ? shardMats[v.carryTier || 0] : cr === 'timber' ? M.wood : cr === 'stone' ? M.stone : M.thatch; d.carry.position.y = (v.carry ? .78 : .66) + Math.sin(t * 6) * .01; }
+      if (v.carry === 'shard' && vs.carry !== v.carry) { // a shard is carried away west, to the vitrine
+        const f = new THREE.Mesh(new THREE.BoxGeometry(.32, .12, .32), shardMats[v.carryTier || 0]); scene.add(shadowed(f)); fliers.push({ m: f, from: new THREE.Vector3(x, TOP + .8, z), to: shardDest.clone(), t0: t, shard: true });
+        onEvent('shard', v.carryTier || 0); floater('+1 SHARD', new THREE.Vector3(x, TOP + .95, z), t, '#5B4632', true);
+      } else if (v.carry && v.carry !== 'shard' && vs.carry !== v.carry) { // a unit lands: the carried item arcs to its counter drum
         const k = ['grain', 'timber', 'stone'].indexOf(v.carry), f = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), v.carry === 'timber' ? M.wood : v.carry === 'stone' ? M.stone : M.thatch);
         scene.add(shadowed(f)); fliers.push({ m: f, from: new THREE.Vector3(x, TOP + .8, z), to: drumWorld(k), t0: t });
         onEvent('gather', v.carry); floater('+1', new THREE.Vector3(x, TOP + .95, z), t, v.carry === 'grain' ? '#6f5a1c' : v.carry === 'stone' ? '#4F5F6B' : PAL.loam);
@@ -1162,8 +1165,8 @@ export function createWorld(canvas, state) {
     for (let i = fliers.length - 1; i >= 0; i--) {
       const f = fliers[i], a = (t - f.t0) / .8;
       if (a < 0) { f.m.visible = false; continue; } f.m.visible = !foldF;
-      if (a >= 1) { scene.remove(f.m); fliers.splice(i, 1); onEvent('land'); continue; }
-      const e = easeInOut(a); f.m.position.lerpVectors(f.from, f.to, e); f.m.position.y += Math.sin(a * Math.PI) * 2.2; f.m.rotation.y = a * 6; f.m.scale.setScalar(1 - a * .5);
+      if (a >= 1) { scene.remove(f.m); fliers.splice(i, 1); if (!f.shard) onEvent('land'); continue; }
+      const e = easeInOut(a); f.m.position.lerpVectors(f.from, f.to, e); f.m.position.y += Math.sin(a * Math.PI) * (f.shard ? 3.2 : 2.2); f.m.rotation.y = a * 6; f.m.scale.setScalar(1 - a * .5);
     }
     for (let i = pulses.length - 1; i >= 0; i--) {
       const p = pulses[i], a = (t - p.t0) / .9;
@@ -1243,5 +1246,5 @@ export function createWorld(canvas, state) {
   }
   function setFocus(z, ext, e) { focusZ = z; sun.target.position.z = z; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
-  return { realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { rimG, realScene, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

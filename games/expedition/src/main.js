@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
 import { BOARD_W, BOARD_Y } from './board.js';
+import { createDigs } from './digs.js';
+import { createVitrine, VIT } from './vitrine.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -14,8 +16,8 @@ try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
 const act = a => { const was = state.active; state = step(state, a); if (state.active !== was && true) world.reseed(state); };
 const world = createWorld(canvas, state), region = createRegion(world, state);
-const { camera, renderer } = world;
-world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (sfx[type]) sfx[type](); });
+const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG });
+world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (type === 'shard') sfx.crate(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
@@ -64,6 +66,7 @@ const introRig = u => { // glide home along the last culture's chalk line, then 
   const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 40 + a * 4, dist: cam.dist * .78 };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
+let vitOpen = false, vitU = 0, seqSeen = (state.relics && state.relics.seq) || 0;
 let bp = false, visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -83,14 +86,14 @@ canvas.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (state.command || cmdU > .02) return;
-  if (ptrs.size === 2 && pinch0 && !visit) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
+  if (ptrs.size === 2 && pinch0 && !visit && !vitOpen) { const [a, b] = [...ptrs.values()], raw = pinch0.dist * pinch0.d / Math.hypot(a.x - b.x, a.y - b.y);
     if (inRegion()) { if (settled()) { rcam.dist = clamp(raw, rcam.min * .8, rcam.max); if (raw < rcam.min * .8) { endFold(); pinch0 = null; drag = null; } } }
     else { cam.dist = clamp(raw, cam.minD, cam.maxD); if (raw > cam.maxD * 1.1 && startFold()) { pinch0 = null; drag = null; } }
     return; }
   if (drag && e.pointerId === drag.id) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -8, 8); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -13, 13); } }
-    else if (drag.moved && !visit) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -6, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
+    else if (drag.moved && !visit && !vitOpen) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -9, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 const up = e => {
@@ -99,7 +102,7 @@ const up = e => {
   if (wasTap && clock > INTRO) tap(e); if (ptrs.size === 0) drag = null;
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || state.command || cmdU > .02) return;
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || vitOpen || state.command || cmdU > .02) return;
   if (inRegion()) { if (settled()) { const d = rcam.dist * Math.exp(e.deltaY * 0.001); if (d < rcam.min * .85) endFold(); else rcam.dist = clamp(d, rcam.min, rcam.max); } return; }
   const d = cam.dist * Math.exp(e.deltaY * 0.001); if (e.deltaY > 0 && cam.dist >= cam.maxD * .999) { overpull += e.deltaY; if (overpull > 240) { overpull = 0; startFold(); } } else overpull = 0;
   cam.dist = clamp(d, cam.minD, cam.maxD); }, { passive: false });
@@ -211,6 +214,27 @@ function regionTap(e) {
   if (isBuilt(state, tl.q, tl.r) || canFound(state, tl.q, tl.r) || canRoad(state, tl.q, tl.r)) { region.select(tl, clock); return; }
   region.select(null, clock); region.say(onAnyRoad(tl.q, tl.r) ? 'ON THE ROAD' : foundedCount(state) >= maxFounded(state) ? 'REGION FULL' : 'NEEDS A ROAD', tl, clock);
 }
+// P5 M2: tap a dig mound (a villager digs it for 5 stone, 30s); tap the vitrine to open it, a silhouette to buy a shard with dust
+function digTap() {
+  const d = digs.pick(ray); if (!d) return false;
+  const h = hexAt(state, d.q, d.r), P = digs.posOf(d.q, d.r), m = h && h.mound; if (!m) return false;
+  world.pulseAt(P.x, P.z, clock, '#C8963E', 1.3, .4); selected = null; refreshPegs();
+  if (m.worker != null) { world.floater('DIGGING ' + Math.ceil(DIG_T - m.prog) + 's', P, clock, undefined, true); sfx.select(); return true; }
+  if (!canDig(state, d.q, d.r)) { world.floater('NEEDS ' + DIG_STONE + ' STONE', P, clock, undefined, true); sfx.deny(); return true; }
+  act({ type: 'dig', q: d.q, r: d.r }); world.floater(m.paid ? 'DIG ON' : 'DIG · -' + DIG_STONE + ' STONE', P, clock, undefined, true); sfx.crouch(); save(); return true;
+}
+function openVit() { vitOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); sfx.page(); world.pulseAt(vit.CASE.x, vit.CASE.z + 1.2, clock, '#C8963E', 2.4, .1); }
+function vitTap(e) {
+  if (vitU < .9) return;
+  const h = vit.pick(ray, true), R = state.relics, say = (txt, p) => world.floater(txt, p, clock, undefined, true);
+  if (!h || h.k === 'close') { vitOpen = false; sfx.page(); return; }
+  if (h.k === 'urn') { vit.kickUrn(clock); say('DUST ' + R.dust, vit.urnWorld()); sfx.select(); return; }
+  if (h.k === 'slot') { const r = RELICS.find(x => x.id === h.id), P = vit.slotWorld(h.id).add(new THREE.Vector3(0, .5, 1.2));
+    if (R.done.includes(h.id)) { say(r.label + ': FINISHED', P); vit.flashSlot(h.id, clock); sfx.select(); return; }
+    if (!buyOk(state, h.id)) { say('NEEDS ' + BUY_COST[r.tier] + ' DUST · HAVE ' + R.dust, P); vit.kickUrn(clock); sfx.deny(); return; }
+    act({ type: 'buyshard', id: h.id }); vit.fly(h.id, r.tier, clock, vit.urnWorld()); vit.kickUrn(clock); say('+1 SHARD · -' + BUY_COST[r.tier] + ' DUST', P); sfx.crate(r.tier); save(); return; }
+}
+const vitRig = () => { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); return { x: vit.CASE.x, y: -world.PH + 4.3, z: vit.CASE.z + .6, pitch: 22, dist: (VIT.w / 2 + .35) / (t * Math.min(a, 1)) }; };
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
 function tap(e) {
@@ -231,6 +255,7 @@ function tap(e) {
     ledger = false; return;
   }
   if (state.command || cmdU > .02) { boardTap(e); return; }
+  if (vitOpen) { vitTap(e); return; }
   if (inRegion()) { regionTap(e); return; }
   if (visit) { visitTap(e); return; }
   if (state.folded && screenDist(RACK_POS, e) < 56 && screenDist(RACK_POS, e) < screenDist(LEDGER_POS, e)) { bp = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); world.pulseAt(RACK_POS.x, RACK_POS.z, clock, '#C8963E', 1.2, .3); world.rackKick(clock); sfx.page(); return; }
@@ -239,6 +264,8 @@ function tap(e) {
     act({ type: 'mute' }); world.ringBell(clock); world.pulseAt(BELL_POS.x, BELL_POS.z, clock, '#C8963E', 1.1, .3);
     if (state.muted) { sfx.muffle(); setMuted(true); } else { setMuted(false, true); sfx.ring(); } save(); return; }
   if (screenDist(SUNDIAL_POS, e) < TAP_R && screenDist(SUNDIAL_POS, e) <= screenDist(world.SEAL2_POS, e)) { world.pulseAt(SUNDIAL_POS.x, SUNDIAL_POS.z, clock, '#C8963E', 1.1, .3); act({ type: 'pause' }); state.paused ? sfx.dusk() : sfx.dawn(); return; }
+  if (vit.pick(ray, false)) { openVit(); return; }
+  if (digTap()) return;
   { const th = ray.intersectObjects(world.cargoG.children.map(g => g.userData.hit), false)[0];
     if (th) { const o = th.object.parent.userData.opt, C = world.CULT[cultureSel];
       if (!o.afford) { world.tradeTap(o.why, C.x, C.z, clock, !!visit); sfx.deny(); return; }
@@ -376,6 +403,8 @@ function frame(now) {
   if (inRegion()) { const ef = easeInOut(foldP), L = Math.sin(foldP * Math.PI);
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
   if (cmdU > 0) { const B = boardRig(), e = easeInOut(cmdU), L = Math.sin(cmdU * Math.PI); c = { x: c.x + (B.x - c.x) * e, y: c.y + (B.y - c.y) * e + L * 2.5, z: c.z + (B.z - c.z) * e, pitch: c.pitch + (B.pitch - c.pitch) * e - L * 5, dist: c.dist + (B.dist - c.dist) * e }; }
+  vitU = clamp(vitU + (vitOpen ? 1 : -1) * dt / 1.2, 0, 1);
+  if (vitU > 0) { const V = vitRig(), e = easeInOut(vitU), L = Math.sin(vitU * Math.PI); c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 5, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .12 }; }
   applyCam(c);
   { camera.updateMatrixWorld(); const a = clamp((vu - .55) / .45, 0, 1), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
@@ -383,6 +412,8 @@ function frame(now) {
   if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
+  digs.sync(state, dt, clock, selected, foldP); vit.sync(state, dt, clock, vitOpen);
+  { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; } }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
   renderer.render(world.scene, camera);
@@ -391,4 +422,4 @@ function frame(now) {
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

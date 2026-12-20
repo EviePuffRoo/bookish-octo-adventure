@@ -8,7 +8,7 @@ import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, MA
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const YARD = { dial: { x: 0, z: -16.9 }, park: { x: 6.9, z: -19.3 }, gate: { x: 6.9, z: -20.75 }, slab: { x: 7.25, z: -15.85 }, sacks: [[-5.5, -15.5], [-8.2, -15.5], [-5.5, -18.3], [-8.2, -18.3]], crates: [-8.1, -6.6, -5.1, -3.6].map(x => [x, -20.05]) };
 const TW = 14.95, TD = 20.75, RAMP_Z = -26.4, HEXR = 2.3, WIDE = 19.8;
-const TIER_COL = ['#a9a392', '#7E8B5E', '#4F5F6B', '#C8963E'];
+export const TIER_COL = ['#a9a392', '#7E8B5E', '#4F5F6B', '#C8963E'];
 
 export function createYard({ world, table, reg, slabCard }) {
   const { capMat, PH } = world, FLOOR = -PH + .03;

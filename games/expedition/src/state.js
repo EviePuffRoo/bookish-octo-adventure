@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 17;
+export const VERSION = 18;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -95,12 +95,40 @@ function expTick(s, dt) {
   for (let i = 1; i <= done; i++) if (!s.charts.some(c => c.b === ex.bearing && c.l === i)) s.charts.push({ b: ex.bearing, l: i });
   if (ex.t >= ex.legs * LEG_T) { ex.phase = 'idle'; ex.t = 0; ex.finds = ex.finds.concat([...Array(ex.legs).keys()]); ex.back = s.time; }
 }
+// one shard of relic r lands: a finished relic turns it to dust, otherwise it counts toward the 3
+function addShard(s, r, src) {
+  const R = s.relics, was = R.done.includes(r.id);
+  if (was) R.dust += DUST_OF[r.tier]; else { R.shards[r.id] = (R.shards[r.id] || 0) + 1; if (R.shards[r.id] >= 3) R.done.push(r.id); }
+  R.seq = (R.seq || 0) + 1; R.last = { id: r.id, tier: r.tier, n: R.shards[r.id] || 0, dust: was ? DUST_OF[r.tier] : 0, src, seq: R.seq };
+  return R.last;
+}
 function openCrate(s, i) {
   const ex = s.expedition, tier = ex.finds[i]; if (tier == null) return;
-  const pool = RELICS.filter(r => r.tier === tier), r = pool[Math.floor(nextRng(s) * pool.length)], R = s.relics; ex.finds.splice(i, 1);
-  const was = R.done.includes(r.id); if (was) R.dust += DUST_OF[tier]; else { R.shards[r.id] = (R.shards[r.id] || 0) + 1; if (R.shards[r.id] >= 3) R.done.push(r.id); }
-  ex.opened = { id: r.id, tier, n: R.shards[r.id] || 0, dust: was ? DUST_OF[tier] : 0, at: s.time };
+  const pool = RELICS.filter(r => r.tier === tier), r = pool[Math.floor(nextRng(s) * pool.length)]; ex.finds.splice(i, 1);
+  const o = addShard(s, r, 'crate'); ex.opened = { id: o.id, tier, n: o.n, dust: o.dust, at: s.time };
 }
+// P5 M2 dig sites: every 8 min of play a settlement may grow one mound on a free rock or forest hex; a villager digs it (30s, 5 stone) for a common or uncommon shard, weighted by the charter.
+export const DIG_EVERY = 480, DIG_T = 30, DIG_STONE = 5, BUY_COST = [3, 6, 12, 24];
+export const DIG_THEME = { granary: ['linen', 'dyer', 'moss'], timberwright: ['oakcart', 'paintcart'], mason: ['basalt', 'marble'] };
+export const moundOf = s => s.hexes.find(h => h.mound) || null;
+export const canDig = (s, q, r) => { const h = hexAt(s, q, r); return !!h && !!h.mound && s.scale === 'tile' && (h.mound.paid || s.stock.stone >= DIG_STONE); };
+function digTick(s, dt) {
+  if (!(s.inner || s.folded) || moundOf(s)) return;
+  s.digT = (s.digT || 0) + dt; if (s.digT < DIG_EVERY) return;
+  const c = s.hexes.filter(h => (h.terrain === 'rock' || h.terrain === 'forest') && !h.building && !h.site && h.clear == null && h.razing == null && !(h.q === 0 && h.r === 0));
+  if (!c.length) return;
+  const rocks = c.filter(h => h.terrain === 'rock'), pool = rocks.length ? rocks : c, h = pool[Math.floor(nextRng(s) * pool.length)]; h.mound = { prog: 0, paid: false, worker: null, t0: s.time }; s.digT = 0;
+}
+function digPick(s) {
+  const th = DIG_THEME[s.charter && s.charter.kind] || [], pool = RELICS.filter(r => r.tier <= 1), w = pool.map(r => th.includes(r.id) ? 3 : 1), tot = w.reduce((a, b) => a + b, 0);
+  let x = nextRng(s) * tot; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x < 0) return pool[i]; } return pool[pool.length - 1];
+}
+function finishDig(s, h, v) {
+  const o = addShard(s, digPick(s), 'dig'); delete h.mound; s.digT = 0;
+  for (const u of s.villagers) if (u.dig && u.target && u.target.q === h.q && u.target.r === h.r) { u.dig = false; if (u !== v) { u.task = 'idle'; u.target = null; } }
+  v.dig = false; v.task = 'idle'; v.target = null; v.carry = 'shard'; v.carryT = 1.8; v.carryTier = o.tier; return o;
+}
+export const buyOk = (s, id) => { const r = RELICS.find(x => x.id === id); return !!r && !s.relics.done.includes(id) && s.relics.dust >= BUY_COST[r.tier]; };
 
 // P4b Rival: Salt Caravans arrive 10 min after the first fold, camp on an empty outer tile and claim a tile every 4 min (max 4). Claimed tiles can't be founded or roaded.
 export const SALT_ARRIVE = 600, SALT_CLAIM_T = 240, SALT_MAX_CLAIMS = 4;
@@ -153,7 +181,7 @@ export function newState() {
 }
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
-const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks']; // global state that settlement ticks read and write
+const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics']; // global state that settlement ticks read and write
 const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
@@ -262,9 +290,9 @@ const pay = (s, cost, sign = -1) => { for (const [k, c] of Object.entries(cost))
 export const inReach = (s, h) => dist(h, s.hall) <= caps(s).radius && dist(h, s.hall) > 0;
 export function canBuild(s, q, r, kind) {
   const h = hexAt(s, q, r), b = BUILDINGS[kind];
-  return !!h && !!b && !h.site && h.terrain === b.on && !h.building && !h.clear && inReach(s, h);
+  return !!h && !!b && !h.site && h.terrain === b.on && !h.building && !h.clear && !h.mound && inReach(s, h);
 }
-export function canClear(s, q, r) { const h = hexAt(s, q, r); return !!h && h.terrain === 'forest' && !h.building && h.clear == null && inReach(s, h); }
+export function canClear(s, q, r) { const h = hexAt(s, q, r); return !!h && h.terrain === 'forest' && !h.building && !h.mound && h.clear == null && inReach(s, h); }
 export function canRaze(s, q, r) { const h = hexAt(s, q, r); return !!h && !!h.building && h.razing == null; }
 export const canCarve = (s, kind) => s.hall.level >= 2 && !!CHARTERS[kind] && !s.charter.carving && s.charter.kind !== kind;
 export const cargoAvail = (s, c) => c === 'goods' ? (s.refinery.on ? s.refinery.goods : 0) : s.stock[c] || 0;
@@ -425,6 +453,7 @@ export function step(state, action) {
   if (action.type === 'assign') {
     const h = hexAt(s, action.q, action.r), v = s.villagers.find(v => v.id === action.id);
     if (!v || !isWorkable(h)) return s;
+    if (v.dig) { const m = hexAt(s, v.target.q, v.target.r); if (m && m.mound && m.mound.worker === v.id) m.mound.worker = null; v.dig = false; }
     v.target = { q: h.q, r: h.r }; v.carry = null;
     if (v.next) { v.task = 'walk'; return s; } // finish the current hex step, then re-route
     v.task = 'crouch'; v.pre = PRE; v.work = 0;
@@ -511,6 +540,15 @@ export function step(state, action) {
     Object.assign(ex, { phase: 'away', t: 0, prov: { food: p.need, goods: EXP_GOODS }, start: s.time });
   } else if (action.type === 'expopen') {
     if (s.expedition.finds.length > (action.i || 0)) openCrate(s, action.i || 0);
+  } else if (action.type === 'dig') { // a villager walks to the mound and digs it (5 stone, 30s)
+    const h = hexAt(s, action.q, action.r); if (!canDig(s, action.q, action.r) || h.mound.worker != null) return s;
+    const free = s.villagers.filter(v => !v.dig).sort((a, b) => (a.task === 'idle' ? 0 : 1) - (b.task === 'idle' ? 0 : 1) || dist(a.at, h) - dist(b.at, h)), v = free[0]; if (!v) return s;
+    if (!h.mound.paid) { s.stock.stone -= DIG_STONE; h.mound.paid = true; }
+    h.mound.worker = v.id; v.dig = true; v.target = { q: h.q, r: h.r }; v.carry = null;
+    if (v.next) v.task = 'walk'; else { v.task = 'crouch'; v.pre = PRE; v.work = 0; }
+  } else if (action.type === 'buyshard') { // dust buys any missing shard (3/6/12/24 by tier)
+    if (!buyOk(s, action.id)) return s;
+    const r = RELICS.find(x => x.id === action.id); s.relics.dust -= BUY_COST[r.tier]; addShard(s, r, 'buy');
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {
@@ -537,6 +575,7 @@ export function step(state, action) {
         if (rf.prog >= refineT(s)) { rf.prog -= refineT(s); s.stock[ch.res] -= ch.need; rf.goods++; rf.made++; }
       } else rf.prog = Math.min(rf.prog, refineT(s));
     }
+    digTick(s, dt);
     if (!s.inner && s.folded) saltTick(s, dt);
     if (!s.inner) expTick(s, dt);
     if (!s.inner) for (const cu of s.cultures) {
@@ -589,6 +628,8 @@ export function step(state, action) {
       } else if (v.task === 'work') {
         const h = hexAt(s, v.at.q, v.at.r);
         if (!isWorkable(h)) { v.task = 'idle'; v.target = null; continue; }
+        if (v.dig) { const m = h.mound; if (!m) { v.dig = false; v.task = 'idle'; v.target = null; continue; }
+          m.worker = v.id; m.prog += dt * slow; if (m.prog >= DIG_T) finishDig(s, h, v); continue; }
         if (h.clear != null) {
           h.clear += dt * slow * (hasUp(s, 'scaffolds') ? 2 : 1);
           if (h.clear >= CLEAR_T) {
