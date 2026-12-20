@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: all Roadmap phases and deferred polish built (through P6b M3). Full playtest running.
+Status: all Roadmap phases and polish built. Full playtest done (Fid 4, UI 4, Dist 5, Feel 3, Hook 4, Phone 3); awaiting human decision on fixes.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -209,6 +209,7 @@ the one they need.
 - [builder] P6a M3: the slab now has five equal columns (GRAIN, TIMBER, STONE, goods, ORE; ORE reads SEALED until a mine is built; digits shrink a little so three-digit stocks fit). The region store has a fourth drum, ORE, so the four drums are narrower (spacing 3.9, drums at 0.88 scale) and bump when they gain. Underground sound is synthesised: drawer rumble and thud with a small overshoot settle, pick strikes on each swing, rope-lift creak, a reveal chord by hex kind, ore clink and mushroom pop. Each new unit of ore arcs from the drawer to the slab's ORE drum. -> confirm or redirect. **Resolved (human): approved as built.**
 
 ## Playtest Log  (owner: critic, newest first, ≤80 words each)
+- 2026-12-20 (Full Roadmap P1–P7d): Fid 4, UI 4, Dist 5, Feel 3, Hook 4, Phone 3. All dev scripts ran clean with no console errors. Grand Hall, friend rail, board and isle read as carved world UI. Title frame is mostly sand and WAYSTATION crowds RIVER. Board and SET OUT clip at the right. Idle motion is low (phone 2.6% mid, 4.6% region; desktop mid 1.2%). Isle panel and friend banners read as overlays.
 - 2026-12-19 (P4a M2): Fid 4, UI 4, Dist 4, Feel 3, Hook 3, Phone 3. Stance stone, plaque,
   drums and BLUEPRINTS stone sit in the world; Patron, Spy and Teach reachable. Foresight card
   is a dark slate overlay clipped at the top. Stances still hard to tell apart. Little visible
