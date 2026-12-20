@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 22;
+export const VERSION = 23;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -251,7 +251,17 @@ function baseHexes() {
   hexes.filter(isSite).forEach(makeSite);
   return hexes;
 }
-export function newState() {
+// P7a Syndicates: a member is a simulated player. Its whole settlement is a plain state run by the same step(); `hand` is its utility-AI clock (src/member.js).
+export const MEMBER_NAMES = ['WREN', 'ASH', 'BRAM', 'IVY', 'OTTO', 'LARK'];
+export function mkMember(id, seed, name, charter) {
+  let r = (seed * 48271) % 2147483647 || 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, tr = () => Math.round(rnd() * 100) / 100;
+  const traits = { thrift: tr(), boldness: tr(), generosity: tr(), focus: tr() }, st = newCore();
+  st.rng = 1 + (seed * 7919) % 2147483000; st.seedB = seed;
+  return { id, name, charter, traits, favour: { player: 0 }, seed, state: st, log: [], hand: { t: 4 + Math.round(rnd() * 800) / 100, brk: 0, acc: 0, rng: 1 + (seed * 104729) % 2147483000, acts: 0, cat: null } };
+}
+export const freshSyndicate = () => ({ members: [mkMember(1, 7101, 'WREN', 'timberwright')], works: [], needs: [] });
+export const newState = () => ({ ...newCore(), syndicate: freshSyndicate() });
+function newCore() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
     ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), sea: freshSea(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
     stock: { grain: 10, timber: 12, stone: 0, ore: 0 }, surplus: { grain: 0, timber: 0, stone: 0, ore: 0 } };
@@ -259,7 +269,7 @@ export function newState() {
 // P3 M2: region store, founding, and swapping which settlement is the live tile. The active settlement's fields sit at the top level; the others are stashed in `settlements[sid]`.
 export const FOUND = { goods: 20, timber: 40 }, MAX_FOUNDED = 3, XFER_T = 10, KEEP_GOODS = 5, FOUNDABLE = ['plains', 'forest', 'uplands', 'riverland'];
 const SHARED = ['cultures', 'upgrades', 'blueprints', 'teachAcc', 'spyCount', 'blocks', 'relics']; // global state that settlement ticks read and write
-const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea'];
+const GLOBAL = ['blueprints', 'upgrades', 'teachAcc', 'spyCount', 'folded', 'version', 'scale', 'active', 'region', 'settlements', 'muted', 'paused', 'cultures', 'salt', 'saltT', 'blocks', 'command', 'expedition', 'charts', 'relics', 'digs', 'sea', 'syndicate'];
 const snap = s => { const o = {}; for (const k of Object.keys(s)) if (!GLOBAL.includes(k)) o[k] = s[k]; return o; };
 export const settlementOf = (s, sid) => sid === s.active ? s : s.settlements[sid];
 export const foundedCount = s => s.region.tiles.filter(t => t.sid != null && t.sid > 0).length;
@@ -324,9 +334,9 @@ function sweepStore(s) {
 }
 // Save strings: JSON, base64 wrapped. Returns null when unreadable or from a newer version.
 export const serialize = s => btoa(unescape(encodeURIComponent(JSON.stringify(s))));
-export function deserialize(str) {
+export function deserialize(str) { try { return migrate(JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))))); } catch (e) { return null; } }
+function migrate(s) {
   try {
-    const s = JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))));
     if (!s || typeof s.version !== 'number' || s.version > VERSION || !Array.isArray(s.hexes) || s.hexes.length !== 37) return null;
     if (s.version < 2) s.paused = false;
     if (s.version < 3) { // cleared forests are the plain hexes that were not plain on the original map
@@ -356,6 +366,8 @@ export function deserialize(str) {
       for (const c of s.cultures || []) { c.tracks.metal = c.tracks.metal || 0; c.stages.metal = c.stages.metal || 0; } }
     if (s.version < 21) s.sea = freshSea();
     if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
+    if (s.version < 23 && !s.syndicate) s.syndicate = freshSyndicate();
+    if (s.syndicate && s.version < VERSION) for (const m of s.syndicate.members) if (m.state && m.state.version < VERSION) m.state = migrate(m.state) || newCore();
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
@@ -684,6 +696,8 @@ export function step(state, action) {
     const R = s.relics, k = LOOK_SLOT[action.id]; R.worn = R.worn || {}; if (R.worn[k] === action.id) delete R.worn[k]; else R.worn[k] = action.id;
   } else if (action.type === 'vitseen') {
     s.relics.seen = s.relics.seq || 0;
+  } else if (action.type === 'members') { // the member worker hands back its settlements (it owns them between ticks)
+    if (s.syndicate && Array.isArray(action.members)) s.syndicate.members = action.members;
   } else if (action.type === 'pause') {
     s.paused = action.value === undefined ? !s.paused : !!action.value;
   } else if (action.type === 'mute') {

@@ -1,0 +1,88 @@
+// P7a member engine: a member runs a full settlement on the same pure step(), through the same actions as the player.
+// A utility AI scores every legal action, weighted by personality; it acts every 4-12s and takes a 20-60s break now and then.
+// Pure and deterministic: a member's hand is part of the member (seeded rng, saved), and it advances in fixed 0.25s steps whatever dt arrives.
+import { step, BUILDINGS, COSTS, HALL, CHARTERS, RES_OF, isWorkable, canBuild, canAfford, canUpgrade, costOk, canCarve, canFold, canShip, cargoAvail, canWaystation, canStance,
+  canFound, foundOk, canRoad, roadOk, foundedCount, maxFounded, canSetOut, canBuyUp, upgradeList, stanceOf, priceOf, dist, hexAt, MAX_LEGS } from './state.js';
+
+export const HAND_STEP = 0.25, ACT_MIN = 4, ACT_MAX = 12, BREAK_MIN = 20, BREAK_MAX = 60, LOG_KEEP = 8;
+const nextR = h => { h.rng = (h.rng * 16807) % 2147483647; return h.rng / 2147483647; };
+const STANCE_PICK = ['trade', 'teach', 'spy', 'patron'];
+
+// every legal move with a base utility; traits tilt it. `action` may be a list played in order (set the dial, then go).
+export function candidates(m, rnd) {
+  const s = m.state, T = m.traits, out = [], push = (cat, action, score) => out.push({ cat, action, score });
+  const home = { q: 0, r: 0 }, nv = s.villagers.length;
+  // assign: an idle villager to the hex that serves the scarcest stock, a built hex first, near the Hall, not already crowded
+  const idle = s.villagers.find(v => v.task === 'idle' && !v.target && !v.dig && !v.tun);
+  if (idle) {
+    const want = res => 1 / (1 + (s.stock[res] || 0) / 20) + (res === 'grain' && s.stock.grain < nv * 3 ? .6 : 0) + (m.charter && CHARTERS[m.charter] && CHARTERS[m.charter].res === res ? .5 * T.focus : 0);
+    let best = null, bs = -1e9;
+    for (const h of s.hexes) { if (!isWorkable(h) || h.clear != null || h.razing != null || h.mound) continue;
+      const crowd = s.villagers.filter(v => v.target && v.target.q === h.q && v.target.r === h.r).length;
+      const sc = (h.building ? 2 : 0) + want(RES_OF[h.terrain]) - .15 * dist(h, home) - 1.5 * crowd + rnd() * .05;
+      if (sc > bs) { bs = sc; best = h; } }
+    if (best) push('assign', { type: 'assign', id: idle.id, q: best.q, r: best.r }, 1.0);
+  }
+  // build: the nearest legal hex of each affordable kind; need and thrift decide
+  const farms = s.hexes.filter(h => h.building === 'farm').length;
+  for (const k of Object.keys(BUILDINGS)) { if (!canAfford(s, k)) continue;
+    const hs = s.hexes.filter(h => canBuild(s, h.q, h.r, k)).sort((a, b) => dist(a, home) - dist(b, home) || a.q - b.q || a.r - b.r); if (!hs.length) continue;
+    const c = COSTS[k], cost = Object.values(c).reduce((a, b) => a + b, 0), need = k === 'farm' ? (s.stock.grain < 25 ? .3 : 0) : k === 'lumber' ? (s.stock.timber < 25 ? .3 : 0) : k === 'quarry' ? (s.stock.stone < 15 ? .3 : 0) : k === 'mill' ? (farms >= 2 ? .15 : -.2) : (nv >= HALL[s.hall.level].cap ? .2 : -.1);
+    push('build', { type: 'build', q: hs[0].q, r: hs[0].r, kind: k }, .55 + need - T.thrift * cost / 80); }
+  // upgrade: the Hall, the charter, the fold, blueprints
+  if (canUpgrade(s)) { const nl = s.hall.level + 1, c = HALL[nl].cost; if (costOk(s, c) && s.stock.grain - c.grain >= nv) push('upgrade', { type: 'upgrade' }, .85 - .25 * T.thrift); }
+  if (m.charter && s.hall.level >= 2 && !s.charter.kind && canCarve(s, m.charter)) push('upgrade', { type: 'charter', kind: m.charter }, .9);
+  if (s.scale === 'tile' && canFold(s)) push('upgrade', { type: 'fold' }, .6 + .3 * T.boldness);
+  { const id = upgradeList(s).filter(i => canBuyUp(s, i))[0]; if (id) push('upgrade', { type: 'blueprint', id }, .5); }
+  // ship: stock beyond a thrift-sized reserve goes to the culture whose order it fills, else the best price
+  const keep = { grain: 10 + nv * 2 + 20 * T.thrift, timber: 5 + 15 * T.thrift, stone: 5 + 10 * T.thrift, goods: 0, ore: 1e9 };
+  { let best = null;
+    for (const cu of s.cultures) for (const c of ['goods', 'grain', 'timber', 'stone']) { if (cu.id === 'isle' || !canShip(s, cu.id, c) || cargoAvail(s, c) - keep[c] < 5) continue;
+      const o = cu.order, sc = .35 + .45 * T.generosity + (o && !o.done && o.cargo === c ? .3 : 0) + (c === 'goods' ? .2 : 0) + (priceOf(cu, c) - 1) * .2 + rnd() * .03;
+      if (!best || sc > best.score) best = { cat: 'ship', action: { type: 'ship', cid: cu.id, cargo: c }, score: sc }; }
+    if (best) out.push(best); }
+  if (canWaystation(s) && s.stock.timber - 12 >= keep.timber) push('ship', { type: 'waystation' }, .3 + .2 * T.generosity);
+  // stance: each culture has a stance this member settles on from its traits (patron if generous, spy if bold, teach if thrifty, else trade)
+  if (s.folded) for (const cu of s.cultures) { if (cu.id === 'isle') continue;
+    const tilt = { trade: .3 + .2 * T.focus, teach: T.thrift, spy: T.boldness, patron: T.generosity }, h = (cu.id.charCodeAt(0) % 5) / 40;
+    const to = STANCE_PICK.slice().sort((a, b) => tilt[b] + (b === 'patron' ? h : 0) - tilt[a] - (a === 'patron' ? h : 0))[0];
+    if (to !== stanceOf(cu) && canStance(s, cu.id, to)) push('stance', { type: 'stance', cid: cu.id, to }, .15 + .35 * T.boldness); }
+  // found + road: bold members spread out; a road goes where a settlement could stand
+  if (s.scale === 'region' && s.active === 0 && foundedCount(s) < maxFounded(s)) {
+    const ts = s.region.tiles.slice().sort((a, b) => dist(a, home) - dist(b, home) || a.q - b.q || a.r - b.r), f = foundOk(s) ? ts.find(t => canFound(s, t.q, t.r)) : null;
+    if (f) push('found', { type: 'found', q: f.q, r: f.r }, .45 + .4 * T.boldness);
+    else if (roadOk(s)) { const r = ts.find(t => canRoad(s, t.q, t.r)); if (r) push('found', { type: 'road', q: r.q, r: r.r }, .35 + .3 * T.boldness); } }
+  // expedition: open sealed crates, or set out (bold members send longer trips)
+  if (s.expedition && s.expedition.finds.length) push('expedition', { type: 'expopen', i: 0 }, .6);
+  { const legs = Math.max(1, Math.min(MAX_LEGS, 1 + Math.round(T.boldness * 2)));
+    if (s.folded && canSetOut(s, legs)) push('expedition', [{ type: 'explegs', n: legs }, { type: 'expdial', b: Math.floor(rnd() * 6) }, { type: 'expgo' }], .3 + .5 * T.boldness); }
+  return out;
+}
+
+// one decision: argmax of utility + focus stickiness (a focused member keeps at one kind of work) + a little seeded noise
+export function decide(m) {
+  const h = m.hand, rnd = () => nextR(h), T = m.traits, cs = candidates(m, rnd);
+  let best = null, bs = .1;
+  for (const c of cs) { const sc = c.score + (c.cat === h.cat ? .25 * T.focus : 0) + rnd() * .3 * (1 - T.focus * .6); if (sc > bs) { bs = sc; best = c; } }
+  return best;
+}
+
+function act(m) {
+  const h = m.hand, c = decide(m), r = nextR(h);
+  h.t = ACT_MIN + (ACT_MAX - ACT_MIN) * r * (1 - .35 * m.traits.boldness); // 4-12s, bold members lean quick
+  if (!c) return;
+  for (const a of [].concat(c.action)) m.state = step(m.state, a);
+  h.cat = c.cat; h.acts++; const A = [].concat(c.action).pop();
+  m.log.push({ t: Math.round(m.state.time * 10) / 10, cat: c.cat, type: A.type, ...(A.kind ? { kind: A.kind } : {}), ...(A.cid ? { cid: A.cid, cargo: A.cargo } : {}) }); if (m.log.length > LOG_KEEP) m.log.shift();
+  if (nextR(h) < .08 + (1 - m.traits.focus) * .12) h.brk = BREAK_MIN + (BREAK_MAX - BREAK_MIN) * nextR(h); // a break: the settlement keeps ticking, the hand rests
+}
+
+// advance a member by dt play-seconds (any dt: it runs in fixed steps and keeps the remainder)
+export function tickMember(m0, dt) {
+  const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice() }, h = m.hand; h.acc += dt;
+  while (h.acc >= HAND_STEP - 1e-9) {
+    h.acc -= HAND_STEP; m.state = step(m.state, { type: 'tick', dt: HAND_STEP });
+    if (h.brk > 0) { h.brk = Math.max(0, h.brk - HAND_STEP); continue; }
+    h.t -= HAND_STEP; if (h.t <= 0) act(m); }
+  return m;
+}
