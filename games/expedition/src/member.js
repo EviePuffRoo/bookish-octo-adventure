@@ -78,7 +78,7 @@ function act(m) {
 }
 
 // what the main thread tells a member each tick: the player's need (null when comfortable), the member's regard for you, and parcels that reached its hall
-export const ctxFor = (m, c) => ({ need: c && c.need || null, fav: c && c.favs ? c.favs[m.id] || 0 : 0, give: c && c.give ? c.give.filter(g => g.mid === m.id) : [] });
+export const ctxFor = (m, c) => ({ need: c && c.need || null, fav: c && c.favs ? c.favs[m.id] || 0 : 0, give: c && c.give ? c.give.filter(g => g.mid === m.id) : [], works: c && c.works || [] });
 // a member fills your need in turn: sooner the higher its regard for you and its generosity, out of stock beyond a thrift-sized reserve
 function gift(m, ctx) {
   const T = m.traits, fav = Math.max(0, Math.min(FAV_MAX, ctx.fav || 0)); m.gt = (150 - 80 * fav / FAV_MAX) / (.4 + T.generosity);
@@ -87,14 +87,25 @@ function gift(m, ctx) {
   if (!hs || (hs.stock[c] || 0) - keep < n) { m.gt = 30; return; }
   hs.stock[c] -= n; m.seq = (m.seq || 0) + 1; m.out.push({ seq: m.seq, cargo: c, n, t: Math.round(m.state.time * 10) / 10 }); if (m.out.length > 6) m.out.shift();
 }
+// P7b: a member hands stock to a Great Work in turn: sooner the more generous, out of stock beyond a thrift-sized reserve, to the work it can fill best
+function workGive(m, ctx) {
+  const T = m.traits, hs = settlementOf(m.state, 0); m.wt = 90 - 40 * T.generosity; if (!hs || !ctx.works || !ctx.works.length) { m.wt = 25; return; }
+  const keep = { timber: 10 + 15 * T.thrift, stone: 8 + 10 * T.thrift, goods: 1 }, cap = T.generosity > .6 ? 20 : 10; let best = null, bs = 0;
+  for (const e of ctx.works) { const have = cargoAvail(m.state, e.cargo) - keep[e.cargo], n = Math.min(cap, Math.floor(have), e.n); if (n < Math.min(5, e.n)) continue; const sc = n + (e.cargo === 'goods' ? 3 : 0) + (m.charter && CHARTERS[m.charter] && CHARTERS[m.charter].res === e.cargo ? 2 : 0); if (sc > bs) { bs = sc; best = { ...e, n }; } }
+  if (!best) { m.wt = 25; return; }
+  if (best.cargo === 'goods') m.state.refinery.goods -= best.n; else hs.stock[best.cargo] -= best.n;
+  m.wseq = (m.wseq || 0) + 1; m.wout.push({ seq: m.wseq, kind: best.kind, cargo: best.cargo, n: best.n }); if (m.wout.length > 6) m.wout.shift();
+}
 // advance a member by dt play-seconds (any dt: it runs in fixed steps and keeps the remainder)
 export function tickMember(m0, dt, ctx = {}) {
-  const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice(), out: (m0.out || []).slice() }, h = m.hand; h.acc += dt;
+  const m = { ...m0, hand: { ...m0.hand }, log: m0.log.slice(), out: (m0.out || []).slice(), wout: (m0.wout || []).slice() }, h = m.hand; h.acc += dt;
   if (ctx.give && ctx.give.length) { m.state = JSON.parse(JSON.stringify(m.state)); const hs = settlementOf(m.state, 0), cp = caps(hs).storage; for (const g of ctx.give) hs.stock[g.cargo] = Math.min(cp, (hs.stock[g.cargo] || 0) + g.qty); }
   if (m.gt == null) m.gt = 60 + (m.id * 17) % 40;
+  if (m.wt == null) m.wt = 50 + (m.id * 23) % 40;
   while (h.acc >= HAND_STEP - 1e-9) {
     h.acc -= HAND_STEP; m.state = step(m.state, { type: 'tick', dt: HAND_STEP });
     m.gt -= HAND_STEP; if (m.gt <= 0) gift(m, ctx);
+    m.wt -= HAND_STEP; if (m.wt <= 0) workGive(m, ctx);
     if (h.brk > 0) { h.brk = Math.max(0, h.brk - HAND_STEP); continue; }
     h.t -= HAND_STEP; if (h.t <= 0) act(m); }
   return m;

@@ -19,7 +19,7 @@ await page.evaluate(() => window.__game.startFold()); await page.waitForTimeout(
 // a real swipe, as a finger would
 const sw = async (x0, x1) => { if (desktop) { await page.mouse.move(x0, H / 2); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, H / 2, { steps: 4 }); await page.mouse.move(x1, H / 2, { steps: 4 }); await page.mouse.up(); }
   else { const c = await page.context().newCDPSession(page); const p = (x, type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: H / 2 }] }); await p(x0, 'touchStart'); for (let i = 1; i <= 6; i++) { await p(x0 + (x1 - x0) * i / 6, 'touchMove'); } await p(x1, 'touchEnd'); } };
-await sw(W * .85, W * .15); await page.waitForTimeout(800); console.log('swipe hallU', await page.evaluate(() => window.__game.hallU)); await page.waitForTimeout(2200); await shot('2-hall');
+await sw(W * .95, W * .2); await page.waitForTimeout(800); console.log('swipe hallU', await page.evaluate(() => window.__game.hallU)); await page.waitForTimeout(2200); await shot('2-hall');
 console.log('hallU', await page.evaluate(() => window.__game.hallU));
 await page.evaluate(() => { const g = window.__game; g.state.stock.timber = 40; g.state.stock.stone = 40; g.state.stock.grain = 40; });
 await page.evaluate(() => { const g = window.__game, m = g.state.syndicate.members[0]; g.act({ type: 'gift', mid: m.id, cargo: 'timber' }); g.hall.say('CART SENT: 10 TIMBER', g.clock); g.hall.addNote(m.name + ' SENT 20 TIMBER', g.clock); });

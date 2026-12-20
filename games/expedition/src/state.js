@@ -1,5 +1,5 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 24;
+export const VERSION = 25;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -258,9 +258,25 @@ export function mkMember(id, seed, name, charter) {
   const traits = { thrift: tr(), boldness: tr(), generosity: tr(), focus: tr() }, st = newCore();
   st.rng = 1 + (seed * 7919) % 2147483000; st.seedB = seed;
   // P7a M2: favour.player = their regard for you (-10..10); owe = your regard for them; youGave/gaveYou count units; gt = their gift timer; out = gifts they sent you (seq numbered), taken = last seq you received
-  return { id, name, charter, traits, favour: { player: 0 }, owe: 0, youGave: 0, gaveYou: 0, taken: 0, seq: 0, gt: null, out: [], seed, state: st, log: [], hand: { t: 4 + Math.round(rnd() * 800) / 100, brk: 0, acc: 0, rng: 1 + (seed * 104729) % 2147483000, acts: 0, cat: null } };
+  return { id, name, charter, traits, favour: { player: 0 }, owe: 0, youGave: 0, gaveYou: 0, taken: 0, seq: 0, gt: null, out: [], seed, wt: null, wseq: 0, wout: [], wtaken: 0, state: st, log: [], hand: { t: 4 + Math.round(rnd() * 800) / 100, brk: 0, acc: 0, rng: 1 + (seed * 104729) % 2147483000, acts: 0, cat: null } };
 }
-export const freshSyndicate = () => ({ members: [mkMember(1, 7101, 'WREN', 'timberwright')], works: [], needs: [], parcels: [], pend: [], pseq: 0 });
+// P7b M1: four members and the Great Works. A work has 4 stages; `stage` counts finished ones, `given` is what the current one has received, `by` is the running tally per giver.
+export const ROSTER = [[1, 7101, 'WREN', 'timberwright'], [2, 7102, 'ASH', 'granary'], [3, 7103, 'BRAM', 'mason'], [4, 7104, 'IVY', 'timberwright']];
+export const WORKS = { span: { label: 'SPAN', base: { timber: 60, stone: 40, goods: 20 } }, lighthouse: { label: 'LIGHTHOUSE', base: { timber: 40, stone: 70, goods: 20 } }, observatory: { label: 'OBSERVATORY', base: { timber: 40, stone: 50, goods: 30 } } };
+export const WORK_KINDS = Object.keys(WORKS), WORK_STAGES = 4, WORK_X = 1.5, WORK_CARGOS = ['timber', 'stone', 'goods'];
+export const workReq = (kind, stage) => Object.fromEntries(Object.entries(WORKS[kind].base).map(([c, n]) => [c, Math.round(n * Math.pow(WORK_X, stage))]));
+export const freshWorks = () => WORK_KINDS.map(kind => ({ kind, stage: 0, given: {}, by: {} }));
+export const freshSyndicate = () => ({ members: ROSTER.map(r => mkMember(...r)), works: freshWorks(), needs: [], parcels: [], pend: [], pseq: 0, wlog: [], wseq: 0 });
+export const workOf = (s, kind) => s.syndicate && s.syndicate.works.find(w => w.kind === kind);
+// what the current stage still lacks, cargo by cargo (empty once the work is finished)
+export const workLack = w => { if (!w || w.stage >= WORK_STAGES) return {}; const q = workReq(w.kind, w.stage), o = {}; for (const c of WORK_CARGOS) { const r = q[c] - (w.given[c] || 0); if (r > 0) o[c] = r; } return o; };
+export const worksNeeds = s => { const o = []; for (const w of s.syndicate.works) for (const [cargo, n] of Object.entries(workLack(w))) o.push({ kind: w.kind, cargo, n }); return o; };
+export function addToWork(y, kind, cargo, n, who) {
+  const w = y.works.find(x => x.kind === kind); if (!w || w.stage >= WORK_STAGES) return 0; const put = Math.min(n, workLack(w)[cargo] || 0); if (put <= 0) return 0;
+  w.given[cargo] = (w.given[cargo] || 0) + put; w.by[who] = (w.by[who] || 0) + put; y.wseq++; y.wlog.push({ seq: y.wseq, who, kind, cargo, n: put });
+  if (!Object.keys(workLack(w)).length) { w.stage++; w.given = {}; y.wseq++; y.wlog.push({ seq: y.wseq, who: '', kind, stage: w.stage, done: true }); }
+  if (y.wlog.length > 12) y.wlog.shift(); return put; }
+export const canContribute = (s, kind, cargo) => { const w = workOf(s, kind); return !!w && WORK_CARGOS.includes(cargo) && cargoAvail(s, cargo) > 0 && (workLack(w)[cargo] || 0) > 0; };
 // P7a M2: needs board. A settlement's need is its scarcest of grain / timber / stone against a comfortable level; gifts are one cart (10 units) over GIFT_T seconds.
 export const GIFT_CARGOS = ['grain', 'timber', 'stone'], NEED_AT = { grain: 30, timber: 30, stone: 20 }, NEED_N = 20, GIFT_T = 12, FAV_MAX = 10;
 export function needOf(st) { const hs = st.settlements && st.active ? settlementOf(st, 0) : st; let best = 'timber', bs = 1e9;
@@ -376,7 +392,9 @@ function migrate(s) {
     if (s.version < 22) { Object.assign(s.sea, { pearls: 0, fisheries: [] }); if (s.region && s.region.store) s.region.store.grain = s.region.store.grain || 0; }
     if (s.version < 23 && !s.syndicate) s.syndicate = freshSyndicate();
     if (s.syndicate) { const y = s.syndicate; y.parcels = y.parcels || []; y.pend = y.pend || []; y.pseq = y.pseq || 0;
-      for (const m of y.members) { m.owe = m.owe || 0; m.youGave = m.youGave || 0; m.gaveYou = m.gaveYou || 0; m.taken = m.taken || 0; m.seq = m.seq || 0; if (m.gt === undefined) m.gt = null; m.out = m.out || []; } }
+      y.wlog = y.wlog || []; y.wseq = y.wseq || 0; if (!y.works || !y.works.length) y.works = freshWorks();
+      for (const r of ROSTER) if (!y.members.some(m => m.id === r[0])) y.members.push(mkMember(...r));
+      for (const m of y.members) { m.wt = m.wt === undefined ? null : m.wt; m.wseq = m.wseq || 0; m.wout = m.wout || []; m.wtaken = m.wtaken || 0; m.owe = m.owe || 0; m.youGave = m.youGave || 0; m.gaveYou = m.gaveYou || 0; m.taken = m.taken || 0; m.seq = m.seq || 0; if (m.gt === undefined) m.gt = null; m.out = m.out || []; } }
     if (s.syndicate && s.version < VERSION) for (const m of s.syndicate.members) if (m.state && m.state.version < VERSION) m.state = migrate(m.state) || newCore();
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
@@ -710,8 +728,13 @@ export function step(state, action) {
     if (s.syndicate && Array.isArray(action.members)) { const ms = s.syndicate.members, hs = settlementOf(s, 0), cp = hs && caps(hs).storage;
       for (const nm of action.members) { const om = ms.find(x => x.id === nm.id); if (!om) { ms.push(nm); continue; }
         // the worker owns the member's settlement, hand and gifts; the favour, tallies and the stock gifts land in are ours
-        om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out;
+        om.state = nm.state; om.hand = nm.hand; om.log = nm.log; om.gt = nm.gt; om.seq = nm.seq; om.out = nm.out; om.wt = nm.wt; om.wseq = nm.wseq; om.wout = nm.wout || [];
+        for (const e of om.wout) if (e.seq > (om.wtaken || 0)) { om.wtaken = e.seq; addToWork(s.syndicate, e.kind, e.cargo, e.n, om.name); }
         for (const e of nm.out || []) if (e.seq > om.taken && hs) { om.taken = e.seq; hs.stock[e.cargo] = Math.min(cp, (hs.stock[e.cargo] || 0) + e.n); om.gaveYou += e.n; om.owe = Math.max(-FAV_MAX, Math.min(FAV_MAX, om.owe + e.n / 10)); } } }
+  } else if (action.type === 'contribute') { // a hand of stock to a Great Work, from you
+    if (!canContribute(s, action.kind, action.cargo)) return s;
+    const n = Math.min(CART_CAP, cargoAvail(s, action.cargo), workLack(workOf(s, action.kind))[action.cargo]), put = addToWork(s.syndicate, action.kind, action.cargo, n, 'YOU');
+    if (action.cargo === 'goods') s.refinery.goods -= put; else s.stock[action.cargo] -= put;
   } else if (action.type === 'pendclear') {
     if (s.syndicate) s.syndicate.pend = [];
   } else if (action.type === 'gift') { // a cart of food or building stock to a member's hall

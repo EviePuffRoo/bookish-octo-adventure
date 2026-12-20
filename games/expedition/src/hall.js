@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
 import { mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
-import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX } from './state.js';
+import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute } from './state.js';
 
-export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30 };
+export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 }; // wx: the Works page stands this far east of the members page
 const MS = .42, PT = 1.46, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TERR_COL = { meadow: '#8da05a', forest: '#5d7243', rock: '#a39b8a', plain: '#c9b98f' }, TERR_H = { meadow: .07, forest: .09, rock: .14, plain: .06 };
 const BLD_COL = { farm: '#c9a845', lumber: '#7b5a3a', quarry: '#7f7a6b', house: '#b8923f', mill: '#e6dcc6' }, FLAG_COL = { granary: '#c9a845', timberwright: '#7b5a3a', mason: '#a9a392', smith: '#4F5F6B' };
@@ -15,11 +15,25 @@ const CHALK = '#EEE7D3';
 const ROAD = [V3(-4.6, 0, 6.6), V3(-4.6, 0, 1.4), V3(-3.55, 0, 1.4)]; // gate (south-west) to the plinth's west face
 const roadLen = ROAD.slice(1).reduce((a, p, i) => a + p.distanceTo(ROAD[i]), 0);
 const onRoad = u => { let d = clamp(u, 0, 1) * roadLen; for (let i = 1; i < ROAD.length; i++) { const l = ROAD[i].distanceTo(ROAD[i - 1]); if (d <= l || i === ROAD.length - 1) { const k = l ? clamp(d / l, 0, 1) : 0; return { p: ROAD[i - 1].clone().lerp(ROAD[i], k), dir: ROAD[i].clone().sub(ROAD[i - 1]).normalize() }; } d -= l; } };
-const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE' };
-const words = t => { const w = t.split(' '); if (t.length <= 15 || w.length < 3) return [t]; let best = 1, bd = 1e9; for (let k = 1; k < w.length; k++) { const d = Math.abs(w.slice(0, k).join(' ').length - w.slice(k).join(' ').length); if (d < bd) { bd = d; best = k; } } return [w.slice(0, best).join(' '), w.slice(best).join(' ')]; };
+const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE', goods: 'TOOLS' };
+const CLAB = c => CNAME[c] || String(c).toUpperCase();
+// the cargo a tap on a work would give right now (null when nothing fits)
+export const giveCargo = (s, kind) => WORK_CARGOS.find(c => canContribute(s, kind, c)) || null;
+const words = t => { const w = t.split(' '); if (t.length <= 24 || w.length < 3) return [t]; let best = 1, bd = 1e9; for (let k = 1; k < w.length; k++) { const d = Math.abs(w.slice(0, k).join(' ').length - w.slice(k).join(' ').length); if (d < bd) { bd = d; best = k; } } return [w.slice(0, best).join(' '), w.slice(best).join(' ')]; };
+export const workNote = e => e.done ? 'THE ' + WORKS[e.kind].label + ' RAISED STAGE ' + e.stage : e.who + ' GAVE ' + e.n + ' ' + CLAB(e.cargo) + ' TO THE ' + WORKS[e.kind].label;
 export const noteText = (name, e) => e.cat === 'gift' ? name + ' SENT ' + e.n + ' ' + CNAME[e.cargo] : e.cat === 'got' ? e.n + ' ' + CNAME[e.cargo] + ' REACHED ' + name
   : ({ build: name + ' BUILT A ' + String(e.kind || 'BUILDING').toUpperCase(), upgrade: e.type === 'fold' ? name + ' FOLDED' : e.type === 'charter' ? name + ' CARVED A CHARTER' : name + ' RAISED THE HALL', ship: name + ' SHIPPED ' + String(e.cargo || 'GOODS').toUpperCase(),
     stance: name + ' CHANGED A STANCE', found: e.type === 'road' ? name + ' LAID A ROAD' : name + ' FOUNDED A TILE', expedition: name + ' SET OUT' })[e.cat] || null;
+
+// a sunk tablet with a chiselled word, drawn at 1024px so the big toast stays crisp
+function bigLabel(pw, ph) {
+  const m = textPlane(1024, Math.round(1024 * ph / pw), pw, ph, (g, w, h, txt) => { g.clearRect(0, 0, w, h);
+    const r = h * .22; g.fillStyle = 'rgba(80,60,40,.34)'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.fill();
+    g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.stroke();
+    g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 5; g.beginPath(); g.roundRect(11, 14, w - 12, h - 12, r); g.stroke();
+    let f = h * .62; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(txt).width > w * .86 && f > 24) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
+  Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.receiveShadow = false; m.renderOrder = 4; return m;
+}
 
 export function createHall({ world }) {
   const { realScene, capMat, PH } = world;
@@ -27,9 +41,9 @@ export function createHall({ world }) {
   const hits = [], hitBox = (w, h, d, x, y, z, k, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, y, z); m.userData.hall = { k, i }; g.add(m); hits.push(m); return m; };
   const slate = mat(PAL.slate, .9), rope = mat('#8a7350', .95);
   // the dais, the plinth, the stone the plaque lies on
-  const dais = bevBox(HALLV.w + 1.6, .34, 13.6, .06, capMat); dais.position.set(0, .17, 1.2); g.add(dais);
+  const dais = bevBox(HALLV.w + 1.6, .34, 19.0, .06, capMat); dais.position.set(0, .17, 3.9); g.add(dais);
   const plinth = bevBox(6.8, 1.12, 5.0, .07, capMat); plinth.position.set(0, .34 + .56, -.3); g.add(plinth);
-  const plSlab = bevBox(6.4, .36, 2.9, .06, capMat); plSlab.position.set(0, .34 + .18, 5.2); g.add(plSlab);
+  const plSlab = bevBox(6.4, .36, 2.9, .06, capMat); plSlab.position.set(0, .34 + .18, 8.15); g.add(plSlab);
   shadowed(dais); shadowed(plinth); shadowed(plSlab); hitBox(6.8, 2.4, 5.0, 0, 1.5, -.3, 'ally');
   // --- the live miniature: instanced hex prisms, trees, buildings and villagers on the plinth
   const mini = new THREE.Group(); mini.position.set(0, PT, -.3); g.add(mini);
@@ -73,7 +87,7 @@ export function createHall({ world }) {
       engrave(c, (v > 0 ? '+' : '') + (Math.round(v * 10) / 10), mx, y - 44, 36, FONT_NUM, '700 '); };
     track(190, 'THEIR REGARD', m.fav, m.fav >= 0 ? PAL.lichen : PAL.slate); track(290, 'YOUR REGARD', m.owe, m.owe >= 0 ? PAL.lichen : PAL.slate);
     engrave(c, 'YOU SENT ' + m.youGave + ' · THEY SENT ' + m.gaveYou, w / 2, 385, 46, FONT_NUM, '700 '); });
-  plaque.rotation.x = -Math.PI / 2; plaque.position.set(0, .34 + .37, 5.2); g.add(plaque); plaque.receiveShadow = true;
+  plaque.rotation.x = -Math.PI / 2; plaque.position.set(0, .34 + .37, 8.15); g.add(plaque); plaque.receiveShadow = true;
   // --- the beam and two hanging slate need tablets (chalk)
   const BY = 5.7, BZ = -3.9;
   for (const sx of [-1, 1]) { const p = bevBox(.34, BY, .34, .05, capMat); p.position.set(sx * 4.9, .34 + BY / 2, BZ); g.add(p); shadowed(p); }
@@ -95,13 +109,13 @@ export function createHall({ world }) {
   const tl = tablet(-2.55, 'send'), tr = tablet(2.55, 'need');
   // --- note-stones: slabs that surface on the dais and sink after 30s
   const notes = [], noteSeen = new Set(); let noteN = 0;
-  const NX = [-3.45, 0, 3.45];
-  for (let i = 0; i < HALLV.notes; i++) { const grp = new THREE.Group(); grp.position.set(NX[i], .34, 3.3); g.add(grp); const sl = bevBox(3.2, .46, .95, .06, capMat); sl.position.y = .12; grp.add(sl); shadowed(sl);
-    const lab = textPlane(768, 226, 3.0, .88, (c, w, h, txt) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(80,60,40,.18)'; c.beginPath(); c.roundRect(10, 10, w - 20, h - 20, 26); c.fill(); c.strokeStyle = 'rgba(60,44,30,.7)'; c.lineWidth = 5; c.stroke();
-      const ls = words(txt); let f = ls.length > 1 ? 66 : 74; c.font = `${f}px ${FONT_CARVED}`; while (Math.max(...ls.map(l => c.measureText(l).width)) > w * .86 && f > 26) { f -= 3; c.font = `${f}px ${FONT_CARVED}`; }
+  const NZ = [3.15, 4.55, 5.95], NW = 6.4, NH = 1.3;
+  for (let i = 0; i < HALLV.notes; i++) { const grp = new THREE.Group(); grp.position.set(0, .34, NZ[i]); g.add(grp); const sl = bevBox(NW, .46, NH, .06, capMat); sl.position.y = .12; grp.add(sl); shadowed(sl);
+    const lab = textPlane(1024, Math.round(1024 * (NH - .2) / (NW - .2)), NW - .2, NH - .2, (c, w, h, txt) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(80,60,40,.18)'; c.beginPath(); c.roundRect(10, 10, w - 20, h - 20, 26); c.fill(); c.strokeStyle = 'rgba(60,44,30,.7)'; c.lineWidth = 5; c.stroke();
+      const ls = words(txt); let f = ls.length > 1 ? 70 : 96; c.font = `${f}px ${FONT_CARVED}`; while (Math.max(...ls.map(l => c.measureText(l).width)) > w * .86 && f > 26) { f -= 3; c.font = `${f}px ${FONT_CARVED}`; }
       ls.forEach((l, k) => engrave(c, l, w / 2, h / 2 + (k - (ls.length - 1) / 2) * (f + 6) + 4, f)); });
     Object.assign(lab.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .365, 0); lab.renderOrder = 3; grp.add(lab);
-    grp.visible = false; hitBox(3.2, .9, 1.1, NX[i], .6, 3.3, 'note', i); notes.push({ grp, lab, t0: -99, txt: '', id: 0 }); }
+    grp.visible = false; hitBox(NW, .9, NH + .1, 0, .6, NZ[i], 'note', i); notes.push({ grp, lab, t0: -99, txt: '', id: 0 }); }
   function addNote(txt, t) { if (!txt) return; let n = notes.find(x => !x.grp.visible) || notes.slice().sort((a, b) => a.t0 - b.t0)[0]; n.txt = txt; n.t0 = t; n.id = ++noteN; n.lab.userData.redraw(txt); n.grp.visible = true; n.grp.position.y = -.7; }
   // --- the chalk road and carts
   const dashI = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, .02, .5), new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: .8, fog: false }), 40);
@@ -113,42 +127,121 @@ export function createHall({ world }) {
     const load = new THREE.Mesh(new THREE.BoxGeometry(.4, .24, .6), mat(CARGO_COL.timber)); load.position.y = .38; bed.add(load); c.userData.load = load; c.scale.setScalar(1.35); shadowed(c); c.visible = false; g.add(c); return c; }
   const cartIn = makeCart(), cartOut = makeCart(); let outRun = null;
   // --- stone toast (carved word that rises from the dais)
-  const toast = new THREE.Group(); toast.position.set(0, .34, 2.35); g.add(toast); let toastT = -9;
-  { const sl = bevBox(5.4, .2, 1.05, .05, capMat); sl.position.y = .05; toast.add(sl); shadowed(sl); } const toastLab = stoneLabel(5.1, .86); toastLab.rotation.x = -Math.PI / 2; toastLab.position.set(0, .17, 0); toast.add(toastLab); toast.visible = false;
+  const toast = new THREE.Group(); toast.position.set(0, .9, -9.4); g.add(toast); let toastT = -9;
+  { const sl = bevBox(8.2, .24, 1.7, .06, capMat); sl.position.y = .05; toast.add(sl); shadowed(sl); } const toastLab = bigLabel(7.9, 1.5); toastLab.rotation.x = -Math.PI / 2; toastLab.position.set(0, .17, 0); toast.add(toastLab); toast.visible = false;
   const say = (txt, t) => { toastLab.userData.redraw(txt); toastT = t; };
-  // --- the cue on the region table: a carved arrow tablet on the south-east rim (swiping east also works)
-  const cue = new THREE.Group(); cue.position.set(8.9, 0, 13.4); cue.visible = false; realScene.add(cue);
-  { const sl = bevBox(2.4, .5, 1.3, .06, capMat); sl.position.y = .25; cue.add(sl); shadowed(sl); }
-  const cueFace = textPlane(768, 416, 2.2, 1.17, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.55)'; c.lineWidth = o.glow ? 16 : 7; c.strokeRect(10, 10, w - 20, h - 20);
-    engrave(c, 'HALL', 250, h / 2 + 6, 150);
-    const sh = (dx, cc) => { c.fillStyle = cc; c.beginPath(); c.moveTo(560 + dx, 110); c.lineTo(710 + dx, 208); c.lineTo(560 + dx, 306); c.lineTo(560 + dx, 250); c.lineTo(470 + dx, 250); c.lineTo(470 + dx, 166); c.lineTo(560 + dx, 166); c.closePath(); c.fill(); };
-    sh(6, 'rgba(255,248,230,.8)'); sh(0, 'rgba(70,50,34,.92)'); });
-  cueFace.rotation.x = -Math.PI / 2; cueFace.position.y = .515; cue.add(cueFace); let cueSig = '';
-  const cueHit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 2.4), new THREE.MeshBasicMaterial({ visible: false })); cueHit.position.y = .5; cue.add(cueHit);
-  const cueCenter = V3(8.9, .5, 13.4);
+  // --- the cue on the region table: a tall carved slab in the free east strip of the south band (x 8..10.6), with an ochre inlay and chevrons that march toward the gallery
+  const CW = 1.85, CD = 5.4, cuePos = V3(8.55, 0, 14.5);
+  const cue = new THREE.Group(); cue.position.copy(cuePos); cue.visible = false; realScene.add(cue);
+  { const sl = bevBox(CW, .5, CD, .07, capMat); sl.position.y = .25; cue.add(sl); shadowed(sl); }
+  const cueFace = textPlane(296, Math.round(296 * CD / CW), CW - .2, CD - .2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.6)'; c.lineWidth = o.glow ? 22 : 9; c.strokeRect(10, 10, w - 20, h - 20); c.strokeStyle = 'rgba(91,70,50,.35)'; c.lineWidth = 4; c.strokeRect(34, 34, w - 68, h - 68);
+    engrave(c, 'HALL', w / 2, h * .12, 84); engrave(c, 'THE', w / 2, h * .73, 48); engrave(c, 'GALLERY', w / 2, h * .8, 44); engrave(c, 'SWIPE >', w / 2, h * .89, 40); });
+  cueFace.rotation.x = -Math.PI / 2; cueFace.position.y = .505; cue.add(cueFace); let cueSig = '';
+  const chevTex = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = PAL.ochre; c.strokeStyle = PAL.loam; c.lineWidth = 8; c.beginPath(); c.moveTo(16, 14); c.lineTo(96, 64); c.lineTo(16, 114); c.lineTo(46, 64); c.closePath(); c.fill(); c.stroke(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const chevs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62), new THREE.MeshBasicMaterial({ map: chevTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.rotation.x = -Math.PI / 2; m.position.y = .52; m.renderOrder = 5; cue.add(m); return m; });
+  const cueHit = new THREE.Mesh(new THREE.BoxGeometry(CW + 1.2, 2, CD + .6), new THREE.MeshBasicMaterial({ visible: false })); cueHit.position.set(-.4, 1, 0); cue.add(cueHit); const cueCenter = V3(cuePos.x, .5, cuePos.z);
+  // --- the member tabs (four carved stones on the dais front) and the way to the Works page
+  const tabs = []; let sel = 0, selChanged = true;
+  const stoneTab = (w, d, draw, k, i, x, z, grp) => { const body = bevBox(w, .4, d, .06, capMat); body.position.set(x, .34 + .2, z); grp.add(body); shadowed(body);
+    const f = textPlane(512, Math.round(512 * d * .86 / (w * .94)), w * .94, d * .86, draw); f.rotation.x = -Math.PI / 2; f.position.set(x, .34 + .405, z); f.receiveShadow = false; Object.assign(f.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); f.renderOrder = 3; grp.add(f);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(w + .1, 1.2, d + .5), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(x, .8, z); h.userData.hall = { k, i }; grp.add(h); hits.push(h); return { body, f, sig: '' }; };
+  const TABX = [-3.3, -1.1, 1.1, 3.3], TABZ = 10.55;
+  for (let i = 0; i < 4; i++) tabs.push(stoneTab(2.05, 1.25, (c, w, h, o) => { c.fillStyle = o.on ? '#e2d3a8' : '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.on ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.on ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
+    let f = 120; c.font = `${f}px ${FONT_CARVED}`; while (c.measureText(o.name).width > w * .8 && f > 30) { f -= 4; c.font = `${f}px ${FONT_CARVED}`; } engrave(c, o.name, w / 2, h * .48, f); }, 'tab', i, TABX[i], TABZ, g));
+  const navArrow = (c, w, h, dir) => { const x0 = dir > 0 ? w * .87 : w * .12, k = .72; c.fillStyle = 'rgba(70,50,34,.92)'; c.beginPath(); c.moveTo(x0 + dir * 70 * k, h / 2); c.lineTo(x0 - dir * 10 * k, h / 2 - 78 * k); c.lineTo(x0 - dir * 10 * k, h / 2 - 28 * k); c.lineTo(x0 - dir * 80 * k, h / 2 - 28 * k); c.lineTo(x0 - dir * 80 * k, h / 2 + 28 * k); c.lineTo(x0 - dir * 10 * k, h / 2 + 28 * k); c.lineTo(x0 - dir * 10 * k, h / 2 + 78 * k); c.closePath(); c.fill(); };
+  const toWorks = stoneTab(4.0, 1.25, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.glow ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'WORKS', w * .38, h * .5, 92); navArrow(c, w, h, 1); }, 'works', 0, 0, 12.2, g);
+  // --- the Works page: a second dais east of the members page; three works, each on its own stone band with a carved progress panel
+  const wg = new THREE.Group(); wg.position.set(HALLV.wx, 0, 0); g.add(wg);
+  { const d = bevBox(HALLV.w + 1.6, .34, 21.6, .06, capMat); d.position.set(0, .17, 2.6); wg.add(d); shadowed(d); }
+  const toMembers = stoneTab(4.0, 1.25, (c, w, h) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16); engrave(c, 'MEMBERS', w * .6, h * .5, 66); navArrow(c, w, h, -1); }, 'members', 0, 0, 11.4, wg);
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#f2d9a0', emissive: '#C8963E', emissiveIntensity: 0, roughness: .6 });
+  const cut = mat('#cdbf9f', .9), warm = mat('#b8a47c', .9), pale = mat('#e6dcc6', .85), rough = mat('#a39b8a', .95), water = mat('#6f8a96', .6);
+  const part = (grp, base, ...kids) => { const p = new THREE.Group(); p.position.y = base; for (const k of kids) p.add(k); shadowed(p); grp.add(p); return { g: p, base }; };
+  const BUILD = {
+    span: M0 => [part(M0, 0, box(.9, 1.0, 1.7, cut, -1.65, .5, 0), box(.9, 1.0, 1.7, cut, 1.65, .5, 0)),
+      part(M0, 0, cyl(.3, .38, .95, warm, -.5, .47, 0, 8), cyl(.3, .38, .95, warm, .5, .47, 0, 8)),
+      part(M0, 1.0, box(4.4, .2, 1.3, pale, 0, .1, 0)),
+      part(M0, 1.2, box(4.4, .22, .1, cut, 0, .11, .6), box(4.4, .22, .1, cut, 0, .11, -.6), box(.18, .6, .18, warm, -2.1, .3, .6), box(.18, .6, .18, warm, 2.1, .3, .6), box(.18, .6, .18, warm, -2.1, .3, -.6), box(.18, .6, .18, warm, 2.1, .3, -.6), (() => { const l = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), lampMat); l.position.set(0, .5, 0); return l; })())],
+    lighthouse: M0 => [part(M0, 0, cyl(1.0, 1.15, .9, cut, 0, .45, 0, 9)), part(M0, .9, cyl(.78, 1.0, .95, pale, 0, .475, 0, 9)), part(M0, 1.85, cyl(.58, .78, .9, cut, 0, .45, 0, 9)),
+      part(M0, 2.75, cyl(.7, .7, .1, warm, 0, .05, 0, 9), cyl(.4, .4, .45, lampMat, 0, .33, 0, 9), cyl(0, .6, .5, mat('#8b5e3c'), 0, .8, 0, 9))],
+    observatory: M0 => [part(M0, 0, box(2.0, .8, 2.0, cut, 0, .4, 0)), part(M0, .8, cyl(.82, .9, .8, pale, 0, .4, 0, 10)),
+      part(M0, 1.6, new THREE.Mesh(new THREE.SphereGeometry(.82, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#8d9a8e', .6))),
+      part(M0, 1.6, (() => { const t = cyl(.1, .13, 1.1, warm, .2, .75, .0, 8); t.rotation.z = -.9; return t; })(), cyl(0, .08, .4, lampMat, -.1, 1.65, 0, 6))] };
+  const TOPS = { span: [1.0, 1.0, 1.2, 1.8], lighthouse: [.9, 1.85, 2.75, 3.6], observatory: [.8, 1.6, 2.4, 2.9] }, FP = { span: [5.0, 2.1], lighthouse: [2.6, 2.6], observatory: [2.7, 2.7] };
+  const works = {}, WZ = { span: -3.6, lighthouse: 1.5, observatory: 6.6 };
+  const PW = 5.6, PHH = 3.9, ROM = ['I', 'II', 'III', 'IV'];
+  for (const kind of WORK_KINDS) {
+    const bg = new THREE.Group(); bg.position.set(0, .34, WZ[kind]); wg.add(bg);
+    const band = bevBox(9.8, .26, 4.8, .06, capMat); band.position.y = .13; bg.add(band); shadowed(band);
+    const M0 = new THREE.Group(); M0.position.set(-3.3, .26, 0); M0.scale.setScalar(kind === 'span' ? .6 : .95); bg.add(M0);
+    if (kind === 'span') { const w = box(5.4, .05, 2.2, water, 0, .03, 0); M0.add(w); }
+    const parts = BUILD[kind](M0), sc = new THREE.Group(); M0.add(sc); const [fw, fd] = FP[kind];
+    const poles = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const p = box(.07, 1, .07, M.wood, a * fw / 2, .5, b * fd / 2); sc.add(p); return p; }); const rungs = [];
+    for (let l = 0; l < 4; l++) { const grpR = new THREE.Group(); grpR.position.y = .7 + l * .9; for (const sz of [-1, 1]) grpR.add(box(fw, .06, .06, M.wood, 0, 0, sz * fd / 2)); for (const sx of [-1, 1]) grpR.add(box(.06, .06, fd, M.wood, sx * fw / 2, 0, 0)); sc.add(grpR); rungs.push(grpR); }
+    shadowed(sc);
+    const panel = textPlane(1120, Math.round(1120 * PHH / PW), PW, PHH, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
+      engrave(c, o.label, w / 2, 92, 140);
+      for (let i = 0; i < WORK_STAGES; i++) { const x = w / 2 - 150 + i * 100, y = 205; c.beginPath(); c.moveTo(x, y - 36); c.lineTo(x + 36, y); c.lineTo(x, y + 36); c.lineTo(x - 36, y); c.closePath();
+        c.fillStyle = i < o.stage ? PAL.lichen : 'rgba(80,60,40,.18)'; c.fill(); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.stroke(); }
+      if (o.stage >= WORK_STAGES) { engrave(c, 'FINISHED', w / 2, 420, 150); engrave(c, o.foot, w / 2, 640, 70); return; }
+      engrave(c, 'STAGE ' + ROM[o.stage] + ' OF IV', w / 2, 290, 72);
+      o.rows.forEach((r, i) => { const y = 400 + i * 118; engrave(c, r.name, 185, y, 62); const x0 = 360, x1 = 800; c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(x0, y - 26, x1 - x0, 52);
+        c.fillStyle = r.have >= r.need ? PAL.lichen : PAL.ochre; c.fillRect(x0, y - 26, (x1 - x0) * Math.min(1, r.have / r.need), 52); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.strokeRect(x0, y - 26, x1 - x0, 52);
+        engrave(c, r.have + '/' + r.need, 955, y, 84, FONT_NUM, '700 '); });
+      engrave(c, o.foot, w / 2, 770, 62); });
+    panel.rotation.x = -Math.PI / 2; panel.position.set(2.05, .26 + .02, 0); bg.add(panel); panel.receiveShadow = true;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.6, 4.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .9, 0); hit.userData.hall = { k: 'work', i: kind }; bg.add(hit); hits.push(hit);
+    works[kind] = { bg, M0, parts, sc, poles, rungs, panel, sig: '', disp: [0, 0, 0, 0], scH: 0, bump: -9, tops: TOPS[kind], lamp: 0 };
+  }
+  const lastBy = (y, kind) => { for (let i = y.wlog.length - 1; i >= 0; i--) if (y.wlog[i].kind === kind && !y.wlog[i].done) return y.wlog[i]; return null; };
+  function syncWorks(s, dt, t) {
+    const y = s.syndicate; let lampMax = 0;
+    for (const w of y.works) { const o = works[w.kind]; if (!o) continue;
+      const need = workReq(w.kind, Math.min(w.stage, WORK_STAGES - 1)), gc = giveCargo(s, w.kind), lb = lastBy(y, w.kind);
+      const foot = w.stage >= WORK_STAGES ? 'RAISED BY ALL HANDS' : gc ? 'TAP · GIVE ' + Math.min(CART_CAP, gc === 'goods' ? s.refinery.goods : s.stock[gc], workLack(w)[gc]) + ' ' + CLAB(gc) : lb ? 'LAST: ' + lb.who + ' ' + lb.n + ' ' + CLAB(lb.cargo) : 'NOTHING IN STOCK TO GIVE';
+      const sg = JSON.stringify([w.stage, w.given, foot]); if (sg !== o.sig) { o.sig = sg; o.panel.userData.redraw({ label: WORKS[w.kind].label, stage: w.stage, foot, rows: WORK_CARGOS.map(c => ({ name: CLAB(c), have: w.given[c] || 0, need: need[c] })) }); }
+      // the part being built rises with what has arrived; finished parts stand; scaffolding climbs after it
+      const req = Object.values(need).reduce((a, b) => a + b, 0), got = Object.values(w.given).reduce((a, b) => a + b, 0), prog = w.stage >= WORK_STAGES ? 0 : got / req, k = 1 - Math.exp(-dt * 3.2);
+      let top = 0;
+      o.parts.forEach((p, i) => { const tg = i < w.stage ? 1 : i === w.stage ? prog : 0; o.disp[i] += (tg - o.disp[i]) * k; const v = o.disp[i]; p.g.visible = v > .01; p.g.scale.y = Math.max(.001, v);
+        if (i === 3 && w.stage >= WORK_STAGES) { /* finished: the lamp lights */ } if (p.g.visible) top = Math.max(top, p.base + (o.tops[i] - p.base) * v); });
+      const sh = w.stage >= WORK_STAGES ? 0 : top + .9; o.scH += (sh - o.scH) * k; o.sc.visible = o.scH > .08;
+      for (const p of o.poles) { p.scale.y = Math.max(.01, o.scH); p.position.y = o.scH / 2; } o.rungs.forEach((r, i) => { r.visible = r.position.y < o.scH - .1; });
+      const lampT = w.stage >= WORK_STAGES ? .9 + Math.sin(t * 2) * .2 : 0; o.lamp += (lampT - o.lamp) * k; lampMax = Math.max(lampMax, o.lamp);
+      const bp = clamp((t - o.bump) / .5, 0, 1); o.M0.scale.y = (w.kind === 'span' ? .6 : .95) * (1 + Math.sin(bp * Math.PI) * .06); }
+    lampMat.emissiveIntensity = lampMax;
+  }
   // --- sync
   let kickT = -9, bump = -9, lastAct = new Map(), plSig = '', warmed = false;
-  function noteFrom(m, t) { // new log entries and gifts become note-stones (the first look just remembers what was already there)
-    for (const e of m.log) { const key = m.id + ':' + e.t + e.type; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && e.cat !== 'assign') addNote(noteText(m.name, { ...e, cat: e.cat }), t); }
-    for (const o of m.out || []) { const key = m.id + ':out' + o.seq; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed) { addNote(noteText(m.name, { cat: 'gift', n: o.n, cargo: o.cargo }), t); outRun = { t0: t, dur: 8, cargo: o.cargo }; } }
-    if (noteSeen.size > 400) noteSeen.clear();
+  function noteFrom(m, t, quiet) { // new log entries and gifts become note-stones (the first look just remembers what was already there)
+    for (const e of m.log) { const key = m.id + ':' + e.t + e.type; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && !quiet && e.cat !== 'assign') addNote(noteText(m.name, { ...e, cat: e.cat }), t); }
+    for (const o of m.out || []) { const key = m.id + ':out' + o.seq; if (noteSeen.has(key)) continue; noteSeen.add(key); if (warmed && !quiet) { addNote(noteText(m.name, { cat: 'gift', n: o.n, cargo: o.cargo }), t); if (ally && m.id === ally.id) outRun = { t0: t, dur: 8, cargo: o.cargo }; } }
+    if (noteSeen.size > 700) { let k = 0; for (const x of noteSeen) { noteSeen.delete(x); if (++k > 300) break; } }
   }
+  const wSeen = new Set();
+  function noteWorks(s, t, quiet) { for (const e of s.syndicate.wlog) { if (wSeen.has(e.seq)) continue; wSeen.add(e.seq); if (warmed && !quiet && e.who !== 'YOU') addNote(workNote(e), t); if (warmed && !quiet && works[e.kind]) works[e.kind].bump = t; } }
   const tabText = (s, m) => { const mn = memberNeed(m), pn = playerNeed(s), have = s.stock[mn.cargo] || 0, par = parcelOf(s, m.id);
     return { l: { l1: mn.low ? m.name + ' NEEDS' : m.name + ' COULD USE', l2: mn.n + ' ' + CNAME[mn.cargo], l3: par ? 'CART ' + Math.max(1, Math.ceil(GIFT_T - par.t)) + 's' : have > 0 ? 'TAP · SEND ' + Math.min(CART_CAP, have) : 'YOU HAVE NONE' },
       r: pn.low ? { l1: 'YOU NEED', l2: pn.n + ' ' + CNAME[pn.cargo], l3: m.name + ' GIVES IN TURN' } : { l1: 'YOU NEED NOTHING', l2: 'ALL WELL', l3: m.name + ' WAITS' } }; };
-  function sync(s, dt, t, f, u, open) {
-    const m = s.syndicate && s.syndicate.members[0]; g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
+  function sync(s, dt, t, f, u, open, page = 0) {
+    const ms = s.syndicate && s.syndicate.members, m = ms && (ms[sel] || ms[0]); g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
     if (!m) return;
-    const nm = { name: m.name, charter: m.charter };
-    if (cue.visible) { const glow = !m.youGave && !m.gaveYou, sg = m.name + glow; if (sg !== cueSig) { cueSig = sg; cueFace.userData.redraw({ name: m.name, glow }); } cue.position.y = Math.max(0, Math.sin(t * 2.2) * .02 * (glow ? 1 : 0)); }
-    if (!g.visible && !warmed) { noteFrom(m, t); warmed = true; }
-    if (!g.visible) return;
-    warmed = true; noteFrom(m, t); ally = m;
+    wg.visible = page > .02;
+    if (cue.visible) { const glow = !ms.some(x => x.youGave || x.gaveYou), sg = 'c' + glow; if (sg !== cueSig) { cueSig = sg; cueFace.userData.redraw({ glow }); }
+      // chevrons march east in turn (a slight crouch west first), brightest when you have never visited
+      chevs.forEach((m, i) => { const ph = (t * .5 + i / 3) % 1, k = easeInOut(ph); m.position.set(-.6 + k * 1.2 + (ph < .1 ? -.08 * Math.sin(ph / .1 * Math.PI) : 0), .52, -.3); m.material.opacity = Math.sin(ph * Math.PI) * (glow ? 1 : .65); });
+      cue.position.y = Math.max(0, Math.sin(t * 2.2) * .02 * (glow ? 1 : 0)); }
+    if (!g.visible) { for (const x of ms) noteFrom(x, t, true); noteWorks(s, t, true); warmed = true; return; }
+    for (const x of ms) noteFrom(x, t); noteWorks(s, t); ally = m; syncWorks(s, dt, t);
+    if (selChanged) { selChanged = false; sigM = ''; plSig = ''; tl.sig = tr.sig = ''; vp.length = 0; cartIn.visible = false; lastAct.delete('par'); for (let i = 0; i < 4; i++) tabs[i].sig = ''; }
+    for (let i = 0; i < 4 && ms[i]; i++) { const sg = ms[i].name + (i === sel); if (sg !== tabs[i].sig) { tabs[i].sig = sg; tabs[i].f.userData.redraw({ name: ms[i].name, on: i === sel }); } }
+    { const sg = 'w' + (!ms.some(x => x.youGave || x.gaveYou) ? 1 : 0); if (sg !== toWorks.sig) { toWorks.sig = sg; toWorks.f.userData.redraw({ glow: false }); toMembers.f.userData.redraw(); } }
     const st = m.state, hs = settlementOf(st, 0) || st;
-    { const sg = st.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.level || 0) + (h.site ? 's' : '')).join('') + st.hall.level + st.charter.kind; if (sg !== sigM) { sigM = sg; rebuild(st); } }
+    { const sg = m.id + st.hexes.map(h => (h.building || '-') + h.terrain[0] + (h.level || 0) + (h.site ? 's' : '')).join('') + st.hall.level + st.charter.kind; if (sg !== sigM) { sigM = sg; rebuild(st); } }
     villagers(st, dt, t); flag.userData.cloth.rotation.y = Math.sin(t * 3) * .35;
     mini.scale.y = 1 + Math.max(0, Math.sin(clamp((t - bump) / .5, 0, 1) * Math.PI)) * .12;
-    { const sg = [Math.round(m.favour.player * 10), Math.round(m.owe * 10), Math.round(m.youGave), Math.round(m.gaveYou), st.hall.level, m.charter].join(); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ name: m.name, charter: m.charter, hall: st.hall.level, fav: m.favour.player, owe: m.owe, youGave: m.youGave, gaveYou: m.gaveYou }); } }
+    { const sg = [m.id, Math.round(m.favour.player * 10), Math.round(m.owe * 10), Math.round(m.youGave), Math.round(m.gaveYou), st.hall.level, m.charter].join(); if (sg !== plSig) { plSig = sg; plaque.userData.redraw({ name: m.name, charter: m.charter, hall: st.hall.level, fav: m.favour.player, owe: m.owe, youGave: m.youGave, gaveYou: m.gaveYou }); } }
     { const T = tabText(s, m), sl = JSON.stringify(T.l), sr = JSON.stringify(T.r); if (sl !== tl.sig) { tl.sig = sl; tl.face.userData.redraw(T.l); } if (sr !== tr.sig) { tr.sig = sr; tr.face.userData.redraw(T.r); }
       for (const [o, ph] of [[tl, 0], [tr, 1.9]]) { const k = t - (o === tl ? kickT : -9), sw = k >= 0 && k < 1.6 ? Math.sin(k * 9) * .12 * Math.exp(-k * 2.2) : 0; o.pv.rotation.z = Math.sin(t * .9 + ph) * .012 + sw; o.pv.rotation.x = -.5 + Math.sin(t * .7 + ph) * .012; } }
     // notes: surface, hold, sink
@@ -160,10 +253,10 @@ export function createHall({ world }) {
     else { if (cartIn.visible && lastAct.get('par')) { bump = t; say('REACHED ' + m.name, t); } cartIn.visible = false; lastAct.delete('par'); }
     if (outRun) { const a = (t - outRun.t0) / outRun.dur; if (a >= 1) { outRun = null; cartOut.visible = false; } else { const p = onRoad(1 - easeInOut(a)); cartOut.visible = true; cartOut.position.copy(p.p); cartOut.rotation.y = Math.atan2(-p.dir.x, -p.dir.z); cartOut.userData.load.material.color.set(CARGO_COL[outRun.cargo]); cartOut.userData.load.visible = true; } }
     // toast
-    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.y = .34 - .5 + .5 * rise - .6 * sink; toast.rotation.x = -.22; } }
+    { const age = t - toastT; toast.visible = age >= 0 && age < 2.8; if (toast.visible) { const rise = easeOutBack(clamp(age / .35, 0, 1)), sink = age > 2.2 ? easeInOut((age - 2.2) / .6) : 0; toast.position.set(page * HALLV.wx, .34 - .7 + .7 * rise - .8 * sink + .3, -9.4 - page * 2.2); toast.rotation.x = -.22; } }
   }
   function pick(ray) { const h = ray.intersectObjects(hits, false)[0]; if (h) return { ...h.object.userData.hall }; return null; }
   const pickCue = ray => cue.visible && !!ray.intersectObject(cueHit, false).length;
   return { group: g, cue, cueCenter, pick, pickCue, sync, say, hitsOf: () => hits, kickSend: t => { kickT = t; }, sinkNote: (i, t) => { const n = notes[i]; if (n && n.grp.visible) n.t0 = Math.min(n.t0, t - HALLV.noteLife); },
-    addNote, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; } };
+    addNote, setSel: i => { if (i !== sel) { sel = i; selChanged = true; } }, get sel() { return sel; }, kickWork: (k, t) => { if (works[k]) works[k].bump = t; }, noteCount: () => notes.filter(n => n.grp.visible).length, get ally() { return ally; }, bumpAt: t => { bump = t; } };
 }
