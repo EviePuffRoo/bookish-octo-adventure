@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P4a M3 (Garrison + M2 playtest fixes)
+Status: building P4b M1 (Salt Caravans arrive)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -45,6 +45,7 @@ the one they need.
 - **export** (P2): Charter Caravans. A Hall charter and a refinery; carts take goods to two culture plinths; cultures drift toward what you ship. → `systems/export.md`
 - **first-fold** (P3): Settler Tiles + Roads. A matured settlement folds into the centre of a 19-hex region; routes become roads; found charter-seeded settlements on new tiles and zoom in to play them. → `systems/first-fold.md`
 - **stances** (P4a): Stances. Each culture holds a stance (Trade, Teach, Spy, Patron, Garrison) that changes what deliveries earn: blueprints, foresight and stolen tech, faster drift and perks, garrison strength. → `systems/stances.md`
+- **rival** (P4b): Salt Caravans. A third culture camps on the region edge, claims tiles and sends caravans down your roads; garrisons fight them; drift them to caravanserai and they trade instead. → `systems/rival.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a lit museum relief model.** The hex map is a real-textured diorama
@@ -128,7 +129,10 @@ the one they need.
   - [x] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints. Plus M1b playtest fixes: (1) a carved plaque under the stance stone naming the stance (TRADE, TEACH, SPY, PATRON) with one carved effect line (e.g. "HALF PAY · DRIFT ×2") (human); (2) give the stone its own space in the visit view, clear of PRICE and TIMBER; (3) WAYSTATION clear of the road in the visit view and of the RIVER label in frame 1.
   - [x] M3 Garrison strength from food in the last 5 minutes, shown in-world. Plus M2 playtest fixes: (1) the Foresight board becomes a carved limestone tablet inside the frame (no dark slate panel); (2) WAYSTATION fully inside frame 1; (3) a visible stance-change response in stills (stone sinks, turns and glows ochre); (4) (human) dust sheets read as cloth, not silos: draped folds, a visible hem and slack corners, on the far sand and region tiles.
   - [ ] M4 playtest fixes; juice and sound for stances.
-- **P4b Rival**: a third power contests tiles and stalls roads; fights auto-resolve against garrisons. Needs /pitch.
+- **P4b Rival**: Salt Caravans contest tiles and stall roads; fights auto-resolve against garrisons (rival.md).
+  - [ ] M1 arrival after 10 min post-fold; camp on an outer tile; claims every 4 min (max 4) with pennants, blocking found/road; SALT as a third culture with tracks and Trade/Teach/Spy/Patron stances; save migration.
+  - [ ] M2 caravans every 90s along roads; fights against garrisons with the tally stone; road blocks with log and sand-glass; Spy shows the next caravan; caravanserai turns them into traders. Plus: spearmen read clearly (P4a M3 note).
+  - [ ] M3 juice and sound for the rival.
 - **P4c Command**: take command of any fight on a tactical hex board. Needs /pitch.
 - **P5 Relics**: dig sites and exploration finds unlock earned cosmetic looks.
 - **P6 Layers**: underground, sea, air and space as new map layers and folds.
