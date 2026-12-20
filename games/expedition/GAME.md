@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested P4a M2
+Status: building P4a M3 (Garrison + M2 playtest fixes)
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -74,7 +74,7 @@ the one they need.
   last cart reached (river at first) and glides home along its chalk line as
   the sun rises, cresting the plinth over the title; a wind ripple runs out
   from the Hall. The sand holds cart ruts from `routes` (deeper with trips)
-  and dust-sheeted plinths far off: tiles to come (P3).
+  and dust-sheeted plinths far off (draped cloth with folds and a hem, never silo-like): tiles to come (P3).
 
 ## Tech  (owner: Producer)
 - Real 3D in **three.js r187** (vendored in `lib/three/`, with GLTFLoader).
@@ -126,7 +126,7 @@ the one they need.
   - [x] M1 stance stones per culture; stance Reform (60s); Trade and Patron (drift ×2, top-stage perks); save migration. Plus P3 carry-overs: WAYSTATION inside the frame in the opening shot and clear of RIVER in the visit view; visit tap shows the stack lift, not just a toast.
   - [x] M1b P4a M1 playtest fixes: (1) the stance stone large (≥64px), readable and tappable in the visit view, its current face and the Patron laurel band visible in the 4-midgame frame; a visible response to a stance change (stone turns, Reform ring); (2) WAYSTATION card off the RIVER plaque and the cargo tags; PRICE readable. Region sand bands and drums accepted as is (human).
   - [x] M2 Teach: blueprints and the charter upgrade list (+ Surveyor); Spy: foresight, price trend, stolen culture blueprints. Plus M1b playtest fixes: (1) a carved plaque under the stance stone naming the stance (TRADE, TEACH, SPY, PATRON) with one carved effect line (e.g. "HALF PAY · DRIFT ×2") (human); (2) give the stone its own space in the visit view, clear of PRICE and TIMBER; (3) WAYSTATION clear of the road in the visit view and of the RIVER label in frame 1.
-  - [ ] M3 Garrison strength from food in the last 5 minutes, shown in-world.
+  - [ ] M3 Garrison strength from food in the last 5 minutes, shown in-world. Plus M2 playtest fixes: (1) the Foresight board becomes a carved limestone tablet inside the frame (no dark slate panel); (2) WAYSTATION fully inside frame 1; (3) a visible stance-change response in stills (stone sinks, turns and glows ochre); (4) (human) dust sheets read as cloth, not silos: draped folds, a visible hem and slack corners, on the far sand and region tiles.
   - [ ] M4 playtest fixes; juice and sound for stances.
 - **P4b Rival**: a third power contests tiles and stalls roads; fights auto-resolve against garrisons. Needs /pitch.
 - **P4c Command**: take command of any fight on a tactical hex board. Needs /pitch.
@@ -280,4 +280,4 @@ the one they need.
   frame map to fill portrait; strata, bevels, PBR (M2) and visible action feedback.
 - 
 - [builder] P3 M2: founding needs no road yet (roads arrive in M3) and every settlement counts as store-linked; inactive settlements keep their own culture copy (the live one is carried with you) → confirm, or share one culture state in M3. Folding out of a founded tile swaps the centre tile back to home with a visible pop; a dissolve could be added in M4. **Resolved (human): in M3 founding and store links need roads, one shared culture state, and a dissolve for the centre-tile swap.**
-- [builder] P4a M2: "builds 2x faster" (scaffolds) has nothing to speed up because buildings are instant, so it halves forest-clearing and razing time instead. Twin ovens adds a second oven chimney and paving lifts road level to 2; the other upgrades change numbers only (no new map prop). Spy steals the culture it is delivering to, every 5th Spy cart overall; the Surveyor, water mill (+1 cart) and terraces (+10%) are live. -> confirm, or name a better target for scaffolds and more map changes.
+- [builder] P4a M2: "builds 2x faster" (scaffolds) has nothing to speed up because buildings are instant, so it halves forest-clearing and razing time instead. Twin ovens adds a second oven chimney and paving lifts road level to 2; the other upgrades change numbers only (no new map prop). Spy steals the culture it is delivering to, every 5th Spy cart overall; the Surveyor, water mill (+1 cart) and terraces (+10%) are live. -> confirm, or name a better target for scaffolds and more map changes. **Resolved (human): approved as built.**
