@@ -43,7 +43,7 @@ function roadTexture(level) {
 }
 
 export function createRegion(world, state) {
-  const { realScene, PH, capMat, strataMats, strataH, sheetMat } = world;
+  const { realScene, PH, capMat, strataMats, strataH, sheetMat, makeSheet } = world;
   const reg = new THREE.Group(); reg.visible = false; realScene.add(reg);
   const table = new THREE.Group(); reg.add(table);
   // carved table: a tall limestone slab (fills a portrait phone) over soil strata; the hex tiles sit in its middle
@@ -95,8 +95,7 @@ export function createRegion(world, state) {
     if (tl.kind === 'uplands') for (let i = 0; i < 5; i++) top.add(mkRock(Math.cos(i * 2.7) * 1.7, Math.sin(i * 2.7) * 1.5, 1 + (i % 3) * .4));
     if (tl.kind === 'riverland') { const w = new THREE.Mesh(new THREE.BoxGeometry(5.2, .05, .6), new THREE.MeshStandardMaterial({ color: '#6f8590', roughness: .3 })); w.position.set(0, .03, 1.3); w.rotation.y = .3; top.add(w); for (let i = 0; i < 4; i++) top.add(mkTree(-1.4 + i * .9, -1.3 + (i % 2) * .3, .6)); }
     if (isCult) top.add(shadowed(buildCulture(tl.kind)));
-    else if (!onRoad.has(tl.q + ',' + tl.r)) { sheet = new THREE.Group(); sheet.add(new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.35, 9, 1), sheetMat), new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.65, .5, 9, 1, true), sheetMat), new THREE.Mesh(new THREE.SphereGeometry(.5, 6, 5), sheetMat));
-      sheet.children[0].position.y = .68; sheet.children[1].position.y = .22; sheet.children[2].position.set(.5, 1.0, 0); sheet.rotation.y = idx * 1.3; shadowed(sheet); top.add(sheet); }
+    else if (!onRoad.has(tl.q + ',' + tl.r)) { sheet = new THREE.Group(); const cl = makeSheet(2.1, 1.4, sheetMat, idx * 1.3); sheet.add(cl); sheet.rotation.y = idx * 1.3; shadowed(sheet); top.add(sheet); }
     hit = new THREE.Mesh(new THREE.CylinderGeometry(RS * .95, RS * .95, 1.6, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .6; hit.userData.tile = tl; g.add(hit); hits.push(hit);
     tiles[tl.q + ',' + tl.r] = { g, top, sheet, tl, hop: -9, idx, open: 0, foundT: null, ham: null };
   });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
-  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY } from './state.js';
+  inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes } from './state.js';
 import { initAudio, sfx, setMuted } from './sound.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
 import { createRegion } from './region.js';
@@ -251,7 +251,7 @@ function refreshCargo() {
   if (!cultureSel) { world.showCargo(null, [], clock); return; }
   const s = state, free = !!idleCart(s), cu = s.cultures.find(x => x.id === cultureSel), o = cu.order, list = CARGOS.filter(c => c !== 'goods' || s.refinery.on).map(c => { const n = Math.min(CART_CAP, cargoAvail(s, c));
     return { cargo: c, n, afford: canShip(s, cultureSel, c), why: !free ? 'NO CART FREE' : 'NONE TO SEND',
-      lines: [c === 'goods' ? CHARTERS[s.refinery.good].good.toUpperCase() : CNAME[c], stanceOf(cu) === 'teach' ? 'x' + n + ' = +' + unitValue(c, n) + ' LORE' : 'x' + n + ' = ' + (n ? payFor(s, cultureSel, c, n) : 0) + (o && !o.done && o.cargo === c ? ' +50%' : '')] }; });
+      lines: [c === 'goods' ? CHARTERS[s.refinery.good].good.toUpperCase() : CNAME[c], stanceOf(cu) === 'teach' ? 'x' + n + ' = +' + unitValue(c, n) + ' LORE' : stanceOf(cu) === 'garrison' ? 'x' + n + (cargoRes(s, c) === 'grain' ? ' = +' + n + ' FOOD' : ' = NO FOOD') : 'x' + n + ' = ' + (n ? payFor(s, cultureSel, c, n) : 0) + (o && !o.done && o.cargo === c ? ' +50%' : '')] }; });
   world.showCargo(cultureSel, list, clock);
 }
 // build/act menu: option pegs stand on neighbouring hexes

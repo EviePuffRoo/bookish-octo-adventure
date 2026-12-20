@@ -37,6 +37,11 @@ export async function extra(page, shot, motion = async () => {}) {
   // P4a M2: the river turns Spy (foresight board, cloaked figure, a stolen scroll)
   await page.evaluate(() => { const c = window.__game.state.cultures[0]; c.reform = null; c.stance = 'spy'; c.stolen = ['watermill']; c.price = { grain: .8 }; });
   await page.waitForTimeout(1500); await shot('5c-spy');
+  // P4a M3: the river holds Garrison with 5 fed grain carts of 10 (strength 5) in the last 5 minutes
+  await page.evaluate(() => { const g = window.__game, c = g.state.cultures[0]; c.reform = null; c.stance = 'garrison'; c.fed = [{ t: g.state.time, n: 50 }]; });
+  await page.waitForTimeout(2200); await shot('5c2-garrison');
+  await page.evaluate(() => { const c = window.__game.state.cultures[0]; c.stance = 'spy'; });
+  await page.waitForTimeout(1200);
   // Leave the river visit with the carved HOME arrow (bottom-left), then fold.
   const { width: W, height: H } = page.viewportSize(), HX = W < 600 ? .25 : .15;
   if (page.context()._options?.hasTouch) await page.touchscreen.tap(W * HX, H * 0.88); else await page.mouse.click(W * HX, H * 0.88);
