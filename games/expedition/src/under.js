@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { PAL, FONT_CARVED } from './style.js';
 import { hexPos, pixelToHex, PLINTH, M, mat, box, cyl, shadowed, stoneLabel, textPlane, engrave, bevBox, pbr, makeVillager, easeOut, easeOutBack, easeInOut } from './world.js';
-import { BELOW_T, BELOW_LABEL, key, dist, isLit, exploredCount, drawerOpen } from './state.js';
+import { BELOW_T, BELOW_LABEL, BELOW_BUILD, key, dist, isLit, exploredCount, drawerOpen } from './state.js';
+import { FONT_NUM } from './style.js';
 
 const SC = .8; // under-map hex scale: 37 hexes fit the plinth's width
 export const UN = { y0: -.55, zFront: PLINTH.z1 + .04, hw: 5.3, hdB: 4.75, hdF: 5.35, slideZ: 10.5, tabZ: 6.6 };
@@ -82,6 +83,37 @@ export function createUnder({ world }) {
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, 1.5, 10), brass); bar.rotation.z = Math.PI / 2; bar.position.set(0, .36, -.28); tab.add(bar);
     tab.add(box(1.7, .05, .6, brass, 0, .13, -.28)); shadowed(tab); lab.castShadow = false; }
   const tabHit = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.4, 1.8), new THREE.MeshBasicMaterial({ visible: false })); tabHit.position.set(0, .5, 0); tab.add(tabHit);
+  // ---- buildings below: a mine headframe with an ore cart, a mushroom bed, a cavern store of crates and shelves
+  const bldG = new THREE.Group(); inner.add(bldG); const blds = {}; let bFirst = true;
+  const oreM = mat('#8d6f45', .7), capM = [mat('#c9b99a', .85), mat('#a8693f', .85)], oreGlint = new THREE.MeshStandardMaterial({ color: '#d9a441', emissive: new THREE.Color(PAL.ochre), emissiveIntensity: .5, metalness: .4, roughness: .4, flatShading: true });
+  function mkBld(kind) { const g = new THREE.Group(), d = { g }; g.userData = d;
+    if (kind === 'mine') { // timber headframe over a pit, a wheel, rails and a cart heaped with ore
+      for (const x of [-.3, .3]) { const l = cyl(.05, .06, 1.1, M.wood, x, .5, -.1, 5); l.rotation.z = -x * 1.2; g.add(l); }
+      g.add(box(.7, .06, .08, M.wood, 0, .96, -.1)); const w = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 6, 12), brass); w.position.set(0, .96, -.1); w.rotation.y = Math.PI / 2; g.add(w); d.wheel = w;
+      g.add(box(.06, .03, .9, M.dark, -.14, .03, .25), box(.06, .03, .9, M.dark, .14, .03, .25));
+      const cart = new THREE.Group(); cart.add(box(.34, .16, .26, M.wood, 0, .17, 0), box(.26, .08, .2, oreGlint, 0, .27, 0)); cart.position.set(0, 0, .3); g.add(cart); d.cart = cart;
+      for (let i = 0; i < 4; i++) g.add(box(.12, .1, .12, oreM, -.5 + (i % 2) * .14, .05 + Math.floor(i / 2) * .1, .4)); }
+    else if (kind === 'mushroom') { // three raised beds of pale and rust caps
+      d.caps = []; for (let i = 0; i < 3; i++) { g.add(box(.9, .08, .2, M.wood, 0, .06, -.34 + i * .34));
+        for (let j = 0; j < 4; j++) { const m = new THREE.Group(); m.position.set(-.34 + j * .23, .1, -.34 + i * .34); m.add(cyl(.025, .03, .12, M.pale, 0, .06, 0, 5)); const c = new THREE.Mesh(new THREE.SphereGeometry(.08 + (j % 2) * .02, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), capM[(i + j) % 2]); c.position.y = .12; m.add(c); g.add(m); d.caps.push(m); } } }
+    else { // cavern store: stacked crates and a shelf
+      g.add(box(.9, .06, .5, M.dark, 0, .03, -.15)); for (const [x, y, z] of [[-.3, .18, -.1], [.1, .18, -.1], [-.1, .4, -.1], [.32, .18, .12], [-.38, .18, .2]]) g.add(box(.3, .24, .3, M.wood, x, y, z), box(.32, .03, .32, M.dark, x, y + .12, z));
+      g.add(box(.05, .8, .05, M.wood, -.5, .4, -.38), box(.05, .8, .05, M.wood, .5, .4, -.38), box(1.05, .05, .1, M.wood, 0, .62, -.38), box(1.05, .05, .1, M.wood, 0, .3, -.38)); for (let i = 0; i < 4; i++) g.add(box(.14, .14, .12, M.stone, -.36 + i * .24, .7, -.38)); }
+    shadowed(g); g.scale.setScalar(SC * 1.5); return d; }
+  // option plaques: carved stones that stand over the tapped hex, one per thing it can hold (or LIFT)
+  const optG = new THREE.Group(); inner.add(optG); let optSig = '', optT0 = -9; const optHits = [];
+  function setOpts(s, sel, t) { const sig = sel ? sel.q + ',' + sel.r + ':' + sel.opts.map(o => o.kind + o.afford + o.sub).join('|') : '';
+    if (sig === optSig) return; if (sig && sel && (!optSig || optSig.split(':')[0] !== sig.split(':')[0])) optT0 = t; optSig = sig;
+    while (optG.children.length) { const c = optG.children[0]; optG.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } optHits.length = 0; if (!sel) return;
+    const h = s.below.hexes.find(x => x.q === sel.q && x.r === sel.r), p = pos(sel), n = sel.opts.length;
+    sel.opts.forEach((o, i) => { const gp = new THREE.Group(), x = Math.max(-hw + 1.7, Math.min(hw - 1.7, p.x + (i - (n - 1) / 2) * 3.3)); gp.position.set(x, FLOOR[h.k] + 1.5, p.z + .9); gp.rotation.x = -.55; optG.add(gp);
+      const sl = bevBox(3.15, .16, 1.6, .04, mat('#d6c8a6', .9)); gp.add(sl);
+      const face = textPlane(512, 260, 3.03, 1.54, (g, w, hh) => { g.fillStyle = o.afford ? '#d9ccaa' : '#c3b794'; g.fillRect(0, 0, w, hh); g.strokeStyle = o.afford ? 'rgba(120,80,20,.75)' : 'rgba(91,70,50,.5)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, hh - 16);
+        let f = 66; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(o.label).width > w - 50 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+        engrave(g, o.label, w / 2, 90, f); g.font = `700 52px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.afford ? PAL.loam : PAL.slate; g.fillText(o.sub, w / 2, 168, w - 40); g.font = `700 44px ${FONT_NUM}`; g.fillStyle = o.afford ? '#4d5a33' : PAL.slate; g.fillText(o.note, w / 2, 224, w - 40); });
+      face.userData.redraw(); face.rotation.x = -Math.PI / 2; face.position.y = .09; gp.add(face);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.2, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.kind = o.kind; hit.position.y = .1; gp.add(hit); optHits.push(hit); });
+    shadowed(optG); optG.traverse(o => { if (o.isMesh && o.material.map) o.castShadow = false; }); }
   // ---- state of the drawing
   let litSeen = null, rv = {}, tabIn = -1, tabKick = -9, lastDust = -9, trayZ0 = 0, curZ = 0, digPrev = null, opened = false;
   const zClosed = UN.zFront - hdF - .16, zOpen = zClosed + UN.slideZ;
@@ -151,9 +183,19 @@ export function createUnder({ world }) {
     plat.position.set(0, platY, 0); const top = 1.17, L = Math.max(.01, top - platY - .05); rope.scale.y = L; rope.position.set(0, platY + .05 + L / 2, 0); wheel.rotation.x = -platY * 4;
     rider.visible = riderOn; rider.position.set(0, platY + .03, 0); rider.rotation.y = Math.PI * .25; rider.userData.body.rotation.x = 0; rider.userData.tool.rotation.z = -.2;
     digger.visible = diggerOn; if (diggerOn) { digger.position.set(dgx, dgy + Math.abs(Math.sin(t * 9)) * .02 * (swing ? 1 : 0), dgz); digger.rotation.y = face; digger.userData.tool.rotation.z = swing ? -.4 + swing : -.2; digger.userData.body.rotation.x = swing ? .2 : 0; }
+    // buildings below
+    for (const h of b.hexes) { const k = key(h.q, h.r); let d = blds[k];
+      if (h.b && (!d || d.kind !== h.b)) { if (d) bldG.remove(d.g); d = blds[k] = mkBld(h.b); d.kind = h.b; d.t0 = bFirst ? t - 9 : t; d.made = h.made || 0; const p0 = pos(h); d.g.position.set(p0.x, FLOOR[h.k], p0.z); bldG.add(d.g); }
+      else if (!h.b && d) { bldG.remove(d.g); delete blds[k]; continue; }
+      if (!d) continue; const a = cl((t - d.t0) / .7), e = Math.max(.001, easeOutBack(a)); d.g.scale.set(SC * 1.5, SC * 1.5 * e, SC * 1.5);
+      if ((h.made || 0) > d.made) { d.made = h.made; d.kick = t; if (u > .5) { const w = hexW(h.q, h.r, FLOOR[h.k] + .9); world.floater(h.b === 'mine' ? '+1 ORE' : '+1 GRAIN', w, t, PAL.loam, false); } }
+      const kk = d.kick != null ? cl((t - d.kick) / .6) : 1, hop = Math.sin(kk * Math.PI);
+      if (d.wheel) d.wheel.rotation.x = t * (s.paused ? 0 : 1.2) + hop * 2; if (d.cart) d.cart.position.z = .3 - hop * .35;
+      if (d.caps) d.caps.forEach((m, i) => { m.scale.setScalar(1 + hop * .25 * (i % 3 === 0 ? 1 : .4) + Math.sin(t * 1.3 + i) * .02); }); }
+    bFirst = false; setOpts(s, ui.sel, t); optG.visible = u > .9; optG.scale.setScalar(Math.max(.001, easeOutBack(cl((t - optT0) / .35))));
     // the carved count on the drawer's front rim
-    const sig = exploredCount(s) + '/' + (b.hexes.length - 1) + (b.dig ? 'd' : '');
-    if (sig !== rimSig) { rimSig = sig; rimText.userData.redraw('STRATA  ·  EXPLORED ' + exploredCount(s) + ' OF ' + (b.hexes.length - 1)); }
+    const sig = exploredCount(s) + '/' + (b.hexes.length - 1) + (b.dig ? 'd' : '') + (s.oreSeen ? 'o' + Math.floor(s.stock.ore || 0) : '');
+    if (sig !== rimSig) { rimSig = sig; rimText.userData.redraw('STRATA  ·  EXPLORED ' + exploredCount(s) + ' OF ' + (b.hexes.length - 1) + (s.oreSeen ? '  ·  ORE ' + Math.floor(s.stock.ore || 0) : '')); }
   }
   const canNext = (s, h) => h.k !== 'shaft' && !isLit(s, h.q, h.r) && s.below.hexes.some(n => n.k !== 'seep' && isLit(s, n.q, n.r) && dist(n, h) === 1);
   // picking
@@ -164,5 +206,6 @@ export function createUnder({ world }) {
   }
   const pickHandle = ray => !!ray.intersectObjects(handleHits, false).length;
   const pickTab = ray => tab.visible && root.visible && !!ray.intersectObject(tabHit, false).length;
-  return { root, sync, pickHex, pickHandle, pickTab, TAB, hexW, kickTab: t => { tabKick = t; }, get focusZ() { return zOpen; }, UN, zOpen, handleHits };
+  const pickOpt = ray => { const h = ray.intersectObjects(optHits, false)[0]; return h ? h.object.userData.kind : null; };
+  return { pickOpt, root, sync, pickHex, pickHandle, pickTab, TAB, hexW, kickTab: t => { tabKick = t; }, get focusZ() { return zOpen; }, UN, zOpen, handleHits };
 }

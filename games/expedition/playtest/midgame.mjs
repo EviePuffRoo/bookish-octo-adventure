@@ -55,8 +55,17 @@ export async function extra(page, shot, motion = async () => {}) {
     const t = b.hexes.find(h => h.k !== 'shaft' && !b.lit.includes(h.q + ',' + h.r) && g.state.below.hexes.some(n => n.k !== 'seep' && b.lit.includes(n.q + ',' + n.r) && Math.max(Math.abs(n.q - h.q), Math.abs(n.r - h.r), Math.abs(n.q + n.r - h.q - h.r)) === 1));
     g.act({ type: 'tunnel', q: t.q, r: t.r }); const v = g.state.villagers.find(x => x.tun); v.at = { q: 0, r: 0 }; v.next = null; v.task = 'tun'; g.state.below.dig.prog = 3.4; });
   await page.waitForTimeout(900); await shot('5g-drawer-open');
+  // P6a M2: a mine, mushroom farm and cavern store below; a cavern hex tapped to show its option plaques; ore, the Smith panel and the ore stack in a visit.
+  await page.evaluate(() => { const g = window.__game, s = g.state, b = s.below; s.stock.timber = 90; s.stock.stone = 60; s.stock.ore = 14; for (const k of ['0,1', '-1,1']) { if (!b.lit.includes(k)) b.lit.push(k); } for (const [q, r] of [[0, 1], [-1, 1]]) b.hexes.find(h => h.q === q && h.r === r).k = 'cavern';
+    g.act({ type: 'bbuild', q: 1, r: 0, kind: 'mine' }); g.act({ type: 'bbuild', q: 0, r: 1, kind: 'mushroom' }); g.act({ type: 'bbuild', q: -1, r: -0, kind: 'cavstore' }); b.hexes.find(h => h.q === 1 && h.r === 0).made = 1; });
+  await page.waitForTimeout(1200); await shot('5g2-below-built');
+  { const p = await page.evaluate(() => { const g = window.__game, w = g.under.hexW(-1, 1, 0).clone().project(g.world.camera); return { x: (w.x + 1) / 2 * innerWidth, y: (1 - w.y) / 2 * innerHeight }; });
+    if (page.context()._options?.hasTouch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(1000); await shot('5g3-below-options'); }
   await page.evaluate(() => window.__game.closeDrawer()); await page.waitForFunction(() => window.__game.drU === 0, null, { timeout: 30000 }); await page.waitForTimeout(300);
-  if (!await page.evaluate(() => window.__game.startFold())) console.log('fold refused (still in a visit?)');
+  await page.waitForTimeout(600); await shot('5h-smith-panel');
+  await page.evaluate(() => window.__game.visit('river')); await page.waitForTimeout(2200); await shot('5i-ore-visit');
+  await page.evaluate(() => window.__game.visit(null)); await page.waitForTimeout(2200);
+  { let ok = false; for (let i = 0; i < 12 && !ok; i++) { ok = await page.evaluate(() => window.__game.startFold()); if (!ok) await page.waitForTimeout(1000); } if (!ok) console.log('fold refused (still in a visit?)'); }
   await page.waitForTimeout(1200); await shot('6-fold');
   await page.waitForTimeout(2500); await shot('7-region');
   await motion('7-region');

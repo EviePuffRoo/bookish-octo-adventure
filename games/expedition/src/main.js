@@ -8,7 +8,7 @@ import { BOARD_W, BOARD_Y } from './board.js';
 import { createDigs } from './digs.js';
 import { createVitrine, VIT } from './vitrine.js';
 import { createUnder, UN } from './under.js';
-import { canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
+import { BELOW_BUILD, belowOpts, canBuildBelow, canTunnel, drawerOpen, exploredCount, BELOW_T, BELOW_LABEL, belowHex, isLit } from './state.js';
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
@@ -68,7 +68,7 @@ const introRig = u => { // glide home along the last culture's chalk line, then 
   const A = { x: p.x, y: .45 + lift, z: p.z, pitch: 40 + a * 4, dist: cam.dist * .78 };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
-let drOpen = false, drU = 0, dgSeen = null, litN = -1;
+let drSel = null, drOpen = false, drU = 0, dgSeen = null, litN = -1;
 let vitOpen = false, vitU = 0, seqSeen = (state.relics && state.relics.seq) || 0;
 let bp = false, visit = startView || null, vu = startView ? 1 : 0, cultureSel = null, selected = null, ledger = false, status = 'Saved on this device', duskT = state.paused ? 1 : 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -243,15 +243,27 @@ function vitTap(e) {
 }
 // P6a: the strata drawer. Tap the brass STRATA pull on the rim; the drawer slides out and the camera follows. Tap a dark hex beside a lit one to tunnel it.
 function openDrawer() { drOpen = true; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); bp = false; under.kickTab(clock); sfx.page(); world.pulseAt(under.TAB.x, under.TAB.z, clock, '#C8963E', 1.5, .3); }
-function closeDrawer() { drOpen = false; under.kickTab(clock); sfx.page(); }
+function closeDrawer() { drOpen = false; drSel = null; under.kickTab(clock); sfx.page(); }
 function drawerTap(e) {
   if (drU < .9) return;
   const b = state.below;
   if (ray.intersectObject(world.arrowHit, false).length || screenDist(arrowPos(), e) < 56 || under.pickHandle(ray)) { closeDrawer(); return; }
-  const h = under.pickHex(ray, state), say = (txt, w) => world.floater(txt, new THREE.Vector3(w.x, w.y + 1.1, w.z), clock, undefined, true);
+  const say = (txt, w) => world.floater(txt, new THREE.Vector3(w.x, w.y + 1.1, w.z), clock, undefined, true);
+  const ok = under.pickOpt(ray); // a carved option plaque over the selected hex: build here, or LIFT it
+  if (ok && drSel) { const { q, r } = drSel, W0 = under.hexW(q, r, 0), hx = belowHex(state, q, r);
+    if (ok === 'lift') { act({ type: 'blift', q, r }); say('LIFTED · REFUNDED', W0); sfx.stone(); }
+    else if (!canBuildBelow(state, q, r, ok)) { say('NEEDS ' + costText(BELOW_BUILD[ok].cost), W0); sfx.deny(); return; }
+    else { act({ type: 'bbuild', q, r, kind: ok }); say(BELOW_BUILD[ok].label, W0); world.pulseAt(W0.x, W0.z, clock, '#7E8B5E', 1.4, W0.y + .1); sfx.build(); }
+    drSel = null; save(); return; }
+  const h = under.pickHex(ray, state);
+  drSel = null;
   if (!h) return;
   const W = under.hexW(h.q, h.r, 0); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.1 * .8, W.y + .1);
-  if (isLit(state, h.q, h.r)) { say(BELOW_LABEL[h.k], W); sfx.select(); return; }
+  if (isLit(state, h.q, h.r)) {
+    if (h.b) { drSel = { q: h.q, r: h.r, opts: [{ kind: 'lift', label: 'LIFT', sub: BELOW_BUILD[h.b].label, note: 'FULL REFUND', afford: true }] }; sfx.select(); return; }
+    const ks = belowOpts(state, h);
+    if (ks.length) { drSel = { q: h.q, r: h.r, opts: ks.map(k => ({ kind: k, label: BELOW_BUILD[k].label, sub: costText(BELOW_BUILD[k].cost), note: BELOW_BUILD[k].note, afford: canBuildBelow(state, h.q, h.r, k) })) }; sfx.select(); return; }
+    say(BELOW_LABEL[h.k], W); sfx.select(); return; }
   if (b.dig) { const d = b.dig, same = d.q === h.q && d.r === h.r; say(same ? 'TUNNELLING ' + Math.max(1, Math.ceil(BELOW_T - d.prog)) + 's' : 'ONE TUNNEL AT A TIME', W); sfx.deny(); return; }
   if (!canTunnel(state, h.q, h.r)) { say('DARK · START NEXT TO A LIT HEX', W); sfx.deny(); return; }
   act({ type: 'tunnel', q: h.q, r: h.r }); say('TUNNEL · ' + BELOW_T + 's', W); sfx.crouch(); save();
@@ -304,6 +316,7 @@ function tap(e) {
   { const ph = ray.intersectObjects(world.panelMeshes, false)[0];
     if (ph) { const kind = ph.object.userData.kind, c = CHARTERS[kind], ch = state.charter, car = ch.carving;
       if (state.hall.level < 2) { world.panelTap(kind, 'SEALED: HALL II FIRST', clock); sfx.deny(); return; }
+      if (kind === 'smith' && !state.oreSeen && ch.kind !== 'smith' && !(car && car.to === 'smith')) { world.panelTap(kind, 'BUILD A MINE FIRST', clock); sfx.deny(); return; }
       if (car) { world.panelTap(kind, car.to === kind ? 'CARVING ' + c.label + ' ' + Math.round(car.t / car.dur * 100) + '%' : 'CHISEL BUSY', clock); sfx.select(); return; }
       if (ch.kind === kind) { world.panelTap(kind, c.label + ' +' + CHARTER_BONUS * 100 + '% ' + c.res.toUpperCase(), clock); sfx.select(); return; }
       act({ type: 'charter', kind }); world.panelTap(kind, (ch.kind ? 'REFORM: ' : 'CARVE: ') + c.label + ' ' + (ch.kind ? RECARVE_T : CARVE_T) + 's', clock); sfx.crouch(); return; } }
@@ -338,10 +351,10 @@ function tap(e) {
   refreshPegs();
 }
 
-const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE' };
+const CNAME = { grain: 'GRAIN', timber: 'TIMBER', stone: 'STONE', ore: 'ORE' };
 function refreshCargo() {
   if (!cultureSel) { world.showCargo(null, [], clock); return; }
-  const s = state, free = !!idleCart(s), cu = s.cultures.find(x => x.id === cultureSel), o = cu.order, list = CARGOS.filter(c => c !== 'goods' || s.refinery.on).map(c => { const n = Math.min(CART_CAP, cargoAvail(s, c));
+  const s = state, free = !!idleCart(s), cu = s.cultures.find(x => x.id === cultureSel), o = cu.order, list = CARGOS.filter(c => (c !== 'goods' || s.refinery.on) && (c !== 'ore' || s.oreSeen)).map(c => { const n = Math.min(CART_CAP, cargoAvail(s, c));
     return { cargo: c, n, afford: canShip(s, cultureSel, c), why: !free ? 'NO CART FREE' : 'NONE TO SEND',
       lines: [c === 'goods' ? CHARTERS[s.refinery.good].good.toUpperCase() : CNAME[c], stanceOf(cu) === 'teach' ? 'x' + n + ' = +' + unitValue(c, n) + ' LORE' : stanceOf(cu) === 'garrison' ? 'x' + n + (cargoRes(s, c) === 'grain' ? ' = +' + n + ' FOOD' : ' = NO FOOD') : 'x' + n + ' = ' + (n ? payFor(s, cultureSel, c, n) : 0) + (o && !o.done && o.cargo === c ? ' +50%' : '')] }; });
   world.showCargo(cultureSel, list, clock);
@@ -439,7 +452,8 @@ function frame(now) {
   if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)) + 6 * easeInOut(drU), 16 + 16 * easeInOut(foldP), easeInOut(foldP)); region.sync(state, dt, clock, foldP, { cmdU });
-  digs.sync(state, dt, clock, selected, foldP); under.sync(state, dt, clock, drU, foldP);
+  digs.sync(state, dt, clock, selected, foldP); if (drSel && (!drOpen || !belowHex(state, drSel.q, drSel.r))) drSel = null; if (drSel) { const h = belowHex(state, drSel.q, drSel.r); if (!h.b) for (const o of drSel.opts) o.afford = canBuildBelow(state, h.q, h.r, o.kind); }
+  under.sync(state, dt, clock, drU, foldP, { sel: drSel });
   { const n = exploredCount(state); if (litN >= 0 && n > litN) { const l = state.below.lit[state.below.lit.length - 1].split(',').map(Number), h = belowHex(state, l[0], l[1]); under.kickTab(clock); sfx.stone(); if (h && drU > .5) { const W = under.hexW(h.q, h.r, 0); world.floater('REVEALED: ' + BELOW_LABEL[h.k], new THREE.Vector3(W.x, W.y + 1.1, W.z), clock, undefined, true); world.pulseAt(W.x, W.z, clock, '#C8963E', 1.4 * .8, W.y + .1); } save(); } litN = n; } vit.sync(state, dt, clock, vitOpen);
   { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; world.vtabKick(clock); sfx.vtab(); } }
   world.setSun(from.sun + (35 - from.sun) * u);

@@ -116,13 +116,14 @@ export function createRegion(world, state) {
     return g;
   }
   // carved charter mark: a limestone stele with a sheaf (granary), log pile (timberwright) or ashlar block (mason) cut into its face
-  const MARKS = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK' };
+  const MARKS = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK', smith: 'ANVIL' };
   function drawMark(g, w, h, kind) { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
     const cx = w / 2, cy = h * .46, cut = (fn) => { g.save(); g.translate(5, 6); g.strokeStyle = g.fillStyle = 'rgba(255,248,230,.85)'; fn(); g.restore(); g.save(); g.strokeStyle = g.fillStyle = 'rgba(70,50,34,.95)'; fn(); g.restore(); };
     g.lineCap = 'round'; g.lineJoin = 'round';
     if (kind === 'granary') cut(() => { g.lineWidth = 9; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(cx, cy + 80); g.quadraticCurveTo(cx + i * 14, cy - 10, cx + i * 36, cy - 90 + Math.abs(i) * 14); g.stroke();
         g.beginPath(); g.ellipse(cx + i * 36, cy - 100 + Math.abs(i) * 14, 11, 24, i * .18, 0, 7); g.fill(); } g.lineWidth = 14; g.beginPath(); g.moveTo(cx - 36, cy + 52); g.lineTo(cx + 36, cy + 52); g.stroke(); });
     else if (kind === 'timberwright') cut(() => { g.lineWidth = 9; [[-52, 50], [52, 50], [0, -22]].forEach(([x, y]) => { g.beginPath(); g.arc(cx + x, cy + y, 48, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + x, cy + y, 28, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + x, cy + y, 8, 0, 7); g.fill(); }); });
+    else if (kind === 'smith') cut(() => { g.lineWidth = 8; g.beginPath(); g.moveTo(cx - 92, cy - 40); g.lineTo(cx + 56, cy - 40); g.quadraticCurveTo(cx + 96, cy - 36, cx + 106, cy - 8); g.lineTo(cx + 54, cy + 4); g.lineTo(cx + 34, cy + 28); g.lineTo(cx + 44, cy + 66); g.lineTo(cx + 62, cy + 84); g.lineTo(cx - 62, cy + 84); g.lineTo(cx - 44, cy + 66); g.lineTo(cx - 34, cy + 28); g.lineTo(cx - 62, cy + 2); g.closePath(); g.stroke(); });
     else cut(() => { g.lineWidth = 10; const a = 84; g.beginPath(); g.moveTo(cx, cy - a); g.lineTo(cx + a, cy - a / 2); g.lineTo(cx + a, cy + a / 2); g.lineTo(cx, cy + a); g.lineTo(cx - a, cy + a / 2); g.lineTo(cx - a, cy - a / 2); g.closePath(); g.stroke();
       g.beginPath(); g.moveTo(cx - a, cy - a / 2); g.lineTo(cx, cy); g.lineTo(cx + a, cy - a / 2); g.moveTo(cx, cy); g.lineTo(cx, cy + a); g.stroke(); });
     carve(g, MARKS[kind], cx, h - 52, 46); }
@@ -133,6 +134,7 @@ export function createRegion(world, state) {
     for (const [x, z, s2] of [[-1.5, -.9, 1.1], [.2, -1.4, .95], [1.5, -.5, 1.0], [-.5, .1, .85]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2 * 1.25); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); }
     if (kind === 'granary') for (let i = 0; i < 3; i++) g.add(box(1.5, .06, .32, M.ochre, 1.0, .03, .5 + i * .45)); // furrowed field
     else if (kind === 'timberwright') for (let i = 0; i < 5; i++) g.add(cyl(.17, .17, 1.3, M.wood, -1.6 + (i % 3) * .36, .17 + Math.floor(i / 3) * .3, 1.0, 7)).rotation.z = Math.PI / 2;
+    else if (kind === 'smith') { for (let i = 0; i < 3; i++) g.add(box(.5, .3, .4, M.dark, -1.6 + i * .55, .15, 1.0)); g.add(box(.7, .12, .4, M.dark, -.8, .36, 1.0)); }
     else for (let i = 0; i < 4; i++) g.add(box(.6, .4, .45, M.stone, -1.6 + (i % 2) * .7, .2 + Math.floor(i / 2) * .4, 1.0));
     const sm = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 7, 6), new THREE.MeshBasicMaterial({ color: '#efe6d2', transparent: true, depthWrite: false, fog: false })); m.renderOrder = 5; g.add(m); sm.push(m); }
     g.userData.smoke = { sm, x: -1.5, y: 1.4, z: -.9 }; smokes.push(g.userData.smoke);

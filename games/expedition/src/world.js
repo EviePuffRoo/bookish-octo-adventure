@@ -1,7 +1,7 @@
 // Drawing only: builds the lit relief diorama and syncs it from state. Never mutates state.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED, FONT_NUM, SUN_ELEV, TEX } from './style.js';
-import { REGION_R, RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, cartT, STANCES, STANCE_LIVE, STANCE_REFORM_T, stanceOf, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf, hasUp, maxCarts, UPGRADES, upgradeList, canBuyUp, homeCharter, STEAL, SPY_EVERY, BP_EVERY, caps } from './state.js';
+import { REGION_R, RES_OF, hexAt, key, DIRS, HALL, BUILDINGS, costOk, CHARTERS, GOODS_CAP, SITE, CULTURES, CARGOS, cartT, STANCES, STANCE_LIVE, STANCE_REFORM_T, stanceOf, MAX_CARTS, WAYSTATION, cargoAvail, idleCart, canWaystation, STAGES, ORDER_LIFE, priceOf, hasUp, maxCarts, UPGRADES, upgradeList, canBuyUp, homeCharter, STEAL, SPY_EVERY, BP_EVERY, caps, ORDER_CARGOS } from './state.js';
 
 export const S = 1, SQ3 = Math.sqrt(3), TOP = 0.3;
 export const hexPos = (q, r) => ({ x: S * SQ3 * (q + r / 2), z: S * 1.5 * r });
@@ -162,6 +162,7 @@ function makeIcon(kind) { // peg miniatures that are actions, not buildings
   else if (kind === 'granary') { for (let i = -1; i <= 1; i++) { const c = cone(.14, .8, M.thatch, i * .13, .5, 0, 5, 0); c.rotation.z = -i * .18; g.add(c); } g.add(cyl(.17, .17, .06, M.ochre, 0, .38, 0, 8)); }
   else if (kind === 'timberwright') { for (const [x, y] of [[-.2, .1], [.2, .1], [0, .3]]) { const l = cyl(.11, .11, .7, M.wood, x, y, 0, 7); l.rotation.z = Math.PI / 2; g.add(l); } }
   else if (kind === 'mason') { g.add(box(.7, .45, .5, M.wall, 0, .23, 0), box(.5, .12, .35, M.stone, .05, .5, 0)); }
+  else if (kind === 'smith') { g.add(box(.5, .3, .4, M.stone, 0, .15, 0), box(.7, .12, .3, M.dark, 0, .36, 0), box(.2, .16, .26, M.dark, 0, .5, 0)); }
   else if (kind === 'upgrade') { g.add(box(1.0, .2, .8, M.stone, 0, .1, 0), box(.7, .2, .6, M.wall, 0, .3, 0), cone(.3, .5, M.ochre, 0, .8, 0, 4, 0)); }
   return shadowed(g);
 }
@@ -402,13 +403,14 @@ export function createWorld(canvas, state) {
 
   // charter: three relief panels sealed in the south rim below the drums (carved "Hall II"); at Hall L2 they grind out.
   // Tapping one glows it ochre and a chisel cuts its word along the rim band; the others sink. A Reform planes the old word first.
-  const KINDS = ['granary', 'timberwright', 'mason'], PANEL = { x: [-3.3, 0, 3.3], z: 12.0, w: 2.7, d: 1.1 }, BAND = { z: 13.22, w: 9.4, d: .8 };
-  const PNAME = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK' };
+  const KINDS = ['granary', 'timberwright', 'mason', 'smith'], PANEL = { x: [-3.54, -1.18, 1.18, 3.54], z: 12.0, w: 2.2, d: 1.1 }, BAND = { z: 13.22, w: 9.4, d: .8 };
+  const PNAME = { granary: 'SHEAF', timberwright: 'LOG', mason: 'BLOCK', smith: 'ANVIL' };
   const relief = (g, kind, cx, cy, s, tone) => { // low relief: shadow cut below-right, lit edge above-left
     const shape = (dx, dy, fill) => { g.save(); g.translate(cx + dx, cy + dy); g.fillStyle = fill; g.strokeStyle = fill; g.lineJoin = 'round'; g.lineCap = 'round';
       if (kind === 'granary') { g.lineWidth = s * .07; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * s * .02, s * .36); g.quadraticCurveTo(i * s * .1, 0, i * s * .17, -s * .42); g.stroke(); g.beginPath(); g.ellipse(i * s * .17, -s * .46, s * .035, s * .08, i * .15, 0, 7); g.fill(); }
         g.fillRect(-s * .22, s * .06, s * .44, s * .09); }
       else if (kind === 'timberwright') { for (const [x, y] of [[-.22, .16], [.22, .16], [0, -.16]]) { g.beginPath(); g.ellipse(x * s, y * s, s * .22, s * .22, 0, 0, 7); g.fill(); } }
+      else if (kind === 'smith') { g.beginPath(); g.moveTo(-s * .42, -s * .14); g.lineTo(s * .3, -s * .14); g.quadraticCurveTo(s * .46, -s * .12, s * .5, -s * .02); g.lineTo(s * .26, 0); g.lineTo(s * .16, s * .1); g.lineTo(s * .2, s * .3); g.lineTo(s * .3, s * .38); g.lineTo(-s * .3, s * .38); g.lineTo(-s * .2, s * .3); g.lineTo(-s * .16, s * .1); g.lineTo(-s * .3, 0); g.lineTo(-s * .42, -s * .14); g.closePath(); g.fill(); }
       else { g.beginPath(); g.moveTo(-s * .4, s * .05); g.lineTo(0, -s * .17); g.lineTo(s * .4, s * .05); g.lineTo(s * .4, s * .3); g.lineTo(0, s * .5); g.lineTo(-s * .4, s * .3); g.closePath(); g.fill(); }
       g.restore(); };
     shape(s * .035, s * .035, `rgba(60,44,30,${tone * .55})`); shape(-s * .02, -s * .02, 'rgba(255,248,230,.65)'); shape(0, 0, tone > .8 ? '#d8c595' : '#c9b98f');
@@ -416,6 +418,7 @@ export function createWorld(canvas, state) {
     if (kind === 'timberwright') for (const [x, y] of [[-.22, .16], [.22, .16], [0, -.16]]) { g.beginPath(); g.ellipse(x * s, y * s, s * .13, s * .13, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x * s, y * s, s * .06, s * .06, 0, 0, 7); g.stroke(); }
     if (kind === 'mason') { g.beginPath(); g.moveTo(-s * .4, s * .05); g.lineTo(0, s * .27); g.lineTo(s * .4, s * .05); g.moveTo(0, s * .27); g.lineTo(0, s * .5); g.stroke(); }
     g.restore(); };
+  let smithOpen = false; const sealedWhy = () => smithOpen ? 'HALL II' : 'A MINE';
   const panels = {}, recessMat = new THREE.MeshStandardMaterial({ color: '#5a4630', roughness: 1 });
   KINDS.forEach((k, i) => {
     const grp = new THREE.Group(); grp.position.set(PANEL.x[i], 0, PANEL.z); scene.add(grp);
@@ -427,10 +430,10 @@ export function createWorld(canvas, state) {
       g.fillStyle = glow ? '#e1bb70' : dim ? '#b6a98c' : '#d6c8a6'; g.fillRect(0, 0, w, h);
       g.strokeStyle = glow ? 'rgba(120,80,20,.7)' : 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
       const sealed = phase === 'sealed';
-      relief(g, k, 140, h / 2, 130, dim || sealed ? .6 : 1);
-      let f = 80; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(PNAME[k]).width > 270 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-      engrave(g, PNAME[k], 390, h / 2 + (sealed ? -22 : 6), f);
-      if (sealed) engrave(g, 'HALL II', 390, h / 2 + 52, 40);
+      relief(g, k, 125, h / 2, 118, dim || sealed ? .6 : 1);
+      let f = 80; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(PNAME[k]).width > 250 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+      engrave(g, PNAME[k], 372, h / 2 + (sealed ? -22 : 6), f);
+      if (sealed) engrave(g, sealedWhy(), 372, h / 2 + 52, 40);
     });
     face.rotation.x = -Math.PI / 2; face.position.y = .004; face.material.emissive = new THREE.Color(PAL.ochre); face.material.emissiveIntensity = 0; slabG.add(face);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, 1.1, PANEL.d + .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .35; hit.userData.kind = k; grp.add(hit);
@@ -481,6 +484,13 @@ export function createWorld(canvas, state) {
     const boom = new THREE.Group(); boom.position.set(-.25, RF_H - .15, 0); boom.add(beam(V3(0, 0, 0), V3(1.1, .2, 0), .05, M.wood), beam(V3(0, -.55, 0), V3(1.0, .2, 0), .02, M.dark)); 
     const rope = new THREE.Group(); rope.position.set(1.05, .2, 0); rope.add(cyl(.012, .012, 1, M.dark, 0, -.5, 0, 4)); const blk = box(.3, .2, .26, M.wall, 0, -1, 0); rope.add(blk); boom.add(rope); g.add(boom);
     g.userData = { boom, rope, blk }; rfs.mason = shadowed(g); }
+  { const g = new THREE.Group(); // smith's forge: a stone hearth with glowing coals, a tall flue, an anvil on a stump and a working bellows
+    const coal = new THREE.MeshStandardMaterial({ color: '#d9622b', emissive: new THREE.Color('#ff7a2a'), emissiveIntensity: 1.1, roughness: .6 });
+    g.add(box(1.15, .5, 1.0, M.stone, 0, .25, 0), box(.9, .06, .7, coal, 0, .53, .02), box(1.0, .07, .8, M.dark, 0, .5, 0), cyl(.19, .15, 1.45, M.stone, 0, 1.5, -.3, 8), cyl(.23, .23, .1, M.ochre, 0, 2.2, -.3, 8), box(.8, .8, .1, M.stone, 0, .9, -.38));
+    const stump = cyl(.17, .2, .36, M.wood, .9, .18, .25, 7), an = new THREE.Group(); an.add(box(.46, .1, .2, M.dark, 0, 0, 0), box(.2, .12, .16, M.dark, 0, -.1, 0), box(.1, .06, .1, M.dark, .27, .02, 0)); an.position.set(.9, .46, .25); g.add(stump, an);
+    const bel = new THREE.Group(); bel.position.set(-.78, .45, .15); bel.add(box(.4, .22, .3, M.wood, 0, 0, 0)); const nz = box(.5, .05, .05, M.dark, -.42, 0, 0); bel.add(nz); const hd = box(.05, .05, .3, M.wood, .3, .18, 0); bel.add(hd); g.add(bel);
+    const smoke = []; for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), new THREE.MeshStandardMaterial({ color: '#8d8a83', transparent: true, roughness: 1, depthWrite: false })); p.userData.ph = i / 6; g.add(p); smoke.push(p); }
+    g.userData = { smoke, coal, bel, top: V3(0, 2.25, -.3) }; rfs.smith = shadowed(g); smoke.forEach(p => { p.castShadow = false; }); }
   const rfRoot = new THREE.Group(); rfRoot.position.set(sitePos.x, TOP + .12, sitePos.z); scene.add(rfRoot);
   for (const k in rfs) { rfs[k].visible = false; rfs[k].scale.set(1.5, 1.4, 1.5); rfRoot.add(rfs[k]); } rfRoot.visible = false; rfRoot.scale.setScalar(.001);
   let rfOn = false, rfT = -9, rfKick = -9, rfWork = 0, rfShownKind = null, rfCur = null, lastMade = -1, delivered = 0;
@@ -581,10 +591,10 @@ export function createWorld(canvas, state) {
     const v = makeVillager(); v.scale.setScalar(1.7); scene.add(v); v.visible = false; g.scale.setScalar(CART_S); shadowed(g); scene.add(g);
     return { g, bed, load, orn, v, ph: 'idle', cargo: null, t0: -9, face: 0, prev: null, wheel: 0 };
   }
-  const cargoMat = c => c === 'timber' ? M.wood : c === 'stone' ? M.stone : c === 'goods' ? M.limeBox : M.thatch;
+  const oreMat = mat('#6f604c', .8), cargoMat = c => c === 'ore' ? oreMat : c === 'timber' ? M.wood : c === 'stone' ? M.stone : c === 'goods' ? M.limeBox : M.thatch;
   const cargoG = new THREE.Group(); scene.add(cargoG);
   // visit view: four cargo stacks on the forecourt, each a little pile under a carved tag
-  const STACK_AT = [[-.85, -6.7], [.85, -6.7], [-.85, -5.1], [.85, -5.1]];
+  const STACK_AT = [[-.85, -6.7], [.85, -6.7], [-.85, -5.1], [.85, -5.1], [.6, -3.7]];
   function makePile(cargo, n) { const g = new THREE.Group(), m = cargoMat(cargo), c = Math.max(1, Math.min(6, Math.ceil(n / 1.6))); let i = 0;
     for (let l = 0; i < c; l++) for (let x = 0; x < 3 - l && i < c; x++, i++) { const b = box(.3, .22, .3, m, (x - (2 - l) / 2) * .32, .12 + l * .22, 0); b.rotation.y = (i % 3 - 1) * .08; g.add(b); }
     return shadowed(g); }
@@ -688,10 +698,12 @@ export function createWorld(canvas, state) {
     'salt pans': () => { const g = new THREE.Group(); for (const x of [-.12, .12]) g.add(box(.2, .04, .26, SALT_WHITE, x, .03, 0), box(.22, .03, .02, M.wood, x, .05, .14)); return g; },
     smokehouses: () => { const g = new THREE.Group(); g.add(box(.3, .2, .24, M.wood, 0, .1, 0), cone(.24, .14, M.dark, 0, .27, 0, 4, Math.PI / 4), cyl(.03, .035, .22, M.stone, .08, .36, -.04, 6)); return g; },
     caravanserai: () => { const g = new THREE.Group(); g.add(box(.5, .16, .08, M.wall, 0, .08, -.16), box(.08, .16, .3, M.wall, -.21, .08, 0), box(.08, .16, .3, M.wall, .21, .08, 0), box(.2, .22, .06, M.wall, 0, .11, .16), box(.1, .12, .07, M.dark, 0, .06, .17), cone(.08, .1, stripeMat(), 0, .26, 0, 6, 0)); return g; },
+    smithies: () => { const g = new THREE.Group(); g.add(box(.3, .18, .24, M.stone, 0, .09, 0), cone(.26, .12, M.dark, 0, .24, 0, 4, Math.PI / 4), cyl(.03, .035, .26, M.stone, .09, .3, -.04, 6), box(.12, .05, .08, M.dark, -.26, .06, .06)); return g; },
+    foundries: () => { const g = new THREE.Group(); g.add(box(.46, .2, .3, M.stone, 0, .1, 0), box(.3, .12, .22, M.dark, 0, .26, 0)); for (const x of [-.13, .13]) g.add(cyl(.035, .04, .32, M.stone, x, .36, -.04, 6)); g.add(box(.2, .04, .1, new THREE.MeshStandardMaterial({ color: '#e0762c', emissive: new THREE.Color('#ff7a2a'), emissiveIntensity: .8 }), 0, .33, .12)); return g; },
     walls: () => { const g = new THREE.Group(); g.add(box(.6, .22, .09, M.stone, 0, .11, 0)); for (let i = -2; i <= 2; i++) g.add(box(.07, .06, .1, M.stone, i * .13, .25, 0)); return g; } };
   const scaffoldMat = mat('#8a6a43', .9);
   const mkScaffold = () => { const g = new THREE.Group(); for (const [x, z] of [[-.2, -.12], [.2, -.12], [-.2, .12], [.2, .12]]) g.add(cyl(.012, .012, .5, scaffoldMat, x, .25, z, 4)); g.add(box(.42, .015, .015, scaffoldMat, 0, .2, .12), box(.42, .015, .015, scaffoldMat, 0, .4, .12)); return g; };
-  const SLOT_DEG = { food: [200, 222, 244], wood: [268, 292], stone: [316, 338] };
+  const SLOT_DEG = { food: [200, 222, 244], wood: [268, 292], stone: [316, 338], metal: [166, 14] };
   const extras = {};
   for (const k in CULT) {
     const g = cultureViews[k].g, side = k === 'river' ? -1 : 1, E = { items: [], ord: null };
@@ -713,7 +725,7 @@ export function createWorld(canvas, state) {
     env.position.set(sd * .55, 0, -.65); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
-    for (const tr of (k === 'salt' ? ['food'] : ['food', 'wood', 'stone'])) (k === 'salt' ? ['salt pans', 'smokehouses', 'caravanserai'] : STAGES[tr]).forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
+    for (const tr of (k === 'salt' ? ['food'] : ['food', 'wood', 'stone', 'metal'])) (k === 'salt' ? ['salt pans', 'smokehouses', 'caravanserai'] : STAGES[tr]).forEach((name, i) => { const a = SLOT_DEG[tr][i] * Math.PI / 180, grp = new THREE.Group(), body = ITEMS[name](), sc = mkScaffold();
       grp.position.set(Math.cos(a) * 1.02, 0, Math.sin(a) * 1.02); grp.rotation.y = -a + Math.PI / 2; body.scale.setScalar(1.9); sc.scale.setScalar(1.9); grp.add(shadowed(body), sc); grp.visible = false;
       g.add(grp); E.items.push({ tr, i, name, grp, body, sc, v: 0, lastTarget: false }); });
     extras[k] = E;
@@ -1044,13 +1056,13 @@ export function createWorld(canvas, state) {
     applyLooks(s, dt, t); syncVtab(!!ui.vtabGlow, dt, t);
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2 + lanternA * (1.4 + .3 * Math.sin(t * 2.2)); lampLight.intensity = dusk * 90 + lanternA * 16;
     // odometer counters
-    let dirty = s.hall.level + (hasUp(s, 'vaults') ? 'v' : '') !== lastS;
+    let dirty = s.hall.level + ('' + caps(s).storage) !== lastS;
     for (const k of ['grain', 'timber', 'stone', 'goods']) {
       const tg = k === 'goods' ? (disp.goodsTarget || 0) : s.stock[k];
       disp[k] += (tg - disp[k]) * Math.min(1, dt * 8); if (Math.abs(tg - disp[k]) < .01) disp[k] = tg;
       const r = Math.round(disp[k] * 20); if (r !== shown[k]) { shown[k] = r; dirty = true; }
     }
-    if (dirty) { capShown = caps(s).storage; lastS = s.hall.level + (hasUp(s, 'vaults') ? 'v' : ''); counters.userData.redraw(); }
+    if (dirty) { capShown = caps(s).storage; lastS = s.hall.level + '' + caps(s).storage; counters.userData.redraw(); }
     const fs = JSON.stringify([s.hall.level, s.stock]); if (fs !== foundSig) { foundSig = fs; found.userData.redraw(s); }
     found.visible = !pegs.children.some(g => g.userData.peg.hall);
     if (synced && lastLevel >= 0 && s.hall.level > lastLevel) onEvent('upgrade');
@@ -1117,9 +1129,9 @@ export function createWorld(canvas, state) {
     { const ch = s.charter, car = ch.carving, L2 = s.hall.level >= 2;
       if (L2 && !panelsOpen) { panelsT = synced ? t : t - 9; if (synced) onEvent('grind'); } panelsOpen = L2;
       const chosen = car ? car.to : ch.kind;
-      KINDS.forEach((k, i) => {
-        const p = panels[k], phase = !L2 ? 'sealed' : chosen === k ? 'glow' : chosen ? 'sunk' : 'out';
-        if (phase !== p.phase) { p.phase = phase; p.face.userData.redraw(phase); }
+      smithOpen = L2; KINDS.forEach((k, i) => {
+        const p = panels[k], lock = !L2 || (k === 'smith' && !s.oreSeen && chosen !== 'smith'), phase = lock ? 'sealed' : chosen === k ? 'glow' : chosen ? 'sunk' : 'out';
+        if (phase !== p.phase || (k === 'smith' && p.so !== L2)) { p.phase = phase; p.so = L2; p.face.userData.redraw(phase); }
         const wantY = phase === 'out' ? .5 : phase === 'glow' ? .56 : 0, wantT = phase === 'out' ? .87 : phase === 'glow' ? .92 : 0;
         const a = (t - panelsT - i * .35) / 1.2; let sx = 0;
         if (L2 && a < 1.05 && wantY > 0) { const e = Math.max(0, Math.min(1, a)); p.y = wantY * easeOutBack(e) - (a < .25 && a > 0 ? .05 * Math.sin(a / .25 * Math.PI) : 0); p.tilt = wantT * easeOut(e); sx = a > 0 ? Math.sin(t * 60) * .025 * (1 - Math.min(1, a)) : 0; }
@@ -1141,7 +1153,7 @@ export function createWorld(canvas, state) {
       const rf = s.refinery, on = rf.on && !!rf.good;
       if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on && visitE < .5; padLabel.visible = visitE < .5;
       if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
-      { const pt = on ? ({ granary: 'BAKE-OVEN', timberwright: 'SAW-PIT', mason: 'DERRICK' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
+      { const pt = on ? ({ granary: 'BAKE-OVEN', timberwright: 'SAW-PIT', mason: 'DERRICK', smith: 'FORGE' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
       if (on) {
         if (rf.good !== rfCur) { if (rfCur && synced) rfT = t; rfCur = rf.good; for (const k in rfs) rfs[k].visible = k === rfCur; }
         const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .5 && kk > 0 ? 1 + (kk < .12 ? -kk / .12 * .06 : Math.sin((kk - .12) / .38 * Math.PI) * .14) : 1));
@@ -1150,10 +1162,11 @@ export function createWorld(canvas, state) {
         const ud = rfs[rfCur].userData; if (ud.ch2) ud.ch2.visible = hasUp(s, 'twinovens');
         if (ud.smoke) ud.smoke.forEach(p => { const ph = (p.userData.ph + t * .2) % 1, o = rfWork * (1 - ph) * .75 * Math.min(1, ph * 5);
           p.visible = o > .02; p.position.set(ud.top.x + ph * .45 + Math.sin(ph * 7 + p.userData.ph * 6) * .07, ud.top.y + .1 + ph * 1.5, ud.top.z); p.scale.setScalar(.5 + ph * 1.5); p.material.opacity = o; });
+        if (ud.bel) { ud.bel.scale.x = 1 - rfWork * (.5 + .5 * Math.sin(t * 6)) * .22; ud.coal.emissiveIntensity = .5 + rfWork * (.7 + .3 * Math.sin(t * 9)); }
         if (ud.saw) ud.saw.position.y = .95 + (Math.sin(t * 5) * .5 + .5) * .3 * rfWork;
         if (ud.boom) { ud.boom.rotation.y = Math.sin(t * .8) * .5 * rfWork; const L = 1 + Math.sin(t * 1.6) * .3 * rfWork; ud.rope.children[0].scale.y = L; ud.rope.children[0].position.y = -.5 * L; ud.blk.position.y = -L; }
         if (rf.made > lastMade) { for (let n = lastMade; n < rf.made; n++) { const m = makeVillager(); m.visible = false; scene.add(m); m.userData.carry.visible = true; m.userData.carry.scale.setScalar(1.4); m.userData.carry.position.y = .76;
-            m.userData.carry.material = rf.good === 'granary' ? M.thatch : rf.good === 'timberwright' ? M.wood : M.wall; carriers.push({ m, u: -(n - lastMade) * 2.6 - 1.0 }); }
+            m.userData.carry.material = rf.good === 'granary' ? M.thatch : rf.good === 'timberwright' ? M.wood : rf.good === 'smith' ? M.dark : M.wall; carriers.push({ m, u: -(n - lastMade) * 2.6 - 1.0 }); }
           lastMade = rf.made; rfKick = t; if (synced) onEvent('made'); }
       }
       // carriers walk the unit out along the rim to the fourth drum, then it arcs in
