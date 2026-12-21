@@ -81,7 +81,7 @@ const makeSite = h => { h.terrain = 'plain'; h.site = true; h.building = null; h
 // P5 Relics (M1 expeditions): from the yard on the region's north rim a provisioned cart explores a bearing; each 10 food is a leg (2 min, play time only) that charts a hex and brings one sealed crate (a shard).
 export const LEG_T = 120, MAX_LEGS = 4, LEG_FOOD = 10, EXP_GOODS = 10, TIER_NAMES = ['COMMON', 'UNCOMMON', 'RARE', 'STORIED'], DUST_OF = [1, 2, 4, 8], BEARINGS = ['N', 'NE', 'SE', 'S', 'SW', 'NW'];
 export const RELICS = [['basalt', 'BASALT PLINTH', 0], ['linen', 'LINEN GARB', 0], ['oakcart', 'OAK CART', 0], ['marble', 'MARBLE PLINTH', 1], ['dyer', "DYER'S GARB", 1], ['paintcart', 'PAINTED CART', 1], ['moss', 'MOSS HEXES', 1],
-  ['jade', 'JADE DRUM INLAY', 2], ['lantern', 'LANTERN DUSK', 2], ['gilded', 'GILDED SURVEY TITLE', 3], ['nightsky', 'NIGHT-SKY GALLERY', 3], ['ancient', 'ANCIENT CART', 3]].map(([id, label, tier]) => ({ id, label, tier }));
+  ['jade', 'JADE DRUM INLAY', 2], ['lantern', 'LANTERN DUSK', 2], ['gilded', 'GILDED TITLE', 3], ['nightsky', 'STAR GALLERY', 3], ['ancient', 'ANCIENT CART', 3]].map(([id, label, tier]) => ({ id, label, tier }));
 export const freshRelics = () => ({ expedition: { bearing: 0, legs: 1, prov: { food: 0, goods: 0 }, t: 0, phase: 'idle', finds: [] }, charts: [], relics: { shards: {}, dust: 0, done: [], worn: {} }, digs: [] });
 // what a set-out of `legs` legs would spend: grain first, then bread (counts 2, granary charter only); goods from the region store, then the refinery
 export function provPlan(s, legs) {
@@ -162,7 +162,7 @@ export function mkBelow(seed0) {
   return { seed: seed0 || 7013, hexes, lit: [key(0, 0)], dig: null };
 }
 // P6a M2: building below. A mine on a vein makes ore, a mushroom farm in a cavern makes grain, a cavern store adds 50 storage. They work on their own (no villager).
-export const BELOW_BUILD = { mine: { on: 'vein', cost: { timber: 10 }, label: 'MINE', note: 'ORE' }, mushroom: { on: 'cavern', cost: { timber: 8 }, label: 'MUSHROOM FARM', note: 'GRAIN' }, cavstore: { on: 'cavern', cost: { stone: 15 }, label: 'CAVERN STORE', note: '+50 STORAGE' } };
+export const BELOW_BUILD = { mine: { on: 'vein', cost: { timber: 10 }, label: 'MINE', note: 'ORE' }, mushroom: { on: 'cavern', cost: { timber: 8 }, label: 'FARM', note: 'GRAIN' }, cavstore: { on: 'cavern', cost: { stone: 15 }, label: 'STORE', note: '+50 STORAGE' } };
 export const ORE_T = 5, MUSH_T = 6, CAVSTORE = 50;
 export const belowBuildings = (s, kind) => s.below ? s.below.hexes.filter(h => h.b === kind) : [];
 export const oreRate = s => (s.charter && s.charter.kind === 'smith' ? 1 + CHARTER_BONUS : 1) / ORE_T;

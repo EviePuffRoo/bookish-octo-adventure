@@ -17,6 +17,9 @@ import { BELOW_BUILD, belowOpts, canBuildBelow, canTunnel, drawerOpen, exploredC
 
 const SAVE_KEY = 'expedition.save';
 const canvas = document.getElementById('c');
+// the canvas's real size and rect are the one truth for fitting and for mapping touches (URL bar safe)
+const VW = () => canvas.clientWidth || innerWidth, VH = () => canvas.clientHeight || innerHeight;
+const PX = e => e.clientX - canvas.getBoundingClientRect().left, PY = e => e.clientY - canvas.getBoundingClientRect().top;
 await Promise.all(["40px 'IM Fell English SC'", "40px Alegreya", "700 40px Alegreya"].map(f => document.fonts.load(f)));
 let state = null;
 try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
@@ -36,19 +39,19 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); ret
 // camera rig: target on the plinth centre, pitch, distance. Fits the whole plinth to the screen.
 const cam = { x: 0, z: CENTER_Z - 1.2, y: 0.2, pitch: 68, dist: 40, minD: 14, maxD: 70 };
 function fitDist() {
-  const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
+  const a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360);
   cam.dist = Math.max(PLINTH.w / 2 * .93 / (t * Math.min(a, 1)), 9.6 / t);
   cam.dist *= 1.17; cam.maxD = cam.dist * 1.1; cam.minD = cam.dist * .35; cam.dist = Math.min(cam.dist, cam.maxD);
 }
 // visit rig: camera glides over the sand until one culture fills the phone
 function visitRig(k) {
-  const C = world.CULT[k], a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360);
+  const C = world.CULT[k], a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360);
   return { x: C.x, y: .2, z: C.z + 3.7, pitch: 58, dist: Math.max(2.7 / (t * Math.min(a, 1)), 5.0 / t) };
 }
 // region rig (P3): the Fold is one continuous pull-out from the tile camera to this one
 const rcam = { x: 0, z: 1.2, y: .2, pitch: 65, dist: 100, min: 60, max: 125 };
 // P6b: once the sea has risen the region camera sits 1.6x further back so the table, its quays and the ring of sea hexes fit the phone
-function fitRegion() { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360), base = 10.2 / (t * Math.min(a, 1)), m = state.sea && state.sea.on ? 1.6 : 1; rcam.dist = base * m; rcam.max = base * m * 1.15 * (m > 1 ? 1.3 : 1); rcam.min = base * .45; seaPull = null; }
+function fitRegion() { const a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360), base = 10.2 / (t * Math.min(a, 1)), m = state.sea && state.sea.on ? 1.6 : 1; rcam.dist = base * m; rcam.max = base * m * 1.15 * (m > 1 ? 1.3 : 1); rcam.min = base * .45; seaPull = null; }
 let seaPull = null, seaSeen = !!(state.sea && state.sea.on), pearlsSeen = state.sea ? state.sea.pearls || 0 : 0;
 const FOLD_T = 2.4, UNFOLD_T = 1.6; let foldP = state.scale === 'region' ? 1 : 0, foldTo = foldP, overpull = 0;
 // the centre tile swaps between settlements behind a dissolve: the live tile fades out, the state swaps, the new one fades in
@@ -62,11 +65,11 @@ function startFold(after) {
   foldTo = 1; selected = null; cultureSel = null; refreshCargo(); world.pegs.clear(); region.select(null, 0); sfx.foldOut(); save(); return true;
 }
 let pendingSwap = null, cmdU = 0;
-const boardRig = () => { const f = region.board.focus, a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); return { x: f.x, y: BOARD_Y, z: f.z, pitch: 58, dist: BOARD_W / (t * Math.min(a, 1)) }; };
+const boardRig = () => { const f = region.board.focus, a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360); return { x: f.x, y: BOARD_Y, z: f.z, pitch: 58, dist: BOARD_W / (t * Math.min(a, 1)) }; };
 function endFold(sid = 0) { if (foldP < .999 || foldTo !== 1 || disDir) return; region.select(null, 0); selected = null; world.pegs.clear(); foldTo = 0; sfx.foldIn();
   if (sid !== state.active) swapDissolve(() => { act({ type: 'enter', sid }); selected = null; world.pegs.clear(); save(); }); else { act({ type: 'enter', sid }); save(); } }
 function onResize() { world.resize(); fitDist(); fitRegion(); }
-addEventListener('resize', onResize); onResize();
+addEventListener('resize', onResize); if (window.visualViewport) visualViewport.addEventListener('resize', onResize); onResize();
 function applyCam(c) {
   const p = c.pitch * Math.PI / 180;
   camera.position.set(c.x, c.y + Math.sin(p) * c.dist, c.z + Math.cos(p) * c.dist);
@@ -93,13 +96,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // input
 const ptrs = new Map(); let drag = null, pinch0 = null;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function setNdc(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
+function setNdc(e) { ndc.set(PX(e) / VW() * 2 - 1, -(PY(e) / VH()) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function groundHit() { const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), v = new THREE.Vector3(); return ray.ray.intersectPlane(pl, v); }
 const settled = () => foldP === foldTo, inRegion = () => foldP > .001;
 canvas.addEventListener('pointerdown', e => {
   initAudio();
   canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, t0: performance.now(), edge: e.clientX > innerWidth * .8, h: false };
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, t0: performance.now(), edge: PX(e) > VW() * .8, h: false };
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: inRegion() ? rcam.dist : cam.dist }; if (drag) drag.moved = true; }
 });
 canvas.addEventListener('pointermove', e => {
@@ -114,8 +117,8 @@ canvas.addEventListener('pointermove', e => {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved && hallOpen) { /* the hall is walked by swiping, not panned */ }
     else if (drag.moved && inRegion() && drag.edge && (drag.h || Math.abs(e.clientX - drag.x) > Math.abs(e.clientY - drag.y) * 1.3)) { drag.h = true; /* a drag begun at the right edge and going sideways is the gallery swipe, not a pan */ }
-    else if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; rcam.x = clamp(rcam.x - dx * k, -8, 8); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -13, 13); } }
-    else if (drag.moved && !visit && !vitOpen && !drOpen) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight; cam.x = clamp(cam.x - dx * k, -9, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
+    else if (drag.moved && inRegion()) { if (settled()) { const k = rcam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / VH(); rcam.x = clamp(rcam.x - dx * k, -8, 8); rcam.z = clamp(rcam.z - dy * k / Math.sin(rcam.pitch * Math.PI / 180), -13, 13); } }
+    else if (drag.moved && !visit && !vitOpen && !drOpen) { const k = cam.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / VH(); cam.x = clamp(cam.x - dx * k, -9, 6); cam.z = clamp(cam.z - dy * k / Math.sin(cam.pitch * Math.PI / 180), CENTER_Z - 9, CENTER_Z + 9); }
   }
 });
 // swipe sideways from the region to walk the gallery to the syndicate hall; swipe back (or tap the arrow) to return
@@ -137,7 +140,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); if (visit || vitOpen
   const d = cam.dist * Math.exp(e.deltaY * 0.001); if (e.deltaY > 0 && cam.dist >= cam.maxD * .999) { overpull += e.deltaY; if (overpull > 240) { overpull = 0; startFold(); } } else overpull = 0;
   cam.dist = clamp(d, cam.minD, cam.maxD); }, { passive: false });
 
-const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY); };
+const screenDist = (v3, e) => { const p = v3.clone().project(camera); return Math.hypot((p.x + 1) / 2 * VW() - PX(e), (1 - p.y) / 2 * VH() - PY(e)); };
 const TAP_R = 50; // px, generous so corner props are easy to hit
 
 async function doExport() {
@@ -172,7 +175,7 @@ function stackShip(g, C) { const o = g.userData.opt, P = g.position;
   act({ type: 'ship', cid: visit, cargo: o.cargo }); world.tradeTap('CART SENT: ' + o.lines[0], C.x, C.z, clock, true); sfx.crouch(); refreshCargo(); world.stackTap(o.cargo, true, clock); }
 // a forgiving tap: the stack nearest the finger (within ~120px) lifts, so a visit tap always shows the stack respond
 function nearestStack(e) { let best = null, bd = 120; const v = new THREE.Vector3();
-  for (const g of world.cargoG.children) { v.copy(g.position).setY(g.position.y + .3).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY); if (d < bd) { bd = d; best = g; } }
+  for (const g of world.cargoG.children) { v.copy(g.position).setY(g.position.y + .3).project(camera); const d = Math.hypot((v.x + 1) / 2 * VW() - PX(e), (1 - v.y) / 2 * VH() - PY(e)); if (d < bd) { bd = d; best = g; } }
   return best; }
 // stance stone: each tap turns it to the next playable face; after a short rest the Reform begins
 let preview = null; const stanceAsk = { cid: null, t: 0 };
@@ -224,7 +227,7 @@ function yardTap(h, e) {
     act({ type: 'expgo' }); sfx.cartgo(); sfx.stone(); say('SET OUT · ' + BEARINGS[state.expedition.bearing], Y.pos.slab); save(); }
 }
 function crateTap(e) { const Y = region.yard, v = new THREE.Vector3(); let best = -1, bd = 62;
-  Y.crateWorld().forEach((p, i) => { v.copy(p).project(camera); const d = Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY); if (d < bd) { bd = d; best = i; } });
+  Y.crateWorld().forEach((p, i) => { v.copy(p).project(camera); const d = Math.hypot((v.x + 1) / 2 * VW() - PX(e), (1 - v.y) / 2 * VH() - PY(e)); if (d < bd) { bd = d; best = i; } });
   if (best < 0) return false;
   const P = Y.crateWorld()[best]; Y.open(best, clock); act({ type: 'expopen', i: best }); const o = state.expedition.opened, r = RELICS.find(x => x.id === o.id);
   region.sayXZ(TIER_NAMES[o.tier] + ' · ' + r.label + (o.dust ? ' · DUST +' + o.dust : ' ' + o.n + '/3'), Math.max(P.x, -3.6), P.z, clock, 3.4); sfx.crate(o.tier); save(); return true; }
@@ -332,7 +335,7 @@ function drawerTap(e) {
   if (!canTunnel(state, h.q, h.r)) { say('DARK · START NEXT TO A LIT HEX', W); sfx.deny(); return; }
   act({ type: 'tunnel', q: h.q, r: h.r }); say('TUNNEL · ' + BELOW_T + 's', W); sfx.crouch(); save();
 }
-const vitRig = () => { const a = innerWidth / innerHeight, t = Math.tan(camera.fov * Math.PI / 360); return { x: vit.CASE.x, y: -world.PH + 4.3, z: vit.CASE.z + .6, pitch: 22, dist: (VIT.w / 2 + .35) / (t * Math.min(a, 1)) }; };
+const vitRig = () => { const a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360); return { x: vit.CASE.x, y: -world.PH + 4.3, z: vit.CASE.z + .6, pitch: 22, dist: (VIT.w / 2 + .35) / (t * Math.min(a, 1)) }; };
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
 function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
 function openHall() {
@@ -552,19 +555,19 @@ function frame(now) {
     c = { x: c.x + (rcam.x - c.x) * ef, y: c.y + (rcam.y - c.y) * ef + L * 3, z: c.z + (rcam.z - c.z) * ef, pitch: c.pitch + (rcam.pitch - c.pitch) * ef - L * 4, dist: (c.dist + (rcam.dist - c.dist) * ef) * (1 + L * .1) };}
   if (cmdU > 0) { const B = boardRig(), e = easeInOut(cmdU), L = Math.sin(cmdU * Math.PI); c = { x: c.x + (B.x - c.x) * e, y: c.y + (B.y - c.y) * e + L * 2.5, z: c.z + (B.z - c.z) * e, pitch: c.pitch + (B.pitch - c.pitch) * e - L * 5, dist: c.dist + (B.dist - c.dist) * e }; }
   drU = clamp(drU + (drOpen ? 1 : -1) * dt / 1.2, 0, 1);
-  if (drU > 0) { const a = innerWidth / innerHeight, tn = Math.tan(camera.fov * Math.PI / 360), D = { x: 0, y: UN.y0 - .5, z: under.zOpen + .4, pitch: 58, dist: (UN.hw + .6) / (tn * Math.min(a, 1)) }, e = easeInOut(drU), L = Math.sin(drU * Math.PI);
+  if (drU > 0) { const a = VW() / VH(), tn = Math.tan(camera.fov * Math.PI / 360), D = { x: 0, y: UN.y0 - .5, z: under.zOpen + .4, pitch: 58, dist: (UN.hw + .6) / (tn * Math.min(a, 1)) }, e = easeInOut(drU), L = Math.sin(drU * Math.PI);
     c = { x: c.x + (D.x - c.x) * e, y: c.y + (D.y - c.y) * e + L * 2, z: c.z + (D.z - c.z) * e, pitch: c.pitch + (D.pitch - c.pitch) * e - L * 5, dist: c.dist + (D.dist - c.dist) * e + L * c.dist * .1 }; }
   vitU = clamp(vitU + (vitOpen ? 1 : -1) * dt / 1.2, 0, 1);
   if (vitU > 0) { const V = vitRig(), e = easeInOut(vitU), L = Math.sin(vitU * Math.PI); c = { x: c.x + (V.x - c.x) * e, y: c.y + (V.y - c.y) * e + L * 2, z: c.z + (V.z - c.z) * e, pitch: c.pitch + (V.pitch - c.pitch) * e - L * 5, dist: c.dist + (V.dist - c.dist) * e + L * c.dist * .12 }; }
   pageU = pageU < hallPage ? Math.min(hallPage, pageU + dt / 1.1) : Math.max(hallPage, pageU - dt / 1.1);
   hallU = clamp(hallU + (hallOpen ? 1 : -1) * dt / 1.4, 0, 1); synd.setOnScreen(hallU > .5);
-  if (hallU > 0) { const a = innerWidth / innerHeight, tn = Math.tan(camera.fov * Math.PI / 360), H = { x: HALLV.x + pageX(pageU), y: -world.PH + 1.2, z: HALLV.z + pageZ(pageU), pitch: pagePitch(pageU), dist: Math.max(6.1 / (tn * Math.min(a, 1)), 9.2 / tn) }, e = easeInOut(hallU), L = Math.sin(hallU * Math.PI), cr = hall.crane; H.y += cr * 4.5; H.pitch -= cr * 7; H.dist *= 1 + cr * .14;
+  if (hallU > 0) { const a = VW() / VH(), tn = Math.tan(camera.fov * Math.PI / 360), H = { x: HALLV.x + pageX(pageU), y: -world.PH + 1.2, z: HALLV.z + pageZ(pageU), pitch: pagePitch(pageU), dist: Math.max(6.1 / (tn * Math.min(a, 1)), 9.2 / tn) }, e = easeInOut(hallU), L = Math.sin(hallU * Math.PI), cr = hall.crane; H.y += cr * 4.5; H.pitch -= cr * 7; H.dist *= 1 + cr * .14;
     c = { x: c.x + (H.x - c.x) * e, y: c.y + (H.y - c.y) * e + L * 3, z: c.z + (H.z - c.z) * e, pitch: c.pitch + (H.pitch - c.pitch) * e - L * 5, dist: c.dist + (H.dist - c.dist) * e + L * c.dist * .08 }; }
   applyCam(c);
-  { camera.updateMatrixWorld(); const a = Math.max(clamp((vu - .55) / .45, 0, 1), clamp((drU - .55) / .45, 0, 1), clamp((hallU - .55) / .45, 0, 1)), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight, nx = innerWidth < 600 ? -.5 : -.7;
+  { camera.updateMatrixWorld(); const a = Math.max(clamp((vu - .55) / .45, 0, 1), clamp((drU - .55) / .45, 0, 1), clamp((hallU - .55) / .45, 0, 1)), k = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / VH(), nx = VW() < 600 ? -.5 : -.7;
     ray.setFromCamera(new THREE.Vector2(nx, -.74), camera); const h = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.5), arrowV);
     if (h) world.setArrow(arrowV.x, arrowV.z, 84 * k, a, clock); else world.setArrow(0, 0, 1, 0, clock); }
-  if (visitId) { ray.setFromCamera(new THREE.Vector2(innerWidth < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / innerHeight;
+  if (visitId) { ray.setFromCamera(new THREE.Vector2(VW() < 600 ? .34 : .3, -.88), camera); const th = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), new THREE.Vector3()), k2 = c.dist * Math.tan(camera.fov * Math.PI / 360) * 2 / VH();
     if (th) world.setToastAnchor(th.x, .3, th.z, 188 * k2 / 3, (90 - c.pitch) * Math.PI / 180); }
   world.setFold(foldP); world.setFocus(CENTER_Z * (1 - easeInOut(foldP)) * (1 - easeInOut(hallU)) + 6 * easeInOut(drU) + HALLV.z * easeInOut(hallU), 16 + 16 * easeInOut(foldP) * (1 - .5 * easeInOut(hallU)), easeInOut(foldP), (HALLV.x + pageX(pageU)) * easeInOut(hallU));
   hall.sync(state, dt, clock, foldP, easeInOut(hallU), hallOpen, pageU); region.sync(state, dt, clock, foldP, { cmdU });
@@ -583,4 +586,4 @@ function frame(now) {
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { camera, setPage, rsynd, get hallPage() { return hallPage; }, hall, openHall, closeHall, get hallU() { return hallU; }, synd, sites: () => fisherySites(state), under, openDrawer, closeDrawer, get drU() { return drU; }, vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { camera, get visitNow() { return visit; }, get stancePreview() { return preview; }, get cultureSelNow() { return cultureSel; }, get ledgerNow() { return ledger; }, pts: { SUNDIAL_POS, LEDGER_POS, BELL_POS, RACK_POS }, VW, VH, setPage, rsynd, get hallPage() { return hallPage; }, hall, openHall, closeHall, get hallU() { return hallU; }, synd, sites: () => fisherySites(state), under, openDrawer, closeDrawer, get drU() { return drU; }, vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

@@ -85,15 +85,13 @@ export function createHall({ world }) {
   const PLW = 6.0, PLH = 2.5;
   const plaque = textPlane(1024, Math.round(1024 * PLH / PLW), PLW, PLH, (c, w, h, m) => {
     c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.5)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
-    engrave(c, m.name, 230, 76, 100); engrave(c, m.charter.toUpperCase() + ' · HALL ' + ['', 'I', 'II', 'III'][m.hall], 700, 80, 46);
-    const track = (y, label, v, colr) => { engrave(c, label, 190, y, 38); const x0 = 380, x1 = 960;
+    engrave(c, m.name, 230, 76, 100); engrave(c, m.charter.toUpperCase(), 700, 80, 74);
+    const track = (y, label, v, colr) => { engrave(c, label, 200, y, 76); const x0 = 420, x1 = 960;
       c.strokeStyle = 'rgba(60,44,30,.7)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
       for (let i = 0; i <= 20; i++) { const x = x0 + (x1 - x0) * i / 20; c.beginPath(); c.moveTo(x, y - (i % 10 ? 8 : 16)); c.lineTo(x, y + (i % 10 ? 8 : 16)); c.stroke(); }
       const mx = x0 + (x1 - x0) * (clamp(v, -FAV_MAX, FAV_MAX) + FAV_MAX) / (FAV_MAX * 2); c.fillStyle = colr; c.beginPath(); c.arc(mx, y, 21, 0, 7); c.fill(); c.strokeStyle = 'rgba(60,44,30,.9)'; c.lineWidth = 5; c.stroke();
-      engrave(c, (v > 0 ? '+' : '') + (Math.round(v * 10) / 10), mx, y - 44, 36, FONT_NUM, '700 '); };
-    track(178, 'THEIR REGARD', m.fav, m.fav >= 0 ? PAL.lichen : PAL.slate); track(262, 'YOUR REGARD', m.owe, m.owe >= 0 ? PAL.lichen : PAL.slate);
-    engrave(c, 'YOU SENT ' + m.youGave + ' · THEY SENT ' + m.gaveYou, w / 2, 336, 42, FONT_NUM, '700 ');
-    engrave(c, m.others, w / 2, 394, 44, FONT_NUM, '700 '); });
+      engrave(c, (v > 0 ? '+' : '') + (Math.round(v * 10) / 10), mx, y - 52, 76, FONT_NUM, '700 '); };
+    track(218, 'THEIRS', m.fav, m.fav >= 0 ? PAL.lichen : PAL.slate); track(340, 'YOURS', m.owe, m.owe >= 0 ? PAL.lichen : PAL.slate); });
   plaque.rotation.x = -Math.PI / 2; plaque.position.set(0, .34 + .37, 8.15); g.add(plaque); plaque.receiveShadow = true;
   // --- the beam and two hanging slate need tablets (chalk)
   const BY = 5.7, BZ = -3.9;
@@ -108,7 +106,7 @@ export function createHall({ world }) {
     const face = textPlane(768, Math.round(768 * TH / TW), TW - .56, TH - .56, (c, w, h, o) => { c.clearRect(0, 0, w, h);
       c.strokeStyle = 'rgba(60,44,30,.6)'; c.lineWidth = 5; c.strokeRect(12, 12, w - 24, h - 24); c.strokeStyle = 'rgba(255,248,230,.55)'; c.lineWidth = 3; c.strokeRect(17, 18, w - 24, h - 24);
       const carve = (txt, y, size, fam, wt, a = 1) => { let f = size; c.font = `${wt}${f}px ${fam}`; while (c.measureText(txt).width > w * .84 && f > 24) { f -= 3; c.font = `${wt}${f}px ${fam}`; } c.globalAlpha = a; engrave(c, txt, w / 2, y, f, fam, wt); c.globalAlpha = 1; };
-      carve(o.l1, h * .2, 74, FONT_CARVED, ''); carve(o.l2, h * .5, 130, FONT_NUM, '700 '); carve(o.l3, h * .8, 64, FONT_CARVED, '', .85); });
+      carve(o.l1, h * .2, 100, FONT_CARVED, ''); carve(o.l2, h * .5, 130, FONT_NUM, '700 '); carve(o.l3, h * .8, 100, FONT_CARVED, '', .85); });
     Object.assign(face.material, { transparent: true }); face.position.set(0, -1.0 - TH / 2, .2); face.receiveShadow = false; pv.add(face); face.userData.sig = '';
     hitBox(TW, TH, .6, x, .34 + BY - .1 - 1.0 - TH / 2, BZ + .15, hitK);
     return { pv, face, sig: '', kick: -9 };
@@ -138,12 +136,12 @@ export function createHall({ world }) {
   { const sl = bevBox(8.2, .24, 1.7, .06, capMat); sl.position.y = .05; toast.add(sl); shadowed(sl); } const toastLab = bigLabel(7.9, 1.5); toastLab.rotation.x = -Math.PI / 2; toastLab.position.set(0, .17, 0); toast.add(toastLab); toast.visible = false;
   const say = (txt, t) => { toastLab.userData.redraw(txt); toastT = t; };
   // --- the cue on the region table: a tall carved slab in the free east strip of the south band (x 8..10.6), with an ochre inlay and chevrons that march toward the gallery
-  const CW = 1.85, CD = 5.4, cuePos = V3(8.55, 0, 14.5);
+  const CW = 2.3, CD = 5.4, cuePos = V3(7.95, 0, 13.0);
   const cue = new THREE.Group(); cue.position.copy(cuePos); cue.visible = false; realScene.add(cue);
   { const sl = bevBox(CW, .5, CD, .07, capMat); sl.position.y = .25; cue.add(sl); shadowed(sl); }
-  const cueFace = textPlane(296, Math.round(296 * CD / CW), CW - .2, CD - .2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h);
+  const cueFace = textPlane(384, Math.round(384 * CD / CW), CW - .2, CD - .2, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h);
     c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.6)'; c.lineWidth = o.glow ? 22 : 9; c.strokeRect(10, 10, w - 20, h - 20); c.strokeStyle = 'rgba(91,70,50,.35)'; c.lineWidth = 4; c.strokeRect(34, 34, w - 68, h - 68);
-    engrave(c, 'HALL', w / 2, h * .12, 84); engrave(c, 'THE', w / 2, h * .73, 48); engrave(c, 'GALLERY', w / 2, h * .8, 44); engrave(c, 'SWIPE >', w / 2, h * .89, 40); });
+    engrave(c, 'HALL', w / 2, h * .1, 132); });
   cueFace.rotation.x = -Math.PI / 2; cueFace.position.y = .505; cue.add(cueFace); let cueSig = '';
   const chevTex = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = PAL.ochre; c.strokeStyle = PAL.loam; c.lineWidth = 8; c.beginPath(); c.moveTo(16, 14); c.lineTo(96, 64); c.lineTo(16, 114); c.lineTo(46, 64); c.closePath(); c.fill(); c.stroke(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const chevs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62), new THREE.MeshBasicMaterial({ map: chevTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.rotation.x = -Math.PI / 2; m.position.y = .52; m.renderOrder = 5; cue.add(m); return m; });
@@ -207,11 +205,11 @@ export function createHall({ world }) {
       for (let i = 0; i < WORK_STAGES; i++) { const x = w / 2 - 150 + i * 100, y = 205; c.beginPath(); c.moveTo(x, y - 36); c.lineTo(x + 36, y); c.lineTo(x, y + 36); c.lineTo(x - 36, y); c.closePath();
         c.fillStyle = i < o.stage ? PAL.lichen : 'rgba(80,60,40,.18)'; c.fill(); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.stroke(); }
       if (o.stage >= WORK_STAGES) { engrave(c, 'FINISHED', w / 2, 380, 150); engrave(c, o.perk, w / 2, 505, 64, FONT_NUM, '700 '); engrave(c, 'LOOK · ' + o.look, w / 2, 595, 58, FONT_NUM, '700 '); engrave(c, o.foot, w / 2, 705, 60); return; }
-      engrave(c, 'STAGE ' + ROM[o.stage] + ' OF IV', w / 2, 290, 72);
-      o.rows.forEach((r, i) => { const y = 400 + i * 118; engrave(c, r.name, 185, y, 62); const x0 = 360, x1 = 800; c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(x0, y - 26, x1 - x0, 52);
+      engrave(c, 'STAGE ' + ROM[o.stage] + ' OF IV', w / 2, 282, 106);
+      o.rows.forEach((r, i) => { const y = 404 + i * 108; engrave(c, r.name, 250, y, 100); const x0 = 490, x1 = 810; c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(x0, y - 26, x1 - x0, 52);
         c.fillStyle = r.have >= r.need ? PAL.lichen : PAL.ochre; c.fillRect(x0, y - 26, (x1 - x0) * Math.min(1, r.have / r.need), 52); c.strokeStyle = 'rgba(60,44,30,.8)'; c.lineWidth = 5; c.strokeRect(x0, y - 26, x1 - x0, 52);
-        engrave(c, r.have + '/' + r.need, 955, y, 84, FONT_NUM, '700 '); });
-      engrave(c, o.foot, w / 2, 770, 62); });
+        engrave(c, r.have + '/' + r.need, 975, y, 100, FONT_NUM, '700 '); });
+      { let ff = 100; c.font = `${ff}px ${FONT_CARVED}`; while (c.measureText(o.foot).width > w * .9 && ff > 40) { ff -= 4; c.font = `${ff}px ${FONT_CARVED}`; } engrave(c, o.foot, w / 2, 730, ff); } });
     panel.rotation.x = -Math.PI / 2; panel.position.set(2.05, .26 + .02, 0); bg.add(panel); panel.receiveShadow = true;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.6, 4.8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .9, 0); hit.userData.hall = { k: 'work', i: kind }; bg.add(hit); hits.push(hit);
     works[kind] = { ...wm, bg, panel, sig: '' };
@@ -223,7 +221,7 @@ export function createHall({ world }) {
   { const d = bevBox(HALLV.w + 1.6, .34, BAY[1] - BAY[0] + 21.5, .06, capMat); d.position.set(0, .17, (BAY[0] + BAY[1]) / 2 + 7.2); rg.add(d); shadowed(d); }
   // nav stones: a label with an arrow, one each side at a bay's foot (and the Grand Hall's)
   const navList = [], navStone = (label, dir, k, x, z, grp, glow) => { const st = stoneTab(4.0, 1.25, (c, w, h, o) => { c.fillStyle = '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.glow ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.glow ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
-      let f = 66; c.font = `${f}px ${FONT_CARVED}`; while (c.measureText(label).width > w * .64 && f > 30) { f -= 3; c.font = `${f}px ${FONT_CARVED}`; } engrave(c, label, dir > 0 ? w * .36 : w * .64, h * .5, f); navArrow(c, w, h, dir); }, k, 0, x, z, grp); st.o = { glow: false }; navList.push(st); return st; };
+      let f = 96; c.font = `${f}px ${FONT_CARVED}`; while (c.measureText(label).width > w * .7 && f > 30) { f -= 3; c.font = `${f}px ${FONT_CARVED}`; } engrave(c, label, dir > 0 ? w * .36 : w * .64, h * .5, f); navArrow(c, w, h, dir); }, k, 0, x, z, grp); st.o = { glow: false }; navList.push(st); return st; };
   let grandNav = null;
   function archGeo(W, H, ow, oh, sp, depth) { // a slab W x H with an arched opening ow wide, oh high at its crown, springing at height sp
     const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(-ow / 2, 0); sh.lineTo(-ow / 2, sp); sh.absellipse(0, sp, ow / 2, oh - sp, Math.PI, 0, true); sh.lineTo(ow / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.closePath();
@@ -254,9 +252,9 @@ export function createHall({ world }) {
       if (o.spied > 0) { c.fillStyle = 'rgba(80,60,40,.22)'; c.fillRect(60, h - 30, w - 100, 14); c.fillStyle = PAL.ochre; c.fillRect(60, h - 30, (w - 100) * o.spied / SPY_T, 14); } });
     tab.rotation.x = -Math.PI / 2; tab.position.set(0, .212, tz); bg.add(tab);
     const spyZ = tz + (TH2 + .35) / 2 + 1.0, spy = stoneTab(4.8, 1.25, (c, w, h, o) => { c.fillStyle = o.on ? '#e2d3a8' : '#cfc2a2'; c.fillRect(0, 0, w, h); c.strokeStyle = o.on ? PAL.ochre : 'rgba(91,70,50,.5)'; c.lineWidth = o.on ? 22 : 8; c.strokeRect(8, 8, w - 16, h - 16);
-      engrave(c, o.on ? 'SPYING · ' + Math.ceil(o.left) + 's' : 'SPY ON ' + o.name, w / 2, h * .38, 72); engrave(c, o.on ? 'NEXT STAGES SHOWN' : o.ready ? 'TAP · SEE ITS NEXT STAGES' : 'NEEDS A SPY STANCE', w / 2, h * .74, 40, FONT_NUM, '700 '); }, 'spy', i, 0, z0 + spyZ, rg);
+      engrave(c, o.on ? 'SPYING · ' + Math.ceil(o.left) + 's' : 'SPY ON ' + o.name, w / 2, h * .38, 72); engrave(c, o.on ? 'NEXT STAGES SHOWN' : o.ready ? 'TAP TO SEE STAGES' : 'NEEDS A SPY STANCE', w / 2, h * .74, 62, FONT_NUM, '700 '); }, 'spy', i, 0, z0 + spyZ, rg);
     hitR(9.0, 4.0, 5.6, 0, 2.0, z0 + .9, 'arch', i);
-    const nz = z0 + spyZ + 1.9; if (i === 0) { navStone('WORKS', -1, 'back1', -2.15, nz, rg); navStone('TIDE', 1, 'next3', 2.15, nz, rg); } else { navStone('KILN', -1, 'back2', -2.15, nz, rg); grandNav = navStone('GRAND HALL', 1, 'grand', 2.15, nz, rg); }
+    const nz = z0 + spyZ + 1.9; if (i === 0) { navStone('WORKS', -1, 'back1', -2.15, nz, rg); navStone('TIDE', 1, 'next3', 2.15, nz, rg); } else { navStone('KILN', -1, 'back2', -2.15, nz, rg); grandNav = navStone('GRAND', 1, 'grand', 2.15, nz, rg); }
     rivals.push({ bg, ws, lm, bans, tab, spy, tsig: '', ssig: '', wseq: 0, cuts: -1, kick: -9, cutT: -9, shown: false });
   }
   // wrap a line at its ' · ' breaks so no text ever drops under `size`; a single token wider than the stone shrinks (never under 46)
@@ -342,7 +340,7 @@ export function createHall({ world }) {
     const y = s.syndicate; let lampMax = 0;
     for (const w of y.works) { const o = works[w.kind]; if (!o) continue;
       const need = workReq(w.kind, Math.min(w.stage, WORK_STAGES - 1)), gc = giveCargo(s, w.kind), lb = lastBy(y, w.kind);
-      const foot = w.stage >= WORK_STAGES ? 'RAISED BY ALL HANDS' : gc ? 'TAP · GIVE ' + Math.min(CART_CAP, gc === 'goods' ? s.refinery.goods : s.stock[gc], workLack(w)[gc]) + ' ' + CLAB(gc) : lb ? 'LAST: ' + lb.who + ' ' + lb.n + ' ' + CLAB(lb.cargo) : 'NOTHING IN STOCK TO GIVE';
+      const foot = w.stage >= WORK_STAGES ? 'RAISED BY ALL HANDS' : gc ? 'GIVE ' + Math.min(CART_CAP, gc === 'goods' ? s.refinery.goods : s.stock[gc], workLack(w)[gc]) + ' ' + CLAB(gc) : lb ? 'LAST: ' + lb.who + ' ' + lb.n + ' ' + CLAB(lb.cargo) : 'NOTHING TO GIVE';
       const sg = JSON.stringify([w.stage, w.given, foot]); if (sg !== o.sig) { o.sig = sg; o.panel.userData.redraw({ label: WORKS[w.kind].label, stage: w.stage, foot, perk: WORK_PERK[w.kind], look: (RELICS.find(r => r.id === WORK_RELIC[w.kind]) || {}).label || '', rows: WORK_CARGOS.map(c => ({ name: CLAB(c), have: w.given[c] || 0, need: need[c] })) }); }
       lampMax = Math.max(lampMax, driveWork(o, w, dt, t)); }
     lampMat.emissiveIntensity = lampMax;
@@ -359,8 +357,8 @@ export function createHall({ world }) {
   const wSeen = new Set();
   function noteWorks(s, t, quiet) { for (const e of s.syndicate.wlog) { if (wSeen.has(e.seq)) continue; wSeen.add(e.seq); if (warmed && !quiet && e.who !== 'YOU') addNote(workNote(e), t); if (warmed && !quiet && works[e.kind]) works[e.kind].bump = t; } }
   const tabText = (s, m) => { const mn = memberNeed(m), pn = playerNeed(s), have = s.stock[mn.cargo] || 0, par = parcelOf(s, m.id);
-    return { l: { l1: mn.low ? m.name + ' NEEDS' : m.name + ' COULD USE', l2: mn.n + ' ' + CNAME[mn.cargo], l3: par ? 'CART ' + Math.max(1, Math.ceil(GIFT_T - par.t)) + 's' : have > 0 ? 'TAP · SEND ' + Math.min(CART_CAP, have) : 'YOU HAVE NONE' },
-      r: pn.low ? { l1: 'YOU NEED', l2: pn.n + ' ' + CNAME[pn.cargo], l3: m.name + ' GIVES IN TURN' } : { l1: 'YOU NEED NOTHING', l2: 'ALL WELL', l3: m.name + ' WAITS' } }; };
+    return { l: { l1: mn.low ? m.name + ' NEEDS' : m.name + ' WANTS', l2: mn.n + ' ' + CNAME[mn.cargo], l3: par ? 'CART ' + Math.max(1, Math.ceil(GIFT_T - par.t)) + 's' : have > 0 ? 'SEND ' + Math.min(CART_CAP, have) : 'YOU HAVE NONE' },
+      r: pn.low ? { l1: 'YOU NEED', l2: pn.n + ' ' + CNAME[pn.cargo], l3: m.name + ' REPAYS' } : { l1: 'YOU NEED NOTHING', l2: 'ALL WELL', l3: m.name + ' WAITS' } }; };
   function sync(s, dt, t, f, u, open, page = 0) {
     const ms = s.syndicate && s.syndicate.members, m = ms && (ms[sel] || ms[0]); g.visible = u > .004 && !!m; cue.visible = f > .9 && u < .02 && !!m && !s.command;
     if (!m) return;

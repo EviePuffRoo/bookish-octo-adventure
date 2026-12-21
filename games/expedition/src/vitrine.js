@@ -63,14 +63,14 @@ export function createVitrine({ world, onRoot }) {
     c.fillStyle = '#cdbf9f'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(91,70,50,.45)'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
     const R = s.relics, doneN = R.done.length; engrave(c, doneN + ' OF 12 FINISHED', w / 2, 92, 46, FONT_NUM, '700 ');
     TIERS.forEach((row, ti) => { const y0 = HEAD + ti * ROW; c.strokeStyle = 'rgba(91,70,50,.3)'; c.lineWidth = 3; c.beginPath(); c.moveTo(30, y0 + 8); c.lineTo(w - 30, y0 + 8); c.stroke();
-      engrave(c, TIER_NAMES[ti] + ' · BUY A SHARD ' + BUY_COST[ti] + ' DUST', w / 2, y0 + 28, 36);
+      engrave(c, TIER_NAMES[ti] + ' · ' + BUY_COST[ti] + ' DUST', w / 2, y0 + 28, 50);
       for (const r of row) { const q = slotRect(r.id), n = R.shards[r.id] || 0, done = R.done.includes(r.id), st = done ? 2 : n > 0 ? 1 : 0, can = !done && R.dust >= BUY_COST[ti];
         c.fillStyle = done ? 'rgba(255,248,230,.45)' : 'rgba(80,60,40,.14)'; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 22); c.fill();
         const sel = selId === r.id, wn = wornId(s, r.id); c.strokeStyle = sel ? PAL.loam : can ? PAL.ochre : wn ? PAL.lichen : 'rgba(60,44,30,.5)'; c.lineWidth = sel ? 12 : can || wn ? 8 : 4; c.beginPath(); c.roundRect(q.x, q.y, q.w, q.h, 22); c.stroke();
         icon(c, r.id, q.cx, q.y + 64, 46, st, ti);
-        const ls = nameLines(r.label); let f = 38; c.font = `${f}px ${FONT_CARVED}`; while (Math.max(...ls.map(l => c.measureText(l).width)) > q.w - 20 && f > 24) { f -= 2; c.font = `${f}px ${FONT_CARVED}`; }
+        const ls = nameLines(r.label); let f = 48; c.font = `${f}px ${FONT_CARVED}`; while (Math.max(...ls.map(l => c.measureText(l).width)) > q.w - 20 && f > 24) { f -= 2; c.font = `${f}px ${FONT_CARVED}`; }
         ls.forEach((l, k) => engrave(c, l, q.cx, q.y + 134 + k * (f + 2) + (ls.length < 2 ? f / 2 : 0), f));
-        engrave(c, wn ? 'WORN' : (done ? 3 : n) + '/3', q.cx, q.y + q.h - 24, 44, FONT_NUM, '700 '); } });
+        engrave(c, wn ? 'WORN' : (done ? 3 : n) + '/3', q.cx, q.y + q.h - 24, 50, FONT_NUM, '700 '); } });
   });
   Object.assign(panel.material, { emissive: new THREE.Color('#ffffff'), emissiveMap: panel.material.map, emissiveIntensity: .6 }); panel.position.set(0, VIT.base + VIT.h / 2, -.5); g.add(panel); hits.push(panel); panel.userData.vit = { k: 'panel' }; panel.receiveShadow = false;
   for (const sx of [-1, 1]) g.add(box(.12, VIT.h, 1.0, M.dark, sx * (VIT.w / 2 - .02), VIT.base + VIT.h / 2, 0)); // inner side walls
@@ -88,7 +88,7 @@ export function createVitrine({ world, onRoot }) {
   { const pr = [[0, 0], [.42, 0], [.5, .12], [.6, .45], [.52, .8], [.34, .95], [.4, 1.05], [.46, 1.12], [.36, 1.14]].map(([r, y]) => new THREE.Vector2(r, y)), lm = new THREE.LatheGeometry(pr, 16), um = new THREE.Mesh(lm, mat('#b8956a', .8)); um.castShadow = um.receiveShadow = true; urn.add(um);
     const band = new THREE.Mesh(new THREE.TorusGeometry(.56, .045, 6, 18), M.ochre); band.rotation.x = Math.PI / 2; band.position.y = .5; urn.add(band); }
   const dustTop = new THREE.Mesh(new THREE.CircleGeometry(.34, 14), mat('#d8cdb0', 1)); dustTop.rotation.x = -Math.PI / 2; dustTop.position.y = .85; urn.add(dustTop);
-  const dustPl = stoneLabel(1.9, .62); dustPl.position.set(2.15, .62, 1.835); g.add(dustPl); let dustTxt = '';
+  const dustPl = stoneLabel(2.6, .85); dustPl.position.set(1.65, .62, 1.835); g.add(dustPl); let dustTxt = '';
   const closePl = stoneLabel(1.9, .62); closePl.position.set(-2.2, .62, 1.835); closePl.userData.redraw('CLOSE'); g.add(closePl);
   hitBox(1.5, 1.6, 1.5, 2.15, VIT.ledge + .7, 1.3, 'urn'); hitBox(2.3, .9, 1.0, -2.2, .55, 1.8, 'close'); hitBox(2.3, .9, 1.0, 2.15, .55, 1.8, 'urn');
   const wearPl = stoneLabel(2.0, .62); wearPl.position.set(0, .62, 1.835); g.add(wearPl); let wearTxt = '', wearKick = -9;

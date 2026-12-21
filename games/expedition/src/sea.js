@@ -74,7 +74,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     const crane = new THREE.Group(); crane.position.set(-.5, 0, -.5); crane.add(cyl(.2, .26, 2.3, M.wood, 0, 1.15, 0, 6)); const jib = new THREE.Group(); jib.position.y = 2.25; jib.add(box(2.7, .16, .16, M.wood, 1.0, 0, 0), box(.16, .16, .8, M.dark, -.9, 0, 0), cyl(.015, .015, 1.3, M.dark, 2.2, -.65, 0, 4)); const hook = box(.2, .14, .2, M.dark, 2.2, -1.35, 0); jib.add(hook); crane.add(jib, cone(.34, .3, M.ochre, 0, 2.4, 0, 6, 0)); g.add(crane);
     for (const [x, z, s] of [[-1.5, .2, 1], [-1.5, -.4, .9], [-1.75, -.05, .8]]) { const c = box(.5 * s, .4 * s, .5 * s, M.wood, x, .08 + .2 * s + (x < -1.6 ? .4 : 0), z); g.add(c); }
     const lamp = new THREE.Group(); lamp.position.set(-.1, 0, 1.15); lamp.add(cyl(.05, .06, 1.5, M.dark, 0, .75, 0, 5), cone(.2, .26, M.ochre, 0, 1.6, 0, 6, 0)); g.add(lamp);
-    const lab = stoneLabel(3.6, 1.2); lab.userData.redraw('HARBOUR'); lab.rotation.x = -Math.PI / 2 + .9; lab.scale.x = d; lab.position.set(-1.0, 2.3, 2.45); g.add(lab); for (const sx of [-1.7, 1.7]) g.add(cyl(.05, .05, 1.2, M.dark, -1.0 + sx * .5, 1.7, 2.45, 5));
+    const lab = stoneLabel(6.0, 1.7); lab.userData.redraw('HARBOUR'); lab.rotation.x = -Math.PI / 2 + .9; lab.scale.x = d; lab.position.set(-1.0, 2.3, 2.45); g.add(lab); for (const sx of [-1.7, 1.7]) g.add(cyl(.05, .05, 1.2, M.dark, -1.0 + sx * .5, 1.7, 2.45, 5));
     const v = makeVillager(); v.scale.setScalar(1.4); v.position.set(-1.2, .08, .1); g.add(v); shadowed(g);
     return { g, jib, hook, v, t0, d, q }; }
 
@@ -107,8 +107,8 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   let sel = null, selT = -9, tabSig = '', shakeT = -9, floodT0 = null, seen = null, first = true;
   function drawTablet(s) { const g = tabC.getContext('2d'), st = s.region.store, ok = harbourOk(s); g.clearRect(0, 0, 768, 300); slabCard(g, 8, 8, 752, 284, 34, ok);
     engrave(g, 'BUILD HARBOUR', 384, 86, 92); g.globalAlpha = ok ? 1 : .8;
-    engrave(g, 'TIMBER ' + (st.timber || 0) + '/' + HARBOUR.timber, 200, 172, 58, FONT_NUM, '700 '); engrave(g, 'STONE ' + (st.stone || 0) + '/' + HARBOUR.stone, 570, 172, 58, FONT_NUM, '700 ');
-    engrave(g, 'FROM THE STORE · ONE SHIP · ' + shipCap(s) + ' UNITS', 384, 246, 40, FONT_NUM, '700 '); g.globalAlpha = 1; tabTx.needsUpdate = true; }
+    engrave(g, HARBOUR.timber + ' TIMBER', 200, 190, 84, FONT_NUM, '700 '); engrave(g, HARBOUR.stone + ' STONE', 570, 190, 84, FONT_NUM, '700 ');
+    g.globalAlpha = 1; tabTx.needsUpdate = true; }
 
   // ---- the Isle folk tablet (pearls, five cargos, four stances) and the fishery tablet; buttons are rectangles in canvas space, hit by uv ----
   const isleC = document.createElement('canvas'); isleC.width = 768; isleC.height = 720; const isleTx = new THREE.CanvasTexture(isleC); isleTx.colorSpace = THREE.SRGBColorSpace;
@@ -139,18 +139,18 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     engrave(g, 'ISLE FOLK', 384, 62, 84); engrave(g, (sg ? ISLE_STAGES[sg - 1].toUpperCase() + ' · ' : 'NO DRIFT YET · ') + Math.floor(tot) + (sg < 3 ? ' OF ' + DRIFT_AT[sg] : ''), 384, 122, 38, FONT_NUM, '700 ');
     const btn = (k, x, y, w, h, glow, lines, extra) => { niche(g, x, y, w, h, glow); g.globalAlpha = glow ? 1 : .72; for (const [txt, yy, size, fam, wt] of lines) engrave(g, txt, x + w / 2, y + yy, size, fam, wt); g.globalAlpha = 1; IB.push({ k, x, y, w, h, ...extra }); };
     btn('pearls', 24, 150, 720, 96, n >= PEARLS_PER_BP, [['PEARLS ' + n + '  ·  ' + PEARLS_PER_BP + ' BUY A BLUEPRINT', 48, 44, FONT_NUM, '700 ']]);
-    engrave(g, 'SHIP A CARGO · ' + shipCap(s) + ' UNITS · ' + SHIP_T + 's', 384, 276, 36, FONT_NUM, '700 ');
+    engrave(g, 'SHIP A CARGO · ' + shipCap(s) + ' UNITS · ' + SHIP_T + 's', 384, 276, 40, FONT_NUM, '700 ');
     const list = STORE_SHIP.filter(c => c !== 'ore' || s.oreSeen || (st.ore || 0) > 0), cw = Math.floor(720 / list.length) - 6;
-    list.forEach((c, i) => btn('cargo', 24 + i * (cw + 6), 298, cw, 108, (st[c] || 0) > 0, [[CARGO_LABEL[c], 32, 28], [String(st[c] || 0), 76, 40, FONT_NUM, '700 ']], { cargo: c }));
-    engrave(g, 'STANCE', 384, 436, 34, FONT_NUM, '700 ');
-    IS_STANCES.forEach((k, i) => { const cur = stanceOf(cu) === k, nxt = cu.reform && cu.reform.to === k; btn('stance', 24 + i * 183, 456, 174, 96, cur, [[k.toUpperCase(), nxt ? 34 : 48, 32], ...(nxt ? [[Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', 72, 30, FONT_NUM, '700 ']] : [])], { to: k }); });
+    list.forEach((c, i) => btn('cargo', 24 + i * (cw + 6), 298, cw, 108, (st[c] || 0) > 0, [[CARGO_LABEL[c], 32, list.length > 4 ? 34 : 40], [String(st[c] || 0), 76, 46, FONT_NUM, '700 ']], { cargo: c }));
+    engrave(g, 'STANCE', 384, 434, 40, FONT_NUM, '700 ');
+    IS_STANCES.forEach((k, i) => { const cur = stanceOf(cu) === k, nxt = cu.reform && cu.reform.to === k; btn('stance', 24 + i * 183, 456, 174, 96, cur, [[k.toUpperCase(), nxt ? 34 : 48, 38], ...(nxt ? [[Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's', 76, 34, FONT_NUM, '700 ']] : [])], { to: k }); });
     const ships = S.ships, idle = ships.filter(x => x.ph === 'idle').length, away = ships.find(x => x.ph !== 'idle'), secs = away ? Math.ceil((away.ph === 'out' ? SHIP_T * 2 - away.t : SHIP_T - away.t)) : 0, o = cu.order;
-    engrave(g, !ships.length ? 'NO SHIPS · BUILD A HARBOUR' : idle + ' OF ' + ships.length + ' SHIPS IN PORT' + (away ? ' · HOME IN ' + secs + 's' : ''), 384, 594, 34, FONT_NUM, '700 ');
-    engrave(g, o && !o.done ? 'ORDER ' + o.qty + ' ' + o.cargo.toUpperCase() + ' · ' + o.got + '/' + o.qty : STANCE_NOTE[stanceOf(cu)] || '', 384, 640, 32, FONT_NUM, '700 ');
+    engrave(g, !ships.length ? 'NO SHIPS · BUILD A HARBOUR' : idle + ' OF ' + ships.length + ' SHIPS IN PORT' + (away ? ' · HOME IN ' + secs + 's' : ''), 384, 594, 38, FONT_NUM, '700 ');
+    engrave(g, o && !o.done ? 'ORDER ' + o.qty + ' ' + o.cargo.toUpperCase() + ' · ' + o.got + '/' + o.qty : STANCE_NOTE[stanceOf(cu)] || '', 384, 644, 40, FONT_NUM, '700 ');
     isleTx.needsUpdate = true; }
   function drawFish(s, i) { const g = fishC.getContext('2d'), st = s.region.store, f = fisheryAt(s, i); g.clearRect(0, 0, 768, 300);
-    if (f) { slabCard(g, 8, 8, 752, 284, 34, true); engrave(g, 'LIFT FISHERY', 384, 86, 92); engrave(g, 'REFUND ' + FISHERY.timber + ' TIMBER', 384, 172, 56, FONT_NUM, '700 '); engrave(g, 'CAUGHT ' + (f.made || 0) + ' GRAIN', 384, 246, 44, FONT_NUM, '700 '); }
-    else { const ok = fisheryOk(s); slabCard(g, 8, 8, 752, 284, 34, ok); g.globalAlpha = ok ? 1 : .8; engrave(g, 'BUILD FISHERY', 384, 86, 92); engrave(g, 'TIMBER ' + (st.timber || 0) + '/' + FISHERY.timber, 384, 172, 58, FONT_NUM, '700 '); engrave(g, 'FROM THE STORE · +1 GRAIN EVERY ' + FISH_T + 's', 384, 246, 38, FONT_NUM, '700 '); g.globalAlpha = 1; }
+    if (f) { slabCard(g, 8, 8, 752, 284, 34, true); engrave(g, 'LIFT FISHERY', 384, 86, 92); engrave(g, 'REFUND ' + FISHERY.timber + ' TIMBER', 384, 172, 70, FONT_NUM, '700 '); engrave(g, 'CAUGHT ' + (f.made || 0) + ' GRAIN', 384, 246, 66, FONT_NUM, '700 '); }
+    else { const ok = fisheryOk(s); slabCard(g, 8, 8, 752, 284, 34, ok); g.globalAlpha = ok ? 1 : .8; engrave(g, 'BUILD FISHERY', 384, 86, 92); engrave(g, FISHERY.timber + ' TIMBER', 384, 172, 78, FONT_NUM, '700 '); engrave(g, '+1 GRAIN / ' + FISH_T + 's', 384, 246, 62, FONT_NUM, '700 '); g.globalAlpha = 1; }
     fishTx.needsUpdate = true; }
   const isleHit = uv => { if (!uv) return null; const x = uv.x * 768, y = (1 - uv.y) * 720; return IB.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null; };
 
@@ -217,7 +217,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     // the harbour tablet over the selected quay
     { const show = !!sel && settled && !!s.region.tiles.length && !harbourAt(s, sel.q, sel.r) && (!!s.sea.on);
       if (show) { const sg = JSON.stringify(s.region.store) + s.sea.harbours.length + shipCap(s); if (sg !== tabSig) { tabSig = sg; drawTablet(s); } const q = quays.find(o => o.tl.q === sel.q && o.tl.r === sel.r), a = easeOutBack(clamp((t - selT) / .35, 0, 1)), sk = t - shakeT, sx = sk >= 0 && sk < .4 ? Math.sin(sk * 50) * .3 * (1 - sk / .4) : 0;
-        if (q) { tablet.scale.set(8.4 * a, 3.28 * a, 1); tablet.position.set(q.x - q.d * 6.4 + sx, TOPR + 1.8, q.z - 0.2); } }
+        if (q) { tablet.scale.set(12 * a, 4.69 * a, 1); tablet.position.set(q.x - q.d * 6.4 + sx, TOPR + 1.8, q.z - 0.2); } }
       tablet.visible = show && !!sel; if (!show && sel && !s.sea.on) sel = null; }
     { const show = selIsle != null && settled && !!s.sea.isles && !!isleCulture(s);
       if (show) { const sa = s.sea.ships.find(x => x.ph !== 'idle'), sg = JSON.stringify([s.region.store, s.sea.pearls, s.sea.ships.length, s.sea.ships.filter(x => x.ph === 'idle').length, sa && sa.ph, sa && Math.ceil(sa.t), s.oreSeen, shipCap(s)]) + JSON.stringify(isleCulture(s), (k, v) => k === 'queue' || k === 'fed' || k === 'price' || k === 'ot' ? undefined : (typeof v === 'number' ? Math.floor(v) : v));

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 import { M, mat, box, cyl, cone, shadowed, textPlane, carve, engrave, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
+import { FONT_CARVED } from './style.js';
 import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, maxLegs } from './state.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,15 +19,15 @@ export function createYard({ world, table, reg, slabCard }) {
   const hitMesh = (r, h, x, y, z, data) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, y, z); m.userData.yard = data; yard.add(m); hits.push(m); return m; };
 
   // ---- bearing dial: fixed labelled ring over the rose, a turning bezel with an ochre lug and needle ----
-  const D = YARD.dial, ringLab = textPlane(512, 512, 6.6, 6.6, (g, w, h, sel = 0) => {
+  const D = YARD.dial, ringLab = textPlane(512, 512, 7.0, 7.0, (g, w, h, sel = 0) => {
     g.clearRect(0, 0, w, h); const c = w / 2;
-    g.fillStyle = PAL.limestone; g.beginPath(); g.arc(c, c, 252, 0, 7); g.arc(c, c, 172, 0, 7, true); g.fill('evenodd');
-    g.strokeStyle = 'rgba(91,70,50,.7)'; g.lineWidth = 6; for (const r of [250, 174]) { g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); }
-    g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, 180, 0, 7); g.stroke();
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = i % 2 ? 3 : 5; g.beginPath(); g.moveTo(c + Math.sin(a) * 178, c - Math.cos(a) * 178); g.lineTo(c + Math.sin(a) * (i % 2 ? 190 : 198), c - Math.cos(a) * (i % 2 ? 190 : 198)); g.stroke(); }
-    BEARINGS.forEach((n, k) => { const a = k * Math.PI / 3, x = c + Math.sin(a) * 216, y = c - Math.cos(a) * 216;
-      if (k === sel) { g.fillStyle = 'rgba(200,150,62,.75)'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 4; g.stroke(); }
-      engrave(g, n, x, y + 3, n.length > 1 ? 44 : 54); }); });
+    g.fillStyle = PAL.limestone; g.beginPath(); g.arc(c, c, 252, 0, 7); g.arc(c, c, 150, 0, 7, true); g.fill('evenodd');
+    g.strokeStyle = 'rgba(91,70,50,.7)'; g.lineWidth = 6; for (const r of [250, 152]) { g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); }
+    g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, 158, 0, 7); g.stroke();
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = i % 2 ? 3 : 5; g.beginPath(); g.moveTo(c + Math.sin(a) * 154, c - Math.cos(a) * 154); g.lineTo(c + Math.sin(a) * (i % 2 ? 160 : 166), c - Math.cos(a) * (i % 2 ? 160 : 166)); g.stroke(); }
+    BEARINGS.forEach((n, k) => { const a = k * Math.PI / 3, x = c + Math.sin(a) * 204, y = c - Math.cos(a) * 204;
+      if (k === sel) { g.fillStyle = 'rgba(200,150,62,.75)'; g.beginPath(); g.arc(x, y, 46, 0, 7); g.fill(); g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 4; g.stroke(); }
+      engrave(g, n, x, y + 3, n.length > 1 ? 66 : 80); }); });
   ringLab.userData.redraw(0); ringLab.material.transparent = true; Object.assign(ringLab.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   ringLab.rotation.x = -Math.PI / 2; ringLab.position.set(D.x, .03, D.z); ringLab.renderOrder = 2; yard.add(ringLab);
   const dialRot = new THREE.Group(); dialRot.position.set(D.x, .2, D.z); yard.add(dialRot);
@@ -51,7 +52,7 @@ export function createYard({ world, table, reg, slabCard }) {
   const slabTilt = new THREE.Group(); slabTilt.rotation.x = .26; slabG.add(slabTilt);
   { const b = bevBox(6.5, .46, 3.5, .07, capMat); b.position.y = .23; slabTilt.add(b); }
   const slabTx = textPlane(1024, 560, 6.1, 3.33, (g, w, h, o) => { g.clearRect(0, 0, w, h); slabCard(g, 6, 6, w - 12, h - 12, 44, !!o.glow); g.globalAlpha = o.dim ? .72 : 1;
-    engrave(g, o.title, w / 2, 150, o.title.length > 8 ? 112 : 148); engrave(g, o.l2, w / 2, 292, 124, FONT_NUM, '700 '); engrave(g, o.l3, w / 2, 430, 100, FONT_NUM, '700 '); g.globalAlpha = 1; });
+    const fitT = (t, f) => { while (f > 40) { g.font = `${f}px ${FONT_CARVED}`; if (g.measureText(t).width <= w * .86) break; f -= 4; } return f; }; engrave(g, o.title, w / 2, 150, fitT(o.title, 150)); const fitN = (t, f) => { while (f > 40) { g.font = `700 ${f}px ${FONT_NUM}`; if (g.measureText(t).width <= w * .86) break; f -= 4; } return f; }; engrave(g, o.l2, w / 2, 292, fitN(o.l2, 150), FONT_NUM, '700 '); engrave(g, o.l3, w / 2, 430, fitN(o.l3, 150), FONT_NUM, '700 '); g.globalAlpha = 1; });
   slabTx.rotation.x = -Math.PI / 2; slabTx.position.y = .47; slabTx.material.transparent = true; Object.assign(slabTx.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); slabTilt.add(slabTx);
   hitMesh(3.7, 1.4, SL.x, .5, SL.z, { k: 'go' });
   let slabSig = '', pressT = -9, shakeT = -9;
@@ -61,7 +62,7 @@ export function createYard({ world, table, reg, slabCard }) {
     for (const sx of [-3.1, 3.1]) { const p = bevBox(.8, 3.7, .8, .08, capMat); p.position.set(sx, 1.85, 0); gate.add(p); const cap = bevBox(1.1, .3, 1.1, .05, capMat); cap.position.set(sx, 3.8, 0); gate.add(cap); }
     const lin = bevBox(7.4, .9, .9, .08, capMat); lin.position.set(0, 4.3, 0); gate.add(lin);
     const ks = cyl(.42, .5, .24, M.ochre, 0, 4.3, .5, 6); ks.rotation.x = Math.PI / 2; gate.add(ks);
-    const lt = textPlane(1024, 160, 5.6, .72, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); carve(g, 'EXPEDITION YARD', w / 2, h / 2 + 4, 104); }); lt.userData.redraw(); lt.position.set(0, 4.3, .46); gate.add(lt);
+    const lt = textPlane(1024, 160, 5.6, .72, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); carve(g, 'YARD', w / 2, h / 2 + 4, 170); }); lt.userData.redraw(); lt.position.set(0, 4.3, .46); gate.add(lt);
     shadowed(gate); }
   { const L = Math.hypot(Math.abs(RAMP_Z) - TD, PH), ang = Math.atan2(PH, Math.abs(RAMP_Z) - TD), ramp = new THREE.Group();
     ramp.position.set(YARD.gate.x, -PH / 2, -(TD + Math.abs(RAMP_Z)) / 2); ramp.rotation.x = -ang; outer.add(ramp);
@@ -140,8 +141,8 @@ export function createYard({ world, table, reg, slabCard }) {
     // slab text
     { const plan = provPlan(s, ex.legs), canGo = canSetOut(s), left = Math.max(0, ex.legs * LEG_T - ex.t), mm = Math.floor(left / 60), ss = String(Math.floor(left % 60)).padStart(2, '0');
       let o;
-      if (away) o = { title: 'LEG ' + expLeg(ex) + ' OF ' + ex.legs, l2: mm + ':' + ss + ' TO RETURN', l3: 'BEARING ' + BEARINGS[ex.bearing] + ' · CART OUT', glow: false, dim: false };
-      else if (canGo) o = { title: 'SET OUT', l2: ex.legs + (ex.legs > 1 ? ' LEGS · ' : ' LEG · ') + ex.legs * 2 + ' MIN', l3: 'FOOD ' + plan.need + ' · GOODS ' + EXP_GOODS + ' · ' + BEARINGS[ex.bearing], glow: true, dim: false };
+      if (away) o = { title: 'LEG ' + expLeg(ex) + ' OF ' + ex.legs, l2: mm + ':' + ss + ' LEFT', l3: 'BEARING ' + BEARINGS[ex.bearing], glow: false, dim: false };
+      else if (canGo) o = { title: 'SET OUT', l2: ex.legs + (ex.legs > 1 ? ' LEGS · ' : ' LEG · ') + ex.legs * 2 + ' MIN', l3: 'FOOD ' + plan.need, glow: true, dim: false };
       else o = { title: 'SET OUT', l2: ex.legs + (ex.legs > 1 ? ' LEGS · ' : ' LEG · ') + ex.legs * 2 + ' MIN', l3: !plan.goodsOk ? 'NEED ' + EXP_GOODS + ' GOODS' : 'NEED FOOD ' + plan.need, glow: false, dim: true };
       const sg = JSON.stringify(o); if (sg !== slabSig) { slabSig = sg; slabTx.userData.redraw(o); } }
     { const pt = t - pressT, sh = t - shakeT; slabG.position.y = pt >= 0 && pt < .5 ? -Math.sin(pt / .5 * Math.PI) * .22 : 0; slabG.position.x = YARD.slab.x + (sh >= 0 && sh < .4 ? Math.sin(sh * 50) * .1 * (1 - sh / .4) : 0); }

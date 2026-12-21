@@ -68,6 +68,8 @@ export function stoneLabel(pw, ph) { // a sunk tablet cut into the stone with th
     const r = h * .22; g.fillStyle = 'rgba(80,60,40,.3)'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.fill();
     g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, r); g.stroke();
     g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(10, 12, w - 12, h - 12, r); g.stroke();
+    if (txt.includes('\n')) { const [a, b] = txt.split('\n'); let f = h * .42; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(a).width > w * .92 && f > 20) { f -= 3; g.font = `${f}px ${FONT_CARVED}`; }
+      engrave(g, a, w / 2, h * .28, f); let f2 = h * .44; g.font = `700 ${f2}px ${FONT_NUM}`; while (g.measureText(b).width > w * .8 && f2 > 20) { f2 -= 3; g.font = `700 ${f2}px ${FONT_NUM}`; } engrave(g, b, w / 2, h * .72, f2, FONT_NUM, '700 '); return; }
     let f = h * .66; g.font = `${f}px ${FONT_CARVED}`;
     while (g.measureText(txt).width > w * .84 && f > 20) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; } engrave(g, txt, w / 2, h / 2 + h * .03, f); });
   Object.assign(m.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -101,7 +103,7 @@ export function makeTag(lines, afford) {
   g.fillText(lines[1], 192, 136);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, depthTest: false }));
-  sp.scale.set(3.1, 1.55, 1); sp.renderOrder = 10; return sp;
+  sp.scale.set(3.5, 1.75, 1); sp.renderOrder = 10; return sp;
 }
 
 
@@ -297,9 +299,9 @@ export function createWorld(canvas, state) {
         g.beginPath(); g.moveTo(x + Math.cos(a1 + 1.57) * 26, y + Math.sin(a1 + 1.57) * 26); g.lineTo(x + Math.cos(a1) * 24, y + Math.sin(a1) * 24); g.lineTo(x - Math.cos(a1 + 1.57) * 4, y - Math.sin(a1 + 1.57) * 4); g.closePath(); g.fill(); } };
     g.strokeStyle = 'rgba(30,45,20,.75)'; g.lineWidth = 6; g.beginPath(); g.arc(w / 2, h / 2, 108, 0, 7); g.stroke(); arc(5, 'rgba(235,245,215,.7)', 16); arc(0, 'rgba(30,45,20,.85)', 16); });
   Object.assign(seal3Face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); seal3Face.receiveShadow = false; seal3Face.renderOrder = 2; seal3Face.rotation.x = -Math.PI / 2; seal3Face.position.y = .125; seal3.add(seal3Face); seal3Face.userData.redraw();
-  const seal3Lab = stoneLabel(2.1, .72); seal3Lab.rotation.x = -Math.PI / 2; seal3Lab.position.set(SEAL3_POS.x, .014, 6.0); seal3Lab.userData.redraw('RE-SEED'); seal3Lab.visible = false; scene.add(seal3Lab); let seal3Tap = -9;
+  const seal3Lab = stoneLabel(2.6, .9); seal3Lab.rotation.x = -Math.PI / 2; seal3Lab.position.set(SEAL3_POS.x + .5, .014, 6.0); seal3Lab.userData.redraw('RE-SEED'); seal3Lab.visible = false; scene.add(seal3Lab); let seal3Tap = -9;
   const northPlate = textPlane(1024, 128, 6.8, .845, (g, w, h) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'SURVEY OF THE FIRST TILE', w / 2, h / 2 + 3, 62); });
+    g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10); carve(g, 'THE FIRST TILE', w / 2, h / 2 + 3, 86); });
   northPlate.userData.redraw(); northPlate.rotation.x = -Math.PI / 2; northPlate.position.set(0, .012, PLINTH.z0 + 1.0); scene.add(northPlate);
 
   // stock counters: a sloped carved slab on the south rim, three odometer drums plus a fourth, sealed until a refinery stands
@@ -307,29 +309,31 @@ export function createWorld(canvas, state) {
   const slabBase = bevBox(SLAB.w + .3, .34, SLAB.h + .3, .07, mat('#b9aa8c', .95)); // thickness along the slab's normal
   slabBase.geometry.rotateX(Math.PI / 2); slabBase.position.set(0, 0, -.2); slab.add(slabBase);
   const disp = { grain: 0, timber: 0, stone: 0, goods: 0, ore: 0 }, shown = { grain: -1, timber: -1, stone: -1, goods: -1, ore: -1 }, oreOn = { v: false }; let capShown = 0, lastS = null, goodsLabel = '', jade = 0;
+  // sealed drums are narrow (no label), live drums share the rest, so the words can be large
+  const colLayout = w => { const wt = ['grain', 'timber', 'stone', 'goods', 'ore'].map(k => (k === 'goods' && !goodsLabel) || (k === 'ore' && !oreOn.v) ? .3 : 1), tot = wt.reduce((a, b) => a + b, 0); let x = 0; return wt.map(q => { const cw = w * q / tot, c = { w: cw, cx: x + cw / 2 }; x += cw; return c; }); };
   const counters = textPlane(1024, 280, SLAB.w, SLAB.h, (g, w, h) => {
     g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(91,70,50,.4)'; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
-    const cw = w / 5;
+    const cols = colLayout(w); let fL = 72; // one label size for every live drum, so the words sit level and never touch
+    ['grain', 'timber', 'stone', 'goods', 'ore'].forEach((k, i) => { const sl = (k === 'goods' && !goodsLabel) || (k === 'ore' && !oreOn.v); if (sl) return; const t2 = k === 'goods' ? goodsLabel : k.toUpperCase(); g.font = `${fL}px ${FONT_CARVED}`; while (g.measureText(t2).width > cols[i].w - 10 && fL > 26) { fL -= 2; g.font = `${fL}px ${FONT_CARVED}`; } });
     ['grain', 'timber', 'stone', 'goods', 'ore'].forEach((k, i) => {
-      const cx = cw / 2 + i * cw, dw = cw - 20, sealed = (k === 'goods' && !goodsLabel) || (k === 'ore' && !oreOn.v);
-      const txt = k === 'goods' ? (goodsLabel || 'SEALED') : k === 'ore' && !oreOn.v ? 'SEALED' : k.toUpperCase();
-      let f = 58; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(txt).width > cw - 20 && f > 26) { f -= 3; g.font = `${f}px ${FONT_CARVED}`; }
-      carve(g, txt, cx, 44, f);
+      const cw = cols[i].w, cx = cols[i].cx, dw = cw - 20, sealed = (k === 'goods' && !goodsLabel) || (k === 'ore' && !oreOn.v);
+      if (!sealed) { const txt = k === 'goods' ? goodsLabel : k.toUpperCase();
+        carve(g, txt, cx, 44, fL); }
       g.fillStyle = sealed ? '#c4b595' : jade ? '#8fb7a0' : '#b9aa8c'; g.beginPath(); g.roundRect(cx - dw / 2, 90, dw, 176, 22); g.fill();
       g.strokeStyle = jade && !sealed ? '#2f5a48' : PAL.loam; g.lineWidth = 5; g.stroke();
       if (jade && !sealed) { g.strokeStyle = 'rgba(235,250,240,.7)'; g.lineWidth = 3; g.beginPath(); g.roundRect(cx - dw / 2 + 8, 98, dw - 16, 160, 16); g.stroke(); g.strokeStyle = 'rgba(47,90,72,.55)'; g.lineWidth = 3; g.beginPath(); g.roundRect(cx - dw / 2 + 3, 93, dw - 6, 170, 20); g.stroke(); }
-      if (sealed) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - dw / 2 + 24, 178); g.lineTo(cx + dw / 2 - 24, 178); g.stroke(); return; }
+      if (sealed) { g.strokeStyle = 'rgba(91,70,50,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - dw / 2 + 14, 178); g.lineTo(cx + dw / 2 - 14, 178); g.stroke(); return; }
       const v = disp[k], base = Math.floor(v), fr = v - base;
       g.save(); g.beginPath(); g.roundRect(cx - dw / 2 + 4, 94, dw - 8, 168, 18); g.clip();
       g.fillStyle = PAL.loam; g.font = `700 ${base > 99 ? 74 : 92}px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(String(base), cx, 150 - fr * 160); g.fillText(String(base + 1), cx, 150 + 160 - fr * 160);
       g.restore();
-      g.font = `700 44px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + (k === 'goods' ? GOODS_CAP : capShown), cx + dw / 2 - 8, 248);
+      g.font = `700 54px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.9)'; g.textAlign = 'right'; g.fillText('/' + (k === 'goods' ? GOODS_CAP : capShown), cx + dw / 2 - 8, 244);
     });
   });
   counters.position.z = .02; slab.add(counters);
-  const drumWorld = i => { const v = new THREE.Vector3((i - 2) * SLAB.w / 5, 0, .1); return slab.localToWorld(v); };
+  const drumWorld = i => { const v = new THREE.Vector3((colLayout(1024)[i].cx / 1024 - .5) * SLAB.w, 0, .1); return slab.localToWorld(v); };
 
   // hexes: instanced bevelled prisms with CC0 PBR tops; slots reassigned whenever terrain changes
   const hexGeo = new THREE.CylinderGeometry(S * 0.93, S * 0.98, TOP + 0.05, 6); hexGeo.translate(0, (TOP + 0.05) / 2 - 0.05, 0);
@@ -385,7 +389,7 @@ export function createWorld(canvas, state) {
   const hallFlag = makeFlag(); hallFlag.position.set(0, 1.5, 0); hallFlag.scale.setScalar(1.3);
   const hallM = makeHall(); hallM.add(hallFlag); const hp = hexPos(0, 0); hallM.position.set(hp.x, TOP, hp.z); scene.add(hallM);
   // foundation stone shows the next level's cost
-  const found = textPlane(640, 240, 3.3, 1.2375, (g, w, h, s) => {
+  const found = textPlane(640, 240, 4.3, 1.6125, (g, w, h, s) => {
     g.clearRect(0, 0, w, h); // cut into the plinth: a sunk panel with a lit lower lip, no plate
     g.fillStyle = 'rgba(91,70,50,.16)'; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 14); g.fill();
     g.strokeStyle = 'rgba(70,50,34,.7)'; g.lineWidth = 5; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 14); g.stroke();
@@ -418,7 +422,7 @@ export function createWorld(canvas, state) {
     if (kind === 'timberwright') for (const [x, y] of [[-.22, .16], [.22, .16], [0, -.16]]) { g.beginPath(); g.ellipse(x * s, y * s, s * .13, s * .13, 0, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x * s, y * s, s * .06, s * .06, 0, 0, 7); g.stroke(); }
     if (kind === 'mason') { g.beginPath(); g.moveTo(-s * .4, s * .05); g.lineTo(0, s * .27); g.lineTo(s * .4, s * .05); g.moveTo(0, s * .27); g.lineTo(0, s * .5); g.stroke(); }
     g.restore(); };
-  let smithOpen = false; const sealedWhy = () => smithOpen ? 'HALL II' : 'A MINE';
+  let smithOpen = false; const sealedWhy = () => smithOpen ? 'HALL II' : 'MINE';
   const panels = {}, recessMat = new THREE.MeshStandardMaterial({ color: '#5a4630', roughness: 1 });
   KINDS.forEach((k, i) => {
     const grp = new THREE.Group(); grp.position.set(PANEL.x[i], 0, PANEL.z); scene.add(grp);
@@ -430,10 +434,9 @@ export function createWorld(canvas, state) {
       g.fillStyle = glow ? '#e1bb70' : dim ? '#b6a98c' : '#d6c8a6'; g.fillRect(0, 0, w, h);
       g.strokeStyle = glow ? 'rgba(120,80,20,.7)' : 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
       const sealed = phase === 'sealed';
-      relief(g, k, 125, h / 2, 118, dim || sealed ? .6 : 1);
-      let f = 80; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(PNAME[k]).width > 250 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-      engrave(g, PNAME[k], 372, h / 2 + (sealed ? -22 : 6), f);
-      if (sealed) engrave(g, sealedWhy(), 372, h / 2 + 52, 40);
+      
+      const word = PNAME[k]; let f = 150; if (sealed) g.globalAlpha = .5; const cx0 = w / 2; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(word).width > 520 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+      engrave(g, word, cx0, h / 2 + 6, f); g.globalAlpha = 1;
     });
     face.rotation.x = -Math.PI / 2; face.position.y = .004; face.material.emissive = new THREE.Color(PAL.ochre); face.material.emissiveIntensity = 0; slabG.add(face);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w + .3, 1.1, PANEL.d + .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .35; hit.userData.kind = k; grp.add(hit);
@@ -462,7 +465,7 @@ export function createWorld(canvas, state) {
   const sitePos = hexPos(SITE.q, SITE.r), HALL_H = 1.5, RF_H = HALL_H * 1.5;
   const pad = new THREE.Group(); pad.position.set(sitePos.x, TOP, sitePos.z); scene.add(pad);
   pad.add(cyl(.84, .9, .12, M.limeBox, 0, .06, 0, 6), cyl(.7, .7, .03, M.stone, 0, .13, 0, 6)); pad.children.forEach(c => { c.rotation.y = Math.PI / 6; }); shadowed(pad);
-  const padLabel = stoneLabel(2.1, .62); padLabel.rotation.x = -Math.PI / 2; padLabel.position.set(sitePos.x, TOP + .16, sitePos.z + .66); padLabel.userData.redraw('REFINERY'); let padTxt = 'REFINERY'; scene.add(padLabel);
+  const padLabel = stoneLabel(3.4, 1.0); padLabel.rotation.x = -Math.PI / 2; padLabel.position.set(sitePos.x, TOP + .16, sitePos.z + .66); padLabel.userData.redraw('REFINERY'); let padTxt = 'REFINERY'; scene.add(padLabel);
   const beam = (a, b, r, m) => { const d = new THREE.Vector3().subVectors(b, a), c = cyl(r, r, d.length(), m, 0, 0, 0, 5); c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return c; };
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clay = mat('#a9683d');
   const rfs = {}; // refinery per charter, each a group at height RF_H
@@ -528,8 +531,8 @@ export function createWorld(canvas, state) {
       g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45), box(.3, .1, .3, M.stone, -.55, .05, .55)); }
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
-    const lab = stoneLabel(2.3, .66); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.08, .02, .3); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const lab = stoneLabel(2.8, .8); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .016, .8); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
+    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.18, .02, .3); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -538,7 +541,7 @@ export function createWorld(canvas, state) {
   const wsLabel = textPlane(768, 256, 3.6, 1.2, (g, w, h, st) => { g.fillStyle = '#d3c4a3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
     engrave(g, 'WAYSTATION', w / 2, 76, 112); const txt = st.full ? 'CARTS ' + st.n + ' OF ' + st.max : WAYSTATION.timber + ' timber  ' + WAYSTATION.stone + ' stone';
     g.font = `700 100px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.ok ? '#4d5a33' : PAL.loam; g.fillText(txt, w / 2, 184, w - 40); });
-  wsLabel.rotation.x = -1.2; wsLabel.scale.setScalar(.95); wsLabel.position.set(DEPOT.x, .42, DEPOT.z - .1); scene.add(wsLabel); let wsSig = '', wsDx = 0;
+  wsLabel.rotation.x = -1.2; wsLabel.scale.setScalar(1.12); wsLabel.position.set(DEPOT.x, .42, DEPOT.z - .1); scene.add(wsLabel); let wsSig = '', wsDx = 0;
   const wsHit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 2.0), new THREE.MeshBasicMaterial({ visible: false })); wsHit.position.set(DEPOT.x, .5, DEPOT.z - .1); wsHit.userData.waystation = true; scene.add(wsHit);
   const sheds = [-1, 1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 3.5, 0, -7.45);
     g.add(box(.9, .1, .7, M.stone, 0, .05, 0), box(.1, .6, .1, M.wood, -.38, .4, -.28), box(.1, .6, .1, M.wood, .38, .4, -.28), box(.1, .6, .1, M.wood, -.38, .4, .28), box(.1, .6, .1, M.wood, .38, .4, .28), cone(.75, .32, M.thatch, 0, .86, 0, 4, Math.PI / 4));
@@ -603,7 +606,7 @@ export function createWorld(canvas, state) {
     const same = cid === cargoCid; cargoCid = cid; cargoG.clear(); if (!cid) return; const C = CULT[cid];
     list.forEach((o, i) => { const [dx, z0] = STACK_AT[i], z = z0 + (C.z + 10.75), g = new THREE.Group(); g.position.set(C.x + dx, routeY(z), z);
       const pile = makePile(o.cargo, o.n); g.add(pile);
-      const tag = makeTablet(1.5, .74); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = false; o.renderOrder = o.renderOrder >= 2 ? 7 : 6; } }); tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
+      const tag = makeTablet(1.75, .86); tag.position.set(0, .2, .78); tag.rotation.x = .5; tag.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.depthTest = false; o.renderOrder = o.renderOrder >= 2 ? 7 : 6; } }); tag.userData.redraw({ tone: o.afford ? 'ok' : 'dim', lines: o.lines }); g.add(shadowed(tag)); tag.userData.face.castShadow = false;
       const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .4, .35); g.add(hit);
       g.userData = { t0: same ? t - 9 : t + i * .07, opt: o, hit, pile }; cargoG.add(g); });
   }
@@ -637,7 +640,7 @@ export function createWorld(canvas, state) {
       u.v.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * .02; if (u.water) u.water.material.color.setHSL(.55, .12, .42 + Math.sin(t * 2) * .03); }
     // waystation label and sheds
     const st = { n: s.carts.length, max: maxCarts(s), full: s.carts.length >= maxCarts(s), ok: canWaystation(s) }, sg = JSON.stringify(st); if (sg !== wsSig) { wsSig = sg; wsLabel.userData.redraw(st); }
-    { const sc = .98 * (1 - .5 * visitE); wsLabel.scale.setScalar(sc * (1 - .12 * visitE)); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .1 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
+    { const sc = 1.14 * (1 - .5 * visitE); wsLabel.scale.setScalar(sc * (1 - .12 * visitE)); wsLabel.position.x = DEPOT.x; wsLabel.position.z = DEPOT.z + .13 + .1 * visitE; camera.updateMatrixWorld(); wsLabel.updateMatrixWorld();
       const hw = 1.8 * sc, lim = .78, P = x => V3(x, .9, DEPOT.z).project(camera).x; let dx = 0; const edgeR = P(DEPOT.x + hw), edgeL = P(DEPOT.x - hw);
       if (edgeR > lim) dx = -(edgeR - lim) / Math.max(.01, edgeR - P(DEPOT.x + hw - 1));
       else if (edgeL < -lim) dx = (-lim - edgeL) / Math.max(.01, P(DEPOT.x - hw + 1) - edgeL);
@@ -721,7 +724,7 @@ export function createWorld(canvas, state) {
     const flame = cone(.07, .22, flameMat, 0, .7, 0, 6, 0); candle.add(flame); g.add(shadowed(candle));
     const mini = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .3), M.thatch); mini.position.set(0, 1.2, 0); env.add(mini);
     // the order, cut in a leaning stone tablet in front of the envoy
-    const tab = makeTablet(.9, .54); tab.position.set(sd * 1.0, .14, .3); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
+    const tab = makeTablet(1.2, .6); tab.position.set(sd * 1.0, .34, .55); tab.rotation.x = .5; tab.visible = false; g.add(shadowed(tab)); tab.userData.face.castShadow = false;
     env.position.set(sd * .55, 0, -.65); env.visible = false; g.add(shadowed(env));
     Object.assign(E, { env, ev, wax, flame, mini, tab, candle, vis: 0, osig: '', home: env.position.clone(), side });
     // drift stage slots
@@ -744,7 +747,7 @@ export function createWorld(canvas, state) {
         if (fresh && synced) onEvent('order');
         if (o && o.done && !E.wasDone && synced) onEvent('filled'); if (!o && E.hadOrder && !E.wasDone && synced) onEvent('lapse'); E.wasDone = !!(o && o.done); E.hadOrder = !!o; }
       const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
-      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop); E.candle.scale.setScalar(1.15 * pop);
+      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop * (1.4 - .65 * (cultureViews[cu.id].g.userData.ve || 0))); E.candle.scale.setScalar(1.15 * pop);
       E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.1 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
       const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
       ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
@@ -800,7 +803,7 @@ export function createWorld(canvas, state) {
     const wreath = new THREE.Group(), wg = new THREE.TorusGeometry(STONE_R * 1.4, .03, 5, 36); wg.rotateX(Math.PI / 2); wreath.add(new THREE.Mesh(wg, laurelMat));
     const wl = new THREE.InstancedMesh(new THREE.ConeGeometry(.05, .16, 4), laurelMat, 24); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; dm.position.set(Math.cos(a) * STONE_R * 1.4, .02, Math.sin(a) * STONE_R * 1.4); dm.rotation.set(Math.PI / 2, 0, 0); dm.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -a + (i % 2 ? .6 : -.6)); dm.updateMatrix(); wl.setMatrixAt(i, dm.matrix); }
     wreath.add(wl); wreath.position.y = .06; wreath.visible = false; root.add(wreath);
-    const plq = makeTablet(1.5, .52); plq.position.set(0, .1, PLAQUE_Z); plq.rotation.x = .5; plq.visible = false; cv.add(shadowed(plq)); plq.userData.face.castShadow = false;
+    const plq = makeTablet(1.75, .62); plq.position.set(0, .1, PLAQUE_Z); plq.rotation.x = .5; plq.visible = false; cv.add(shadowed(plq)); plq.userData.face.castShadow = false;
     const phit = new THREE.Mesh(new THREE.BoxGeometry(1.7, .8, .8), new THREE.MeshBasicMaterial({ visible: false })); phit.position.set(0, .2, PLAQUE_Z); phit.userData.stone = k; cv.add(phit);
     const BW = 1.5, BH = 1.12, brd = new THREE.Group(), brdFace = textPlane(512, 384, BW - .1, BH - .1, (g, w, h, o) => { g.fillStyle = '#d9ccb0'; g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(60,44,30,.7)'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24); g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 3; g.strokeRect(16, 17, w - 24, h - 24);
@@ -808,13 +811,13 @@ export function createWorld(canvas, state) {
       engrave(g, 'FORESIGHT', w / 2, 58, 58);
       const nm = q => q ? q.qty + ' ' + (q.cargo === 'goods' ? 'GOODS' : q.cargo.toUpperCase()) : '...';
       const ob = o.q.length > 2, dy = ob ? -20 : 0, rows = ob ? [112, 166, 220] : [132, 204]; // the Observatory adds a third order (LATER)
-      ['NEXT', 'THEN', 'LATER'].slice(0, rows.length).forEach((w, i) => { cut(w, 44, rows[i], ob ? 44 : 52, 'left', '#7a5420'); cut(nm(o.q[i]), ob ? 200 : 190, rows[i], ob ? 44 : 50); });
-      g.save(); g.translate(0, ob ? -10 : 0); cut('PRICE', 44, 276, 52, 'left', '#7a5420'); g.strokeStyle = 'rgba(70,50,34,.95)'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
-      if (o.up) { g.beginPath(); g.moveTo(236, 294); g.lineTo(236, 256); g.stroke(); g.beginPath(); g.moveTo(216, 270); g.lineTo(236, 248); g.lineTo(256, 270); g.stroke(); cut('RISING', 280, 276, 54); } else { g.beginPath(); g.moveTo(218, 276); g.lineTo(258, 276); g.stroke(); cut('STEADY', 280, 276, 54); } g.restore();
-      cut(o.stolen ? 'STOLEN: ' + o.stolen : 'STEALS IN ' + o.left + ' CART' + (o.left === 1 ? '' : 'S'), w / 2, 340, 42, 'center', o.stolen ? '#7a5420' : 'rgba(70,50,34,.95)'); });
+      ['NEXT', 'THEN', 'LATER'].slice(0, rows.length).forEach((w, i) => { cut(w, 40, rows[i], ob ? 50 : 58, 'left', '#7a5420'); cut(nm(o.q[i]), ob ? 224 : 214, rows[i], ob ? 50 : 56); });
+      g.save(); g.translate(0, ob ? -10 : 0); cut('PRICE', 40, 276, 58, 'left', '#7a5420'); g.strokeStyle = 'rgba(70,50,34,.95)'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+      if (o.up) { g.beginPath(); g.moveTo(236, 294); g.lineTo(236, 256); g.stroke(); g.beginPath(); g.moveTo(216, 270); g.lineTo(236, 248); g.lineTo(256, 270); g.stroke(); cut('RISING', 290, 276, 60); } else { g.beginPath(); g.moveTo(218, 276); g.lineTo(258, 276); g.stroke(); cut('STEADY', 290, 276, 60); } g.restore();
+      cut(o.stolen ? 'STOLEN: ' + o.stolen : 'STEALS IN ' + o.left, w / 2, 340, 58, 'center', o.stolen ? '#7a5420' : 'rgba(70,50,34,.95)'); });
     { const sl = slabMesh(BW, BH, .14); sl.position.y = -.07; brd.add(sl); brdFace.rotation.x = -Math.PI / 2; brdFace.position.y = .004; brdFace.receiveShadow = false; brd.add(brdFace); shadowed(sl); brd.userData.redraw = o => brdFace.userData.redraw(o); }
     for (const lx of [-.5, .5]) { const lg = cyl(.03, .035, .7, M.wood, lx, -.42, -.12, 6); brd.add(lg); }
-    brd.rotation.x = .75; brd.scale.setScalar(.8); brd.position.set(side2(k) * .2, 1.0, -.7); brd.visible = false; cv.add(brd);
+    brd.rotation.x = .75; brd.scale.setScalar(.95); brd.position.set(side2(k) * .2, 1.0, -.7); brd.visible = false; cv.add(brd);
     const spyG = new THREE.Group(), cloakM = mat('#3b3a3d', .9); spyG.add(cone(.2, .78, cloakM, 0, .39, 0, 7, 0), new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), cloakM), cone(.13, .2, cloakM, 0, .98, 0, 7, 0)); spyG.children[1].position.y = .88; spyG.children[2].position.y = .98; spyG.visible = false; spyG.scale.setScalar(1.5); cv.add(shadowed(spyG));
     // Garrison: one spearman per strength point along the back rim, and a carved shield on a post with the number
     const GN = 12, spearM = mat('#8a6a42', .8), tunicM = mat(k === 'river' ? '#6f8e9a' : '#a8794a', .85), helmM = mat('#9a9486', .6), men = [];
@@ -825,7 +828,7 @@ export function createWorld(canvas, state) {
       path(); g.fillStyle = '#d9ccb0'; g.fill(); g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 9; g.stroke(); g.save(); g.translate(5, 6); path(); g.strokeStyle = 'rgba(255,248,230,.8)'; g.lineWidth = 4; g.stroke(); g.restore();
       g.fillStyle = 'rgba(200,150,62,.5)'; g.fillRect(24, h * .70, w - 48, 6); drawGlyph(g, 'garrison', w / 2, 64, 70);
       g.font = `700 ${o.n >= 10 ? 112 : 128}px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,248,230,.75)'; g.fillText(o.n, w / 2 + 3, h * .46 + 4); g.fillStyle = 'rgba(70,50,34,.95)'; g.fillText(o.n, w / 2, h * .46);
-      g.font = `700 36px ${FONT_NUM}`; g.fillStyle = '#7a5420'; g.fillText(o.n === 1 ? 'SPEAR' : 'SPEARS', w / 2, h * .78); });
+       });
     shFace.material.transparent = true; shFace.material.alphaTest = .05; shFace.receiveShadow = false; shield.add(shFace, cyl(.025, .03, .5, M.wood, 0, -.45, -.03, 6)); shield.position.set(side2(k) * .15, .98, -.78); shield.scale.setScalar(1.15); shield.rotation.x = -.18; shield.visible = false; shield.userData.redraw = o => shFace.userData.redraw(o); cv.add(shadowed(shield)); shFace.castShadow = false;
     stones[k] = { men, shield, gSig: '', gN: 0, emis, glow, gl: 0, phit, plq, brd, spyG, plSig: '', bdSig: '', wreath, root, drum, prog, hit, band, medals, face: 0, turns: 0, from: 0, to: 0, t0: -9, vis: 0, pct: -1, bandV: 0, medalT: [-9, -9, -9], medalN: 0, seen: false, lastStance: null }; }
   const stoneFace = st => (st.turns % 5 + 5) % 5;
@@ -850,7 +853,7 @@ export function createWorld(canvas, state) {
         if (sig !== S2.plSig) { S2.plSig = sig; const eff = cu.reform && showN === stanceOf(cu) ? 'REFORM TO ' + cu.reform.to.toUpperCase() + ' ' + Math.ceil(STANCE_REFORM_T - cu.reform.t) + 's' : EFFECT[showN]; S2.plq.userData.redraw({ tone: showN === stanceOf(cu) ? 'ok' : 'dim', lines: [showN.toUpperCase(), eff] }); }
         S2.plq.visible = S2.vis > .02; S2.plq.scale.setScalar(Math.max(.001, S2.vis > .98 ? 1 : easeOutBack(Math.min(1, S2.vis))));
         const spy = stanceOf(cu) === 'spy'; S2.spyV = (S2.spyV || 0) + ((spy && on ? 1 : 0) - (S2.spyV || 0)) * Math.min(1, dt * 4); S2.brd.visible = S2.spyG.visible = S2.spyV > .03;
-        S2.brd.scale.setScalar(.8 * Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.scale.setScalar(1.5 * Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.position.set(-side2(cu.id) * .85, 0, -.85); S2.spyG.rotation.y = Math.sin(t * .8) * .25; S2.spyG.children[1].position.y = .88 + Math.sin(t * 1.7) * .015;
+        S2.brd.scale.setScalar(.95 * Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.scale.setScalar(1.5 * Math.max(.001, easeOutBack(Math.min(1, S2.spyV)))); S2.spyG.position.set(-side2(cu.id) * 1.3, 0, -.5); S2.spyG.rotation.y = Math.sin(t * .8) * .25; S2.spyG.children[1].position.y = .88 + Math.sin(t * 1.7) * .015;
         if (S2.spyV > .03) { const q = cu.queue || [], lo = Math.min(1, ...Object.values(cu.price)), stl = (cu.stolen || []).map(id => (Object.values(STEAL).find(x => x.id === id) || {}).label).filter(Boolean)[0] || '', bs = JSON.stringify([q, lo < 1, stl, (s.spyCount || 0) % SPY_EVERY]);
           if (bs !== S2.bdSig) { S2.bdSig = bs; S2.brd.userData.redraw({ q, up: lo < 1, stolen: stl, left: SPY_EVERY - (s.spyCount || 0) % SPY_EVERY }); } } }
       { const gar = stanceOf(cu) === 'garrison', n = Math.min(S2.men.length, gar ? (cu.garrison || 0) : 0), gs = (gar ? 1 : 0) + ':' + n; S2.gV = (S2.gV || 0) + ((gar && on ? 1 : 0) - (S2.gV || 0)) * Math.min(1, dt * 4);
@@ -865,7 +868,7 @@ export function createWorld(canvas, state) {
   const scrollMat = mat('#e6dcc6', .9), cordMat = mat(PAL.ochre, .6);
   rack.add(bevBox(1.3, .16, .8, .04, M.limeBox), box(.1, .55, .66, M.wood, -.6, .4, 0), box(.1, .55, .66, M.wood, .6, .4, 0), box(1.3, .08, .08, M.wood, 0, .52, -.28));
   const scrolls = []; for (let i = 0; i < 6; i++) { const r = Math.floor(i / 3), c = i % 3, g = new THREE.Group(); g.position.set(0, .26 + r * .2, -.22 + c * .22 - r * .0); const body = cyl(.085, .085, 1.0, scrollMat, 0, 0, 0, 10); body.rotation.z = Math.PI / 2; g.add(body, cyl(.095, .095, .06, cordMat, -.2, 0, 0, 10), cyl(.095, .095, .06, cordMat, .25, 0, 0, 10)); g.children[1].rotation.z = g.children[2].rotation.z = Math.PI / 2; g.visible = false; g.userData.t0 = -9; shadowed(g); rack.add(g); scrolls.push(g); }
-  const rackLab = makeTablet(1.5, .56); rackLab.position.set(0, 1.05, -.38); rackLab.rotation.x = 1.25; rack.add(shadowed(rackLab)); rackLab.userData.face.castShadow = false; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', '0'] }); let rackTxt = '', rackKick = -9, rackOpen = 0, bpSig = '', bpChisel = null;
+  const rackLab = makeTablet(2.7, 1.0); rackLab.position.set(0, 1.05, -.38); rackLab.rotation.x = 1.25; rack.add(shadowed(rackLab)); rackLab.userData.face.castShadow = false; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', '0'] }); let rackTxt = '', rackKick = -9, rackOpen = 0, bpSig = '', bpChisel = null;
   rack.visible = false;
   const bpGroup = new THREE.Group(), bpSlab = bevBox(8.8, .3, 6.2, .08, capMat); bpSlab.position.set(0, 0, 0); bpGroup.add(bpSlab);
   const bpFace = textPlane(BP.w, BP.h, 8.4, 8.4 * BP.h / BP.w, (g, w, h, o) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.5)'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
@@ -874,15 +877,15 @@ export function createWorld(canvas, state) {
       g.fillStyle = lock ? '#cfc2a6' : '#dccfb2'; g.beginPath(); g.roundRect(x, y, tw, th, 26); g.fill();
       if (ch > 0) { g.save(); g.beginPath(); g.roundRect(x, y, tw, th, 26); g.clip(); g.fillStyle = 'rgba(200,150,62,.62)'; g.fillRect(x, y, tw * ch, th); g.restore(); }
       g.strokeStyle = 'rgba(60,44,30,.85)'; g.lineWidth = 6; g.beginPath(); g.roundRect(x, y, tw, th, 26); g.stroke(); g.strokeStyle = 'rgba(255,248,230,.85)'; g.lineWidth = 4; g.beginPath(); g.roundRect(x + 4, y + 8, tw - 4, th - 4, 26); g.stroke();
-      g.globalAlpha = lock ? .5 : 1; engrave(g, u.label, x + tw / 2, y + 62, 58); g.font = `700 46px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PAL.loam; g.fillText(u.note, x + tw / 2, y + 128, tw - 30);
-      const st = owned ? 'CARVED' : (u.cost + ' SCROLLS' + (id === 'surveyor' ? '' : '')); g.fillStyle = owned ? '#4d5a33' : can ? '#4d5a33' : PAL.slate; g.font = `700 52px ${FONT_NUM}`; g.fillText(o.charter || id === 'surveyor' ? st : 'NEEDS A CHARTER', x + tw / 2, y + 192, tw - 30); g.globalAlpha = 1; });
-    g.font = `38px ${FONT_NUM}`; g.fillStyle = 'rgba(91,70,50,.75)'; g.fillText('TAP A TILE TO CHISEL IT  ·  TAP OUTSIDE TO CLOSE', w / 2, h - 36); });
+      g.globalAlpha = lock ? .5 : 1; engrave(g, u.label, x + tw / 2, y + 62, 58); g.font = `700 54px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PAL.loam; g.fillText(u.note, x + tw / 2, y + 128, tw - 24);
+      const st = owned ? 'CARVED' : (u.cost + ' SCROLLS' + (id === 'surveyor' ? '' : '')); g.fillStyle = owned ? '#4d5a33' : can ? '#4d5a33' : PAL.slate; g.font = `700 58px ${FONT_NUM}`; g.fillText(o.charter || id === 'surveyor' ? st : 'NEEDS A CHARTER', x + tw / 2, y + 192, tw - 30); g.globalAlpha = 1; });
+    });
   bpFace.rotation.x = -Math.PI / 2; bpFace.position.y = .16; bpFace.receiveShadow = false; bpGroup.add(bpFace); shadowed(bpGroup); bpFace.castShadow = false; bpGroup.visible = false; scene.add(bpGroup);
   const bpOpenPos = V3(0, 3.0, 5.8);
   function syncBlueprints(s, dt, t, ui = {}) {
     const show = !!s.folded, n = s.blueprints || 0; rack.visible = show;
     scrolls.forEach((g, i) => { const on = i < Math.min(6, n); if (on && !g.visible) { g.visible = true; g.userData.t0 = synced ? t : t - 9; if (synced) rackKick = t; } if (!on) g.visible = false; const a = Math.min(1, (t - g.userData.t0) / .5); g.scale.setScalar(Math.max(.001, easeOutBack(a))); g.position.y = .26 + Math.floor(i / 3) * .2 + (1 - Math.min(1, a)) * .5; });
-    const tx = n + ' · ' + Math.floor(s.teachAcc || 0) + '/' + BP_EVERY; if (tx !== rackTxt) { rackTxt = tx; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', tx] }); }
+    const tx = '' + n; if (tx !== rackTxt) { rackTxt = tx; rackLab.userData.redraw({ tone: 'ok', lines: ['SCROLLS', tx] }); }
     const kick = t - rackKick, hop = kick >= 0 && kick < .5 ? Math.sin(kick / .5 * Math.PI) : 0; rack.scale.setScalar(1.55 * (1 + hop * .12)); rack.rotation.z = hop * .06;
     rackOpen += ((ui.bp ? 1 : 0) - rackOpen) * Math.min(1, dt * 7); const o = easeInOut(Math.min(1, Math.max(0, rackOpen)));
     bpGroup.visible = o > .02; bpGroup.position.lerpVectors(RACK_POS, bpOpenPos, o); bpGroup.scale.setScalar(.12 + .88 * o); bpGroup.rotation.x = o * .4;
@@ -923,7 +926,7 @@ export function createWorld(canvas, state) {
   gn.rotation.y = Math.PI / 2; gn.position.set(-.03, .26, 0); sundial.add(gn);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, t = box(.04, .02, .14, M.dark, Math.cos(a) * .5, .27, Math.sin(a) * .5); t.rotation.y = -a; sundial.add(t); }
   shadowed(sundial);
-  const sdLabel = inlay(2.6, 1.0); sdLabel.position.set(SUNDIAL_POS.x - .35, 0, SUNDIAL_POS.z + 1.5); scene.add(sdLabel); let sdTxt = '';
+  const sdLabel = inlay(2.9, 1.1); sdLabel.position.set(SUNDIAL_POS.x - .35, 0, SUNDIAL_POS.z + 1.5); scene.add(sdLabel); let sdTxt = '';
   // hand bell on the NE corner: tap muffles (cloth wraps it) or rings it
   const bell = new THREE.Group(); bell.position.copy(BELL_POS); bell.scale.setScalar(1.45); scene.add(bell);
   bell.add(cyl(.55, .62, .16, M.wall, 0, .08, 0, 16));
@@ -948,7 +951,7 @@ export function createWorld(canvas, state) {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1 * PAGE.h / PAGE.w * 1.0), pageMat);
   page.scale.y = 1.5 / (1.1 * PAGE.h / PAGE.w); page.rotation.x = -Math.PI / 2; page.position.y = .122; book.add(page);
   const spine = box(.1, .26, 1.6, M.dark, -.6, 0, 0); book.add(spine); shadowed(book);
-  const ledgerLabel = inlay(2.5, .95); ledgerLabel.position.set(LEDGER_POS.x + .55, 0, LEDGER_POS.z + 1.5); ledgerLabel.userData.redraw('LEDGER'); scene.add(ledgerLabel);
+  const ledgerLabel = inlay(2.9, 1.1); ledgerLabel.position.set(LEDGER_POS.x + .55, 0, LEDGER_POS.z + 1.5); ledgerLabel.userData.redraw('LEDGER'); scene.add(ledgerLabel);
   const ledgerOpenPos = new THREE.Vector3(0, 3.2, 7.2); let ledgerOpen = 0, pageSig = '';
   function drawPage(status, open) {
     const g = pageCanvas.getContext('2d'), w = PAGE.w, h = PAGE.h;
@@ -1026,13 +1029,13 @@ export function createWorld(canvas, state) {
     const m = capMat.clone(); m.emissive = col(PAL.ochre); m.emissiveIntensity = 0; const slab = new THREE.Mesh(geo, m); slab.castShadow = slab.receiveShadow = true; g.add(slab);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(-.1, .02, 0); glow.renderOrder = 5; g.add(glow);
     const face = textPlane(512, 256, 1.5, .75, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(60,44,30,.6)'; c.lineWidth = 5; c.beginPath(); c.moveTo(120, 20); c.lineTo(w - 24, 20); c.lineTo(w - 24, h - 20); c.lineTo(120, h - 20); c.lineTo(24, h / 2); c.closePath(); c.stroke();
-      let f = 78; c.font = `${f}px ${FONT_CARVED}`; engrave(c, 'VITRINE', w / 2 + 38, h / 2 + 26, f); });
+      let f = 96; c.font = `${f}px ${FONT_CARVED}`; engrave(c, 'VITRINE', w / 2 + 40, h / 2 + 4, f); });
     Object.assign(face.material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); face.receiveShadow = false; face.renderOrder = 2; face.rotation.x = -Math.PI / 2; face.position.set(.05, .148, 0); face.userData.redraw(); g.add(face);
     g.userData = { m, glow }; scene.add(g); return g; })();
   let vtabKick = -9;
   function syncVtab(on, dt, t) { const u = vtab.userData, k = on ? .5 + .5 * Math.sin(t * 3.2) : 0, kk = Math.max(0, 1 - (t - vtabKick) / .6);
     u.m.emissiveIntensity += ((on ? .25 + .3 * k : 0) - u.m.emissiveIntensity) * Math.min(1, dt * 8); u.glow.material.opacity += ((on ? .45 + .4 * k : 0) - u.glow.material.opacity) * Math.min(1, dt * 8);
-    vtab.position.x = VTAB_POS.x - (on ? .08 * k : 0) - Math.sin(kk * Math.PI) * .18; vtab.scale.setScalar(1.25 * (1 + Math.sin(kk * Math.PI) * .12)); }
+    vtab.position.x = VTAB_POS.x - (on ? .08 * k : 0) - Math.sin(kk * Math.PI) * .18; vtab.scale.setScalar(1.5 * (1 + Math.sin(kk * Math.PI) * .12)); }
 
   // floating labels: carved plate that rises and fades ("+1", building names)
   const floaters = [], fcache = {};
@@ -1064,7 +1067,7 @@ export function createWorld(canvas, state) {
   }
   function sync(s, dt, t, sel, ui = {}) {
     ensureVillagers(s.villagers.length); vill.forEach((m, i) => { const on = i < s.villagers.length; if (!on) { m.visible = false; m.userData.gone = true; flags[i].visible = false; } else if (m.userData.gone) { m.userData.gone = false; m.visible = true; } });
-    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .22 * e); } u.plab.visible = e > .5; }
+    for (const k in cultureViews) { const u = cultureViews[k].g.userData, e = ui.visit && ui.visit.id === k ? ui.visit.e : 0; { const sd = k === 'river' ? -1 : 1; u.lab.position.set(sd * .45 * (1 - e), .016, .8 + .4 * e); u.lab.scale.setScalar(.78 + .04 * e); u.ve = e; } u.plab.visible = e > .5; }
     applyLooks(s, dt, t); syncVtab(!!ui.vtabGlow, dt, t);
     setDusk(ui.dusk || 0); lampMat.emissiveIntensity = dusk * 2.2 + lanternA * (1.4 + .3 * Math.sin(t * 2.2)); lampLight.intensity = dusk * 90 + lanternA * 16;
     // odometer counters
@@ -1166,7 +1169,7 @@ export function createWorld(canvas, state) {
       const rf = s.refinery, on = rf.on && !!rf.good;
       if (on && !rfOn) { rfT = synced ? t : t - 9; if (synced) onEvent('build'); } rfOn = on; rfRoot.visible = on && visitE < .5; padLabel.visible = visitE < .5;
       if (rf.made < lastMade || lastMade < 0) { lastMade = rf.made; carriers.forEach(c => scene.remove(c.m)); carriers.length = 0; }
-      { const pt = on ? ({ granary: 'BAKE-OVEN', timberwright: 'SAW-PIT', mason: 'DERRICK', smith: 'FORGE' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
+      { const pt = on ? ({ granary: 'OVEN', timberwright: 'SAWPIT', mason: 'DERRICK', smith: 'FORGE' })[rf.good] : 'REFINERY'; if (pt !== padTxt) { padTxt = pt; padLabel.userData.redraw(pt); } }
       if (on) {
         if (rf.good !== rfCur) { if (rfCur && synced) rfT = t; rfCur = rf.good; for (const k in rfs) rfs[k].visible = k === rfCur; }
         const cf = CHARTERS[rf.good], kk = t - rfKick; rfRoot.scale.setScalar(Math.max(.001, easeOutBack(Math.min(1, (t - rfT) / .9))) * (kk < .5 && kk > 0 ? 1 + (kk < .12 ? -kk / .12 * .06 : Math.sin((kk - .12) / .38 * Math.PI) * .14) : 1));
@@ -1317,7 +1320,7 @@ export function createWorld(canvas, state) {
   const tradeTap = (txt, x, z, t, screen = false) => { pulseAt(x, z, t, '#C8963E', 1.6, .1); toast.userData.redraw({ tone: 'ok', lines: [txt] }); toastT = t; toastScreen = screen; toastW.set(x, .02, z + 1.4); };
   const refineryTap = (txt, t) => { rfKick = t; pulseAt(sitePos.x, sitePos.z, t, "#C8963E", 2.2, TOP + .14); pulseAt(sitePos.x, sitePos.z, t + .15, "#C8963E", 1.4, TOP + .14); floater(txt, new THREE.Vector3(sitePos.x, TOP + 2.8, sitePos.z), t, PAL.loam, true); };
   function resize() {
-    const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   const ripple = t => { ripT = t; }; const ringBell = t => { bellT = t; };
   // P3 M2: a different settlement became the live tile: rebuild per-hex props and drop animation memory

@@ -78,7 +78,7 @@ export function createUnder({ world }) {
   // ---- the rim tab: a brass pull on the plinth's top rim, so the drawer can be reached from the default camera
   const TAB = V3(0, .3, UN.tabZ), tab = new THREE.Group(); tab.position.set(0, 0, UN.tabZ); root.add(tab);
   { const sl = bevBox(2.8, .12, 1.5, .035, world.capMat); sl.position.y = .06; tab.add(sl);
-    const lab = stoneLabel(2.3, .55); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .13, .42); lab.userData.redraw('STRATA'); tab.add(lab);
+    const lab = stoneLabel(3.1, .75); lab.rotation.x = -Math.PI / 2; lab.position.set(0, .13, .42); lab.userData.redraw('STRATA'); tab.add(lab);
     for (const x of [-.65, .65]) tab.add(box(.14, .3, .14, brass, x, .24, -.28));
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, 1.5, 10), brass); bar.rotation.z = Math.PI / 2; bar.position.set(0, .36, -.28); tab.add(bar);
     tab.add(box(1.7, .05, .6, brass, 0, .13, -.28)); shadowed(tab); lab.castShadow = false; }
@@ -107,10 +107,10 @@ export function createUnder({ world }) {
     while (optG.children.length) { const c = optG.children[0]; optG.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } optHits.length = 0; if (!sel) return;
     const h = s.below.hexes.find(x => x.q === sel.q && x.r === sel.r), p = pos(sel), n = sel.opts.length;
     sel.opts.forEach((o, i) => { const gp = new THREE.Group(), x = Math.max(-hw + 1.7, Math.min(hw - 1.7, p.x + (i - (n - 1) / 2) * 3.3)); gp.position.set(x, FLOOR[h.k] + 1.5, p.z + .9); gp.rotation.x = -.55; optG.add(gp);
-      const sl = bevBox(3.15, .16, 1.6, .04, mat('#d6c8a6', .9)); gp.add(sl);
-      const face = textPlane(512, 260, 3.03, 1.54, (g, w, hh) => { g.fillStyle = o.afford ? '#d9ccaa' : '#c3b794'; g.fillRect(0, 0, w, hh); g.strokeStyle = o.afford ? 'rgba(120,80,20,.75)' : 'rgba(91,70,50,.5)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, hh - 16);
-        let f = 66; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(o.label).width > w - 50 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
-        engrave(g, o.label, w / 2, 90, f); g.font = `700 52px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.afford ? PAL.loam : PAL.slate; g.fillText(o.sub, w / 2, 168, w - 40); g.font = `700 44px ${FONT_NUM}`; g.fillStyle = o.afford ? '#4d5a33' : PAL.slate; g.fillText(o.note, w / 2, 224, w - 40); });
+      const sl = bevBox(3.15, .16, 2.1, .04, mat('#d6c8a6', .9)); gp.add(sl);
+      const face = textPlane(512, 340, 3.03, 2.0, (g, w, hh) => { g.fillStyle = o.afford ? '#d9ccaa' : '#c3b794'; g.fillRect(0, 0, w, hh); g.strokeStyle = o.afford ? 'rgba(120,80,20,.75)' : 'rgba(91,70,50,.5)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, hh - 16);
+        let f = 104; g.font = `${f}px ${FONT_CARVED}`; while (g.measureText(o.label).width > w - 40 && f > 30) { f -= 4; g.font = `${f}px ${FONT_CARVED}`; }
+        engrave(g, o.label, w / 2, 84, f); g.font = `700 78px ${FONT_NUM}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.afford ? PAL.loam : PAL.slate; g.fillText(o.sub, w / 2, 200, w - 30); g.font = `700 68px ${FONT_NUM}`; g.fillStyle = o.afford ? '#4d5a33' : PAL.slate; g.fillText(o.note, w / 2, 284, w - 30); });
       face.userData.redraw(); face.rotation.x = -Math.PI / 2; face.position.y = .09; gp.add(face);
       const hit = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.2, 1.9), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.kind = o.kind; hit.position.y = .1; gp.add(hit); optHits.push(hit); });
     shadowed(optG); optG.traverse(o => { if (o.isMesh && o.material.map) o.castShadow = false; }); }

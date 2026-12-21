@@ -20,24 +20,24 @@ export function createBoard(kit) {
   const apron = bevBox(12.2, 3.7, 5.0, .1, capMat); apron.position.set(0, Y0 - 1.85, 10.6); stat.add(apron);
   // turn tally: six chiselled slots on the apron's left, the current one filled ochre, spent ones struck with chalk
   const tally = textPlane(768, 300, 4.8, 1.88, (g, w, h, turn, over) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.55)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
-    engrave(g, 'TURN', w / 2, 50, 62);
-    for (let i = 0; i < CMD_TURNS; i++) { const x = 34 + i * 117, y = 100, cw = 98, ch = 170, now = i + 1 === turn && !over;
+    engrave(g, 'TURN', w / 2, 52, 118);
+    for (let i = 0; i < CMD_TURNS; i++) { const x = 34 + i * 117, y = 120, cw = 98, ch = 164, now = i + 1 === turn && !over;
       g.fillStyle = now ? PAL.ochre : 'rgba(80,60,40,.22)'; g.beginPath(); g.roundRect(x, y, cw, ch, 14); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(60,44,30,.85)'; g.stroke();
       g.lineWidth = 3; g.strokeStyle = 'rgba(255,248,230,.8)'; g.beginPath(); g.roundRect(x + 3, y + 5, cw, ch, 14); g.stroke();
-      engrave(g, String(i + 1), x + cw / 2, y + ch / 2 + 4, now ? 120 : 100, FONT_NUM, '700 ');
+      engrave(g, String(i + 1), x + cw / 2, y + ch / 2 + 4, now ? 132 : 124, FONT_NUM, '700 ');
       if (i + 1 < turn) { g.strokeStyle = 'rgba(250,246,230,.9)'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 14, y + ch - 16); g.lineTo(x + cw - 14, y + 18); g.stroke(); } } });
   tally.rotation.x = -Math.PI / 2 + .55; tally.position.set(-3.7, Y0 + .55, 10.3); tally.userData.sig = ''; stat.add(tally);
   // MARCH stone: a carved block with the word cut into its sloped face; it sinks when pressed
   const march = new THREE.Group(); march.position.set(1.5, 0, 10.4); stat.add(march);
   const mBlock = bevBox(3.9, 1.2, 3.2, .14, capMat); mBlock.position.y = Y0 + .1; march.add(mBlock);
   const mFace = textPlane(512, 256, 3.5, 1.75, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); if (!dim) { g.fillStyle = 'rgba(200,150,62,.4)'; g.fillRect(0, 0, w, h); }
-    g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .46, word.length > 6 ? 92 : 128); g.fillStyle = 'rgba(60,44,30,.8)'; g.beginPath(); g.moveTo(w * .36, h * .8); g.lineTo(w * .64, h * .8); g.lineTo(w * .62, h * .72); g.moveTo(w * .64, h * .8); g.lineTo(w * .62, h * .88); g.lineWidth = 7; g.strokeStyle = 'rgba(60,44,30,.8)'; g.stroke(); });
+    g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .46, word.length > 6 ? 100 : 150); g.fillStyle = 'rgba(60,44,30,.8)'; g.beginPath(); g.moveTo(w * .36, h * .8); g.lineTo(w * .64, h * .8); g.lineTo(w * .62, h * .72); g.moveTo(w * .64, h * .8); g.lineTo(w * .62, h * .88); g.lineWidth = 7; g.strokeStyle = 'rgba(60,44,30,.8)'; g.stroke(); });
   mFace.rotation.x = -Math.PI / 2 + .5; mFace.position.set(0, Y0 + .72, .1); mFace.userData.sig = ''; march.add(mFace);
   const marchHit = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3, 4), new THREE.MeshBasicMaterial({ visible: false })); marchHit.position.set(0, Y0 + 1, 0); marchHit.userData = { k: 'march' }; march.add(marchHit);
   // AUTO stone: a smaller block beside MARCH; resolves the rest of the fight from the current strengths
   const auto = new THREE.Group(); auto.position.set(4.9, 0, 10.4); stat.add(auto);
   const aBlock = bevBox(2.5, 1.0, 3.0, .12, capMat); aBlock.position.y = Y0 + .0; auto.add(aBlock);
-  const aFace = textPlane(384, 256, 2.2, 1.47, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .5, 96); });
+  const aFace = textPlane(384, 256, 2.36, 1.57, (g, w, h, word, dim) => { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.6)'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16); engrave(g, word, w / 2, h * .5, 122); });
   aFace.rotation.x = -Math.PI / 2 + .5; aFace.position.set(0, Y0 + .55, .1); aFace.userData.redraw('AUTO'); auto.add(aFace);
   const autoHit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3, 4), new THREE.MeshBasicMaterial({ visible: false })); autoHit.position.set(0, Y0 + 1, 0); autoHit.userData = { k: 'auto' }; auto.add(autoHit);
   // clash tally stones: three carved plaques over the clashing pairs show both strengths; the loser's number is struck through
@@ -47,7 +47,7 @@ export function createBoard(kit) {
     for (const [side, x, col] of [[cl.a, 130, 'rgba(200,150,62,.5)'], [cl.b, 382, 'rgba(79,95,107,.45)']]) { g.fillStyle = col; g.beginPath(); g.roundRect(x - 100, 26, 200, h - 52, 18); g.fill();
       engrave(g, String(side.v), x, h / 2 + 4, 120, FONT_NUM, '700 ');
       if (side.loss) { g.strokeStyle = 'rgba(250,246,230,.95)'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 62, h - 46); g.lineTo(x + 62, 46); g.stroke(); } }
-    engrave(g, 'v', w / 2, h / 2 + 6, 56); o.tx.needsUpdate = true; }
+    engrave(g, 'v', w / 2, h / 2 + 6, 96); o.tx.needsUpdate = true; }
   const CW = 3.3, CH = 1.29;
   let autoT = -9, cseqSeen = 0, cT0 = -9, pending = [];
   // result plaque over the board when the fight ends
@@ -55,7 +55,7 @@ export function createBoard(kit) {
   const result = new THREE.Sprite(new THREE.SpriteMaterial({ map: rTx, fog: false, depthTest: false, transparent: true })); result.renderOrder = 13; result.visible = false; result.center.set(.5, 0); stat.add(result);
   let resSig = '';
   function drawResult(o, lent) { const g = rC.getContext('2d'); g.clearRect(0, 0, 768, 300); slabCard(g, 8, 8, 752, 284, 34, true);
-    const L = lent && lent.length, nm = L ? lent.map(l => l.name).join(' + ') + ' STOOD WITH YOU' : ''; engrave(g, o === 'win' ? 'ROAD HELD' : 'ROAD BLOCKED', 384, L ? 92 : 120, L ? 84 : 96); engrave(g, o === 'win' ? '+2 SCROLLS' : 'GARRISON -2', 384, L ? 170 : 224, L ? 66 : 76); if (L) engrave(g, nm, 384, 252, nm.length > 20 ? 44 : 54); rTx.needsUpdate = true; }
+    const L = lent && lent.length, nm = L ? lent.map(l => l.name).join(' + ') + ' HELPED' : ''; engrave(g, o === 'win' ? 'ROAD HELD' : 'ROAD BLOCKED', 384, L ? 92 : 120, L ? 84 : 96); engrave(g, o === 'win' ? '+2 SCROLLS' : 'GARRISON -2', 384, L ? 170 : 224, L ? 80 : 92); if (L) engrave(g, nm, 384, 252, nm.length > 14 ? 62 : 72); rTx.needsUpdate = true; }
   // chalk ring texture: a rough dashed circle
   const chalkC = document.createElement('canvas'); chalkC.width = chalkC.height = 256; { const g = chalkC.getContext('2d'); let n = 7; const rn = () => (n = (n * 16807) % 2147483647) / 2147483647;
     g.lineCap = 'round'; for (let pass = 0; pass < 2; pass++) { g.strokeStyle = pass ? 'rgba(250,246,228,.95)' : 'rgba(250,246,228,.5)'; g.lineWidth = pass ? 11 : 20; for (let i = 0; i < 18; i++) { const a0 = i / 18 * 6.283 + rn() * .05, a1 = a0 + .27 + rn() * .05; g.beginPath(); g.arc(128, 128, 104 + rn() * 5, a0, a1); g.stroke(); } } }
@@ -94,17 +94,17 @@ export function createBoard(kit) {
     for (let i = 0; i < 2; i++) { const a = lp(line[i].q, line[i].r), b = lp(line[i + 1].q, line[i + 1].r), len = Math.hypot(b.x - a.x, b.z - a.z), W = 2.3, geo = new THREE.PlaneGeometry(len, W), uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * len / (W * 2.67));
       const m = new THREE.Mesh(geo, roadMat); m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.position.set((a.x + b.x) / 2, Y0 + HEX_H + .03, (a.z + b.z) / 2); m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); m.receiveShadow = true; m.renderOrder = 1; dyn.add(m); }
     // IN / HOME labels cut beside the road ends
-    for (const [h, word] of [[cmd.entry, 'ENTRY'], [cmd.exit, 'HOME']]) { const l = lp(h.q, h.r), lab = stoneLabel(3.3, 1.2); lab.userData.redraw(word); lab.rotation.x = -Math.PI / 2; const o = { x: l.x * .55, z: l.z * .55 }; lab.position.set(l.x + o.x * .5, Y0 + HEX_H + .06, l.z + o.z * .5 + (Math.abs(l.z) < .1 ? 1.9 : 0)); lab.renderOrder = 2; dyn.add(lab); }
+    for (const [h, word] of [[cmd.entry, 'ENTRY'], [cmd.exit, 'HOME']]) { const l = lp(h.q, h.r), lab = stoneLabel(3.8, 1.38); lab.userData.redraw(word); lab.rotation.x = -Math.PI / 2; const o = { x: l.x * .55, z: l.z * .55 }; lab.position.set(l.x + o.x * .5, Y0 + HEX_H + .06, l.z + o.z * .5 + (Math.abs(l.z) < .1 ? 1.9 : 0)); lab.renderOrder = 2; dyn.add(lab); }
     // chalk rings (pool of 6) and the selection halo
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(chalkGeo, chalkMat); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 5; dyn.add(m); rings.push({ m, q: 0, r: 0, t0: -9, on: false }); }
     built = cmd.fight; for (const sq of cmd.squads) addUnit('sq' + sq.id, sq, true, cmd); for (const t of cmd.trains) addUnit('tr' + t.id, t, false, cmd);
   }
   // pip-stone: three carved sockets, filled for strength; an ochre band when braced
   function pipFace(g, w, h, str, max, brace, isSq, ally) { g.fillStyle = PAL.limestone; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(91,70,50,.65)'; g.lineWidth = 9; g.strokeRect(7, 7, w - 14, h - 14);
-    g.fillStyle = ally ? 'rgba(126,139,94,.8)' : isSq ? 'rgba(200,150,62,.55)' : 'rgba(79,95,107,.5)'; g.fillRect(14, 14, w - 28, 26); if (ally) engrave(g, ally, w / 2, 28, 26);
-    for (let i = 0; i < max; i++) { const x = w / 2 + (i - (max - 1) / 2) * 52, y = h * .62; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fillStyle = 'rgba(80,60,40,.25)'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(60,44,30,.85)'; g.stroke();
+    g.fillStyle = ally ? 'rgba(126,139,94,.8)' : isSq ? 'rgba(200,150,62,.55)' : 'rgba(79,95,107,.5)'; const sh = ally || brace ? 54 : 26; g.fillRect(14, 14, w - 28, sh); if (ally) engrave(g, ally, w / 2, 14 + sh / 2 + 2, 50);
+    for (let i = 0; i < max; i++) { const x = w / 2 + (i - (max - 1) / 2) * 52, y = h * .74; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fillStyle = 'rgba(80,60,40,.25)'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(60,44,30,.85)'; g.stroke();
       if (i < str) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = isSq ? PAL.loam : PAL.slate; g.fill(); g.beginPath(); g.arc(x - 4, y - 5, 4, 0, 7); g.fillStyle = 'rgba(255,248,230,.5)'; g.fill(); } }
-    if (brace) { engrave(g, '+1', w - 38, 28, 30, FONT_NUM, '700 '); g.strokeStyle = PAL.ochre; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); } }
+    if (brace) { engrave(g, '+1', w - 44, 42, 52, FONT_NUM, '700 '); g.strokeStyle = PAL.ochre; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); } }
   function addUnit(id, u0, isSq, cmd) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const o = { id, g, body, isSq, men: [], pos: null, anim: null, hk: null, sig: '', bra: 0, hop: -9, ally: !!u0.ally, in: null, entered: false, pop: null, wasBr: false, delay: u0.ally ? .95 + .3 * (entN++) : isSq ? .1 * (entN++ % 4) : .45 + .12 * (u0.id || 0) };
     const n = isSq ? 3 : 3;
