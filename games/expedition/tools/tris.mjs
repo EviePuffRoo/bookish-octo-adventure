@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import path from 'node:path';
+import { start } from '../../../studio/serve.mjs';
+const server = await start(path.resolve(import.meta.dirname, '..'));
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); const p = await b.newPage();
+await p.goto(`http://localhost:${server.address().port}/tools/preview.html?pf=house`); await p.waitForFunction('window.done');
+console.log(await p.evaluate(async () => { const m = await import('../src/prefabs.js'); const n = await import('../src/nature.js'); const o = {}; const cnt = g => { let t = 0, d = 0; g.traverse(x => { if (x.isMesh) { t += x.geometry.attributes.position.count / 3; d++; } }); return Math.round(t) + ' tris ' + d + ' draws'; };
+  for (const k of Object.keys(m.PREFABS)) o[k] = cnt(m.PREFABS[k]()); let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (const t of ['meadow', 'forest', 'rock', 'plain']) o['dress ' + t] = cnt(n.dress(t, r)); o.trees = cnt(n.trees(r)); return JSON.stringify(o, null, 1); }));
+await b.close(); server.close();

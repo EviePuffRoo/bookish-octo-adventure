@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED } from './style.js';
 const FONT_CARVED_R = FONT_CARVED;
 const FONT_NUM_R = FONT_NUM;
+import { kitMini } from './world.js';
+import { hamlet } from './prefabs.js';
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
 import { createBoard } from './board.js';
 import { createYard } from './yard.js';
@@ -105,10 +107,9 @@ export function createRegion(world, state) {
   });
   function buildCulture(k) {
     const g = new THREE.Group(); g.scale.setScalar(1.55);
-    if (k === 'river') { const water = new THREE.Mesh(new THREE.BoxGeometry(2.0, .06, .4), new THREE.MeshStandardMaterial({ color: '#5f7480', roughness: .25, metalness: .1 })); water.position.set(0, .03, -.02); g.add(water);
-      for (const [x, z, s2] of [[-.7, -.35, 1], [.25, -.5, .85], [.8, -.25, .95]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); } g.userData.water = water; }
-    else { for (const [x, z, s2] of [[-.55, -.15, 1.1], [.35, .1, .8], [.75, -.4, .95]]) { const m2 = new THREE.Mesh(new THREE.ConeGeometry(.55 * s2, .9 * s2, 5), M.stone); m2.position.set(x, .45 * s2, z); m2.rotation.y = x; g.add(m2); }
-      g.add(cyl(.2, .26, .9, M.wall, .1, .5, -.5, 8), cone(.27, .3, M.ochre, .1, 1.1, -.5, 8, 0), box(.5, .12, .4, M.wall, -.9, .06, .45)); }
+    if (k === 'river') { const water = new THREE.Mesh(new THREE.BoxGeometry(2.0, .06, .4), new THREE.MeshStandardMaterial({ color: '#5f7480', roughness: .25, metalness: .1 })); water.position.set(0, .03, -.02); g.add(water); }
+    else if (k === 'salt') g.add(cyl(1.25, 1.3, .05, SALT_WHITE, 0, .025, 0, 8));
+    g.add(kitMini(k));
     const sm = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 7, 6), new THREE.MeshBasicMaterial({ color: '#efe6d2', transparent: true, depthWrite: false, fog: false })); m.renderOrder = 5; g.add(m); sm.push(m); }
     g.userData.smoke = { sm, x: k === 'river' ? -.7 : .1, y: k === 'river' ? .85 : 1.3, z: k === 'river' ? -.35 : -.5 }; smokes.push(g.userData.smoke);
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
@@ -132,11 +133,7 @@ export function createRegion(world, state) {
   function mkStele(kind) { const g = new THREE.Group(), sl = bevBox(1.7, 2.5, .5, .06, M.limeBox); sl.position.y = 1.25; g.add(sl);
     const face = textPlane(256, 380, 1.5, 2.25, drawMark); face.userData.redraw(kind); face.position.set(0, 1.25, .27); g.add(face); g.userData.face = face; g.scale.setScalar(1.15); return g; }
   function mkHamlet(kind, tk) { const g = new THREE.Group();
-    for (const [x, z, s2] of [[-1.5, -.9, 1.1], [.2, -1.4, .95], [1.5, -.5, 1.0], [-.5, .1, .85]]) { const h = new THREE.Group(); h.position.set(x, 0, z); h.scale.setScalar(s2 * 1.25); h.add(cyl(.28, .3, .3, M.wall, 0, .15, 0, 8), cone(.4, .36, M.thatch, 0, .47, 0, 8, 0), box(.1, .18, .03, M.wood, 0, .1, .29)); g.add(h); }
-    if (kind === 'granary') for (let i = 0; i < 3; i++) g.add(box(1.5, .06, .32, M.ochre, 1.0, .03, .5 + i * .45)); // furrowed field
-    else if (kind === 'timberwright') for (let i = 0; i < 5; i++) g.add(cyl(.17, .17, 1.3, M.wood, -1.6 + (i % 3) * .36, .17 + Math.floor(i / 3) * .3, 1.0, 7)).rotation.z = Math.PI / 2;
-    else if (kind === 'smith') { for (let i = 0; i < 3; i++) g.add(box(.5, .3, .4, M.dark, -1.6 + i * .55, .15, 1.0)); g.add(box(.7, .12, .4, M.dark, -.8, .36, 1.0)); }
-    else for (let i = 0; i < 4; i++) g.add(box(.6, .4, .45, M.stone, -1.6 + (i % 2) * .7, .2 + Math.floor(i / 2) * .4, 1.0));
+    g.add(hamlet(kind));
     const sm = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.16, 7, 6), new THREE.MeshBasicMaterial({ color: '#efe6d2', transparent: true, depthWrite: false, fog: false })); m.renderOrder = 5; g.add(m); sm.push(m); }
     g.userData.smoke = { sm, x: -1.5, y: 1.4, z: -.9 }; smokes.push(g.userData.smoke);
     const fl = makeFlag(); fl.position.set(1.9, 0, -1.4); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;

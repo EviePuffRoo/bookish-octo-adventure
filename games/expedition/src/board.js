@@ -2,7 +2,8 @@
 // Drawing only: reads state.command, never mutates it. main.js turns picks into actions.
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
-import { textPlane, carve, engrave, stoneLabel, bevBox, M, box, cyl, cone, shadowed, easeInOut, easeOut, easeOutBack } from './world.js';
+import { textPlane, carve, engrave, stoneLabel, bevBox, M, box, cyl, cone, shadowed, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
+const mkRanger = _ally => { const m = makeVillager('ranger'); m.userData.hit.visible = false; m.userData.pn = new THREE.Group(); return m; }; // squads are Quaternius rangers (green for friends, ruddy for the caravan)
 import { sfx } from './sound.js';
 import { roadLine, squadMoves, CMD_TURNS, key } from './state.js';
 
@@ -108,7 +109,7 @@ export function createBoard(kit) {
   function addUnit(id, u0, isSq, cmd) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const o = { id, g, body, isSq, men: [], pos: null, anim: null, hk: null, sig: '', bra: 0, hop: -9, ally: !!u0.ally, in: null, entered: false, pop: null, wasBr: false, delay: u0.ally ? .95 + .3 * (entN++) : isSq ? .1 * (entN++ % 4) : .45 + .12 * (u0.id || 0) };
     const n = isSq ? 3 : 3;
-    for (let i = 0; i < n; i++) { const m = isSq ? mkSpear(u0.ally ? '#6f7d52' : isSq ? '#8f6a46' : '#777') : mkMule(); const off = isSq ? [[0, 0], [1.0, .5], [-1.0, .5]][i] : [[0, 0], [.2, -1.9], [-.2, 1.9]][i]; m.position.set(off[0], 0, off[1]); m.scale.setScalar(isSq ? 3.0 : 2.2); m.userData.ph = i * 1.3; body.add(m); o.men.push(m); }
+    for (let i = 0; i < n; i++) { const m = isSq ? mkRanger(u0.ally) : mkMule(); const off = isSq ? [[0, 0], [1.0, .5], [-1.0, .5]][i] : [[0, 0], [.2, -1.9], [-.2, 1.9]][i]; m.position.set(off[0], 0, off[1]); m.scale.setScalar(isSq ? 3.0 : 2.2); m.userData.ph = i * 1.3; body.add(m); o.men.push(m); }
     if (isSq) { const sh = new THREE.Group(); sh.add(cyl(.46, .46, .07, shieldMat, 0, 0, 0, 14), cyl(.5, .5, .04, shieldRim, 0, -.03, 0, 14), cyl(.1, .1, .1, shieldRim, 0, .06, 0, 8)); sh.rotation.x = Math.PI / 2; sh.position.set(0, .95, 1.0); sh.scale.setScalar(.001); body.add(sh); o.shield = sh;
       const halo = new THREE.Mesh(haloGeo, haloMat.clone()); if (u0.ally) halo.material.color.set(PAL.lichen); halo.rotation.x = -Math.PI / 2; halo.position.y = .05; halo.renderOrder = 6; g.add(halo); o.halo = halo; }
     const ps = new THREE.Group(), stone = bevBox(1.7, .5, .9, .07, capMat); stone.position.y = .25; const face = textPlane(192, 128, 1.55, 1.0, (gg, w, h, str, max, brace) => pipFace(gg, w, h, str, max, brace, isSq, u0.name)); face.rotation.x = -Math.PI / 2 + .6; face.position.set(0, .56, .03); ps.add(stone, face); ps.position.set(0, 0, isSq ? 2.2 : 2.6); ps.scale.setScalar(1.8); g.add(ps); o.face = face; o.ps = ps;

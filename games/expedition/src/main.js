@@ -21,6 +21,9 @@ const canvas = document.getElementById('c');
 const VW = () => canvas.clientWidth || innerWidth, VH = () => canvas.clientHeight || innerHeight;
 const PX = e => e.clientX - canvas.getBoundingClientRect().left, PY = e => e.clientY - canvas.getBoundingClientRect().top;
 await Promise.all(["40px 'IM Fell English SC'", "40px Alegreya", "700 40px Alegreya"].map(f => document.fonts.load(f)));
+import { loadModels } from './models.js';
+import { loadCharacters } from './characters.js';
+await Promise.all([loadModels(), loadCharacters()]);
 let state = null;
 try { state = deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) {}
 state = state || newState();
@@ -337,7 +340,7 @@ function drawerTap(e) {
 }
 const vitRig = () => { const a = VW() / VH(), t = Math.tan(camera.fov * Math.PI / 360); return { x: vit.CASE.x, y: -world.PH + 4.3, z: vit.CASE.z + .6, pitch: 22, dist: (VIT.w / 2 + .35) / (t * Math.min(a, 1)) }; };
 const arrowV = new THREE.Vector3(), arrowPos = () => arrowV;
-function startVisit(k) { visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
+function startVisit(k) { world.signKick(k, clock); visit = k; selected = null; world.pegs.clear(); cultureSel = null; refreshCargo(); sfx.select(); }
 function openHall() {
   if (hallOpen || foldP < 1 || foldTo !== 1 || visit || vitOpen || drOpen || bp || ledger || state.command || cmdU > .02 || disDir || !state.syndicate.members.length) return;
   hallOpen = true; region.select(null, clock); selected = null; hallT0 = clock; sfx.page();
