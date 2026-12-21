@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P9 M3 built (recorded CC0 sounds). Next: /pitch for P9 M4 new-player guidance (human picks).
+Status: P9 M4 pitched (guidance: Founding Book + Chalk Marks). Next: /style for the book, chalk and pennant.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -50,6 +50,7 @@ the one they need.
 - **relics** (P5): Expeditions + dig shards. Provisioned carts explore beyond the region; digs and expeditions yield shards; 3 shards make a relic (a look); dust stops bad luck. → `systems/relics.md`
 - **layers** (P6): Strata Drawers. An under-map drawer per settlement (ore, Smith charter), then a flooded sea ring with harbours and the Isle folk. → `systems/layers.md`
 - **syndicates** (P7): Great Works + Grand Exhibition. Simulated members play the real rules beside you (offline); build staged Great Works together; rival syndicates compete in hour-long seasons. → `systems/syndicates.md`
+- **guidance** (P9 M4): Founding Book + Chalk Marks. A pop-up storybook on the rim with three wax-seal goals per chapter (each with a why), closed by a clasp; chalk rings and arrows mark the current seal's target, one carved hint on first tap, a goal pennant on the Hall. → `systems/guidance.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
 - **Medium: a storybook village on a museum plinth**.
