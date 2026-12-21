@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: /style draft for P9 M2 (storybook village, Quaternius models) awaiting human approval.
+Status: Look & UI styled (storybook village, approved 2026-12-21). Building P9 M2.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
