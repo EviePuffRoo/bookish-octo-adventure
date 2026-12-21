@@ -43,7 +43,11 @@ export function createMerger(root, { warm = 3, settle = 350, trim = .45, exclude
     frames++; if (frames === 1) { collect(); lastCollect = performance.now(); }
     root.updateWorldMatrix(true, false); inv.copy(root.matrixWorld).invert();
     const release = new Set(), merging = new Map();
+    const redo = new Map();
     for (const [o, c] of cands) {
+      // short-lived things (flying goods, build cards) leave the scene for good: forget them, or they pile up here and get baked in as ghosts
+      let top = o; while (top && top !== root) top = top.parent;
+      if (!top) { o.layers.set(0); const g = c.state === 'merged' && groups.get(c.key); if (g) { g.members.delete(o); redo.set(c.key, true); } cands.delete(o); continue; }
       const vis = chainVisible(o, root), s = sig(o), now = performance.now(); if (c.since === undefined) c.since = now; rel.multiplyMatrices(inv, o.matrixWorld);
       if (c.state === 'never') { // animated: drawn on its own. It is given another chance once it has held still for 3s (a fold moves whole views, which must not retire things for good)
         if (c.m === null || s !== c.sig || !same(c.m, rel.elements)) { c.m = rel.elements.slice(); c.sig = s; c.last = now; } else if (now - (c.last || 0) > 3000) { c.state = 'watch'; c.changes = 0; c.stable = 0; c.since = now; c.vis = vis; }
@@ -55,7 +59,6 @@ export function createMerger(root, { warm = 3, settle = 350, trim = .45, exclude
       if (frames > warm && c.state === 'watch' && c.stable >= 2 && now - c.since > settle && vis && started) { const k = keyOf(o); (merging.get(k) || merging.set(k, []).get(k)).push(o); }
     }
     if (frames > warm) started = true;
-    const redo = new Map();
     for (const o of release) { const c = cands.get(o), k = c.key; o.layers.set(0); if (c.moved) { c.moved = false; if (performance.now() - (c.last || -1e9) > 800) c.changes = (c.changes || 0) + 1; c.last = performance.now(); } c.state = c.changes > 6 ? 'never' : 'watch'; c.m = null; c.stable = 0; c.since = performance.now(); const g = groups.get(k); if (g) { g.members.delete(o); redo.set(k, true); } }
     for (const k of redo.keys()) { const g = groups.get(k); build(k, g ? [...g.members] : []); }
     for (const [k, list] of merging) { const g = groups.get(k); build(k, g ? [...g.members, ...list] : list); }
