@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { newState, step, hexAt, canBuild, canAfford, canClear, canRaze, canUpgrade, costOk, BUILDINGS, HALL, COSTS, adjPct,
   canWear, wornId, inReach, canCarve, CULTURES, CARGOS, CART_CAP, WAYSTATION, MAX_CARTS, cargoAvail, idleCart, canShip, canWaystation, payRes, payFor, ORDER_BONUS, priceOf, CHARTERS, GOODS_CAP, CARVE_T, RECARVE_T, CHARTER_BONUS, serialize, deserialize, CLEAR_T, CLEAR_PAY, key, isMature, canFold, matureNeeds, canFound, foundOk, FOUND, foundedCount, MAX_FOUNDED, settlementOf, isClaimed, canRoad, roadOk, isBuilt, ROAD_COST, RESEED_T, onAnyRoad, STANCES, STANCE_LIVE, STANCE_REFORM_T, PERKS, stanceOf, canStance, squadMoves, maxFounded, maxCarts, UPGRADES, upgradeList, canBuyUp, STEAL, unitValue, BP_EVERY, cargoRes, provPlan, canSetOut, expLeg, TIER_NAMES, RELICS, BEARINGS, EXP_GOODS, MAX_LEGS, LEG_T, DIG_STONE, DIG_T, canDig, buyOk, BUY_COST, canHarbour, harbourAt, harbourOk, HARBOUR, MAX_HARBOURS, shipCap, SHIP_T, isCoastal, canSail, sailBlock, canFish, fisheryAt, fisheryOk, FISHERY, PEARLS_PER_BP, isleCulture, fisherySites, playerNeed, memberNeed, canGift, parcelOf, GIFT_T } from './state.js';
-import { initAudio, sfx, setMuted, setSurf } from './sound.js';
+import { initAudio, sfx, setMuted, setBeds } from './sound.js';
 import { createSyndicate } from './syndicate.js';
 import { createHall, HALLV, giveCargo, pageX, pageZ, pagePitch } from './hall.js';
 import { createWorld, pixelToHex, hexPos, easeInOut, costText, PAGE, LEDGER_POS, SUNDIAL_POS, BELL_POS, PLINTH, CENTER_Z, BP, RACK_POS } from './world.js';
@@ -537,7 +537,7 @@ function frame(now) {
     const nb = (state.blocks || []).length; if (nb > (cvSeen.nb || 0) && foldP > .9) sfx.logdrop(); cvSeen.nb = nb; }
   if (state.sea && state.sea.on && !seaSeen) { seaSeen = true; sfx.flood(); world.floater('THE GALLERY FLOODS', new THREE.Vector3(0, 1.5, PLINTH.z1 - 1.4), clock, undefined, true); if (inRegion()) seaPull = rcam.dist * 1.6; else fitRegion(); }
   { const pn = state.sea ? state.sea.pearls || 0 : 0; if (pn > pearlsSeen && foldP > .9) { const L = state.sea.last, sh = L && state.sea.ships.find(x => x.id === L.id), q = sh && region.sea.quayPos(sh.q, sh.r); sfx.coin(); if (q) region.sayXZ('+' + (pn - pearlsSeen) + ' PEARLS', q.x, q.z, clock, 3.2); } pearlsSeen = pn; }
-  setSurf(!!(state.sea && state.sea.on) && foldP > .9 && inRegion());
+  setBeds(drOpen, !!(state.sea && state.sea.on), foldP > .9 && inRegion());
   if (seaPull) { rcam.dist += (seaPull - rcam.dist) * Math.min(1, dt * 1.6); rcam.max = Math.max(rcam.max, seaPull * 1.5); if (Math.abs(seaPull - rcam.dist) < .1) { rcam.min = Math.min(rcam.min, rcam.dist * .3); seaPull = null; } }
   if (!introRip && clock > .6) { introRip = true; world.ripple(clock); sfx.gust(); }
   if (clock > nextGust && !state.paused) { nextGust = clock + 6 + Math.random() * 4; world.ripple(clock); sfx.gust(); }

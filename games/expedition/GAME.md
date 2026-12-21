@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P9 M2b built (re-skin finished, closer camera; draw budget missed, see Change Requests). Next: P9 M3 sound.
+Status: P9 M3 built (recorded CC0 sounds). Next: /pitch for P9 M4 new-player guidance (human picks).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -171,7 +171,7 @@ the one they need.
   - [x] M1 playability: taps land where touched on a real Android phone (canvas is 100vh but input and camera use innerHeight; size and map from the canvas's real rect, use dvh, handle URL-bar resize); a minimum text size readable at arm's length on a phone; no overlapping tap targets or option boxes anywhere.
   - [x] M2 art direction (after /style): real CC0 3D models with detail, fantasy and whimsy.
   - [x] M2b finish the re-skin: waystation, carts, cargo, refinery, balance and candle, sea, under-map, hall pages and board scenery as kit models; birds, banner flutter, building signboards; wire wave, cheer and carry clips; fix the squeezed BREAD and ORE drums; friendly and enemy squads clearly different in colour; a closer default settlement camera that shows model detail (human-approved); performance pass to the Tech budget: low-detail models and character LOD, merged draw calls, shadow casters trimmed.
-  - [ ] M3 sound: recorded CC0 samples replace the synthesised voices.
+  - [x] M3 sound: recorded CC0 samples replace the synthesised voices.
   - [ ] M4 new-player guidance (after /pitch): what you do, why, how, and the goal.
 
 ## Open Questions  (only the human resolves)
@@ -349,3 +349,4 @@ the one they need.
 - [builder] P9 M2b: re-skin finished (waystation, carts, cargo, refinery, balance/candle stand, sea, under-map, hall works, board scenery, birds, banner flutter, signboards, wave/cheer/carry clips, even drums, closer camera CLOSE .85 pitch 63, green ally vs cream/gold foe rangers). Draw calls / triangles (before → after, phone): visit 597/713k → ~210/530k; settlement 859/952k → ~265-320/560k; region 717/888k → ~290-315/640k; board 990/1256k → ~350-380/860-910k; sea 1082/1132k → ~510/1315k; harbour ~570/1380k; under 506/690k → ~260. Auto static-merge (src/merge.js) + char LOD + one kit material.
 - [builder] P9 M2b: ≤150 draw calls NOT reached (settlement ~265-320, board ~350, sea ~500+); sea and board still cost 1.3M/0.9M tris (kit trees, stone ruins, sea tiles) → proposal: instance the sea hexes and decimate kit trees/ruins harder, or relax the budget to ≤350 calls on phone.
 - [builder] P9 M2b: the Quaternius pack has no wave/cheer/carry clips → substitutes used (Idle_Talking_Loop = wave, Dance_Loop = cheer, PickUp_Table + Walk_Formal_Loop = carry); the bird is approximated from kit pieces; the kit wagon is fixed-colour so the drift tint on carts is gone; Hall III wing/tower composition is cluttered → proposal: re-pose those pieces; ally/foe rangers are only emissive-tinted (base ranger sheet is dark brown), unverified on a fresh board screenshot.
+- [builder] P9 M3: every sound event now plays CC0 recordings (84 mono OGG files, 1.3 MB, fetched after first paint, decoded on the first touch; the synth voices remain as fallback per event while samples load or if one fails). Substitutions and gaps, none heard by a human yet: no church or hand-bell recording was found, so bells come from "Bell dings/chimes" and are pitched down for the dusk, horn and flood notes; there is no horn recording, so the horn and salt camp are a low bell plus cloth; "sail", "dust" and "regrow" use cloth rustling, crowd murmur is the shouting ambience low-passed to 900 Hz (may still read as a hiss, tune BEDS.crowd in sound.js), footsteps are one sand/stone set. Ambient beds: birds + wind on land (birds hush at dusk), surf in the sea region, drips underground, a faint murmur in the region view. Mute still silences everything and is saved. Safari lacks OGG so it falls back to synth. -> listen on the phone and redirect levels (BEDS and per-recipe gains in src/sound.js).

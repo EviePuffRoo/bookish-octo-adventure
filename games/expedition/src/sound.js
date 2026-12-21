@@ -1,5 +1,56 @@
-// Synthesised sound (WebAudio), no asset files. Starts on the first touch. Quiet by design.
-let muted = false, ctx = null, master = null, windGain = null, noiseBuf = null, surfGain = null, surfWant = 0;
+// Sound: recorded CC0 samples (assets/sound, see assets/CREDITS.md) over WebAudio. Starts on the first touch; samples
+// are fetched lazily after first paint. The old synthesised voices below stay as the fallback for any sample that fails to load.
+let muted = false, ctx = null, master = null, windGain = null, noiseBuf = null, surfGain = null;
+const SND = 'assets/sound/';
+const BANKS = { wood: 4, timber: 4, thud: 4, stone: 4, rock: 4, coin: 4, gem: 4, clang: 4, hammer: 4, chain: 3, lock: 3, break: 3, book: 4, page: 3, squeak: 2, bell: 4, door: 1, sack: 1, anvil: 1, fall: 1, splash: 3, step: 4, cloth: 4, hoof: 3, creak: 2, wave: 1 };
+const BEDS = { birds: .34, wind: .26, surf: .4, drip: .45, crowd: .12 }; // sample bed levels
+const raw = {}, buf = {}, bedNode = {}, last = {};
+let fetchStarted = false, view = { under: false, sea: false, region: false }, dusk = false, gust = 0, bedKey = '';
+
+function names() { const n = []; for (const b in BANKS) for (let i = 1; i <= BANKS[b]; i++) n.push(b + i); return n; }
+async function fetchAll() {
+  if (fetchStarted) return; fetchStarted = true;
+  const order = [...Object.keys(BEDS).slice(0, 2).map(k => 'bed_' + k), ...names(), ...Object.keys(BEDS).slice(2).map(k => 'bed_' + k)];
+  let i = 0;
+  const worker = async () => { while (i < order.length) { const n = order[i++]; try { const r = await fetch(SND + n + '.ogg'); if (!r.ok) throw 0; raw[n] = await r.arrayBuffer(); decodeRaw(); } catch (e) { /* synth fallback */ } } };
+  await Promise.all([worker(), worker(), worker()]);
+}
+function decodeRaw() {
+  if (!ctx) return;
+  for (const n of Object.keys(raw)) { const ab = raw[n]; delete raw[n];
+    ctx.decodeAudioData(ab).then(b => { const m = /^(.*?)(\d+)$/.exec(n); if (n.startsWith('bed_')) { buf[n] = b; applyBeds(); } else (buf[m[1]] || (buf[m[1]] = []))[m[2] - 1] = b; }).catch(() => {}); }
+}
+// schedule the download once the first frame has painted
+(window.requestIdleCallback || (f => setTimeout(f, 1200)))(() => setTimeout(fetchAll, 600));
+
+let miss = false;
+function P(b, vol = 1, rate = 1, when = 0, v, rv = .05) {
+  const l = buf[b]; if (!ctx || !l || !l.length) { miss = true; return; }
+  let i = v !== undefined && l[v] ? v : Math.floor(Math.random() * l.length);
+  if (v === undefined && l.length > 1) { if (i === last[b]) i = (i + 1) % l.length; last[b] = i; }
+  if (!l[i]) { miss = true; return; }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = l[i]; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * rv);
+  g.gain.value = vol * (1 - Math.random() * .15); s.connect(g); g.connect(master); s.start(ctx.currentTime + when);
+}
+const arp = (b, rs, vol, step, when = 0, v = 0) => rs.forEach((r, i) => P(b, vol, r, when + i * step, v, .005));
+const CH = [1, 1.26, 1.5, 2];
+
+function startBed(k) {
+  const b = buf['bed_' + k]; if (!b || bedNode[k] || !ctx) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(master); s.start(0, Math.random() * b.duration * .9); bedNode[k] = g;
+}
+function applyBeds() {
+  if (!ctx) return; const t = ctx.currentTime, v = view;
+  const want = { birds: v.under || dusk ? 0 : v.sea ? .35 : 1, wind: v.under ? .2 : dusk ? .5 : 1, surf: v.sea && v.region ? 1 : 0, drip: v.under ? 1 : 0, crowd: v.region && !v.under && !dusk ? 1 : 0 };
+  const gw = 1 + gust * 1.6;
+  for (const k in BEDS) { startBed(k); if (bedNode[k]) bedNode[k].gain.setTargetAtTime(want[k] * BEDS[k] * (k === 'wind' ? gw : 1), t, k === 'wind' && gust ? .5 : 1.1); }
+  if (windGain) windGain.gain.setTargetAtTime(bedNode.wind ? 0 : .05 * want.wind * (1 + gust * 2.2) * (v.under ? 0 : 1), t, .6);
+  if (surfGain) surfGain.gain.setTargetAtTime(bedNode.surf ? 0 : want.surf * .05, t, .8);
+}
+// which ambient bed is wanted: called every frame, cheap when nothing changed
+export function setBeds(under, sea, region) {
+  const k = (under ? 1 : 0) + '' + (sea ? 1 : 0) + (region ? 1 : 0); if (k === bedKey) return; bedKey = k; view = { under: !!under, sea: !!sea, region: !!region }; applyBeds();
+}
 
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -8,14 +59,14 @@ export function initAudio() {
     ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // low, slow wind bed
+    // synth beds (fallback while the recorded beds load or if they fail): low wind, and surf that swells once the sea rises
     const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 140; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
     windGain = ctx.createGain(); windGain.gain.value = 0.05; src.connect(f); f.connect(windGain); windGain.connect(master); src.start();
-    // surf: slow swells of filtered noise, silent until the sea rises
-    const s2 = ctx.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true; s2.playbackRate.value = .7; const f2 = ctx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 700; const l2 = ctx.createOscillator(), lg2 = ctx.createGain(); l2.frequency.value = .09; lg2.gain.value = .03; surfGain = ctx.createGain(); surfGain.gain.value = surfWant; l2.connect(lg2); lg2.connect(surfGain.gain); s2.connect(f2); f2.connect(surfGain); surfGain.connect(master); s2.start(); l2.start();
-  } catch (e) { ctx = null; }
+    const s2 = ctx.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true; s2.playbackRate.value = .7; const f2 = ctx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 700; const l2 = ctx.createOscillator(), lg2 = ctx.createGain(); l2.frequency.value = .09; lg2.gain.value = .03; surfGain = ctx.createGain(); surfGain.gain.value = 0; l2.connect(lg2); lg2.connect(surfGain.gain); s2.connect(f2); f2.connect(surfGain); surfGain.connect(master); s2.start(); l2.start();
+  } catch (e) { ctx = null; return; }
+  fetchAll(); decodeRaw(); applyBeds();
 }
 
 function tone(freq, dur, type = 'sine', vol = 0.2, when = 0, slideTo = null) {
@@ -32,12 +83,11 @@ function noise(dur, freq, q, vol, when = 0, type = 'bandpass') {
   s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
 
-export function setSurf(v) { surfWant = v ? .05 : 0; if (surfGain) surfGain.gain.setTargetAtTime(surfWant, ctx.currentTime, .8); }
 export function setMuted(m, instant = false) {
   muted = m; if (!ctx) return;
   master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, instant ? .01 : m ? .35 : .04);
 }
-export const sfx = {
+const synth = {
   ring() { [[880, 1.6, .2], [1318, 1.2, .1], [2217, .8, .05]].forEach(([f, d, v]) => tone(f, d, 'sine', v)); noise(.04, 3500, 2, .1); },
   muffle() { tone(220, .25, 'triangle', .14, 0, 150); noise(.12, 600, .8, .08); },
   select() { tone(520, .12, 'sine', .12, 0, 400); },
@@ -53,9 +103,9 @@ export const sfx = {
   raze() { noise(.35, 500, .6, .25); tone(90, .3, 'triangle', .25, 0, 50); },
   upgrade() { [262, 330, 392, 523].forEach((f, i) => tone(f, .7, 'sine', .14, i * .11)); tone(65, 1, 'triangle', .2); },
   regrow() { tone(392, .5, 'sine', .06, 0, 440); noise(.4, 2600, .6, .04); },
-  dusk() { tone(440, 1.1, 'sine', .1, 0, 220); tone(330, 1.2, 'sine', .07, .1, 165); if (windGain) windGain.gain.setTargetAtTime(0.015, ctx.currentTime, .3); },
-  dawn() { tone(262, 1, 'sine', .1, 0, 523); tone(392, 1, 'sine', .07, .1, 784); if (windGain) windGain.gain.setTargetAtTime(0.05, ctx.currentTime, .3); },
-  gust() { if (!ctx) return; const t = ctx.currentTime; windGain.gain.cancelScheduledValues(t); windGain.gain.setTargetAtTime(0.16, t, .6); windGain.gain.setTargetAtTime(0.05, t + 2.2, .9); },
+  dusk() { tone(440, 1.1, 'sine', .1, 0, 220); tone(330, 1.2, 'sine', .07, .1, 165); },
+  dawn() { tone(262, 1, 'sine', .1, 0, 523); tone(392, 1, 'sine', .07, .1, 784); },
+  gust() { },
   grind() { noise(1.1, 260, .7, .22); noise(.9, 900, 1.2, .08, .1); tone(70, 1, 'triangle', .2, 0, 48); },
   chisel() { noise(.03, 3800, 3, .09); tone(1500, .05, 'sine', .05, 0, 1100); },
   cartgo() { noise(.25, 300, .8, .12); tone(180, .2, 'triangle', .12, .05, 140); tone(150, .12, 'triangle', .08, .35); },
@@ -131,4 +181,92 @@ export const sfx = {
   dock() { tone(100, .16, 'triangle', .26, 0, 60); noise(.12, 600, .8, .16); tone(1175, .9, 'sine', .06, .12); tone(1760, .6, 'sine', .03, .14); },
   fish() { tone(520, .1, 'sine', .07, 0, 820); noise(.12, 2000, .7, .06, .02); },
   pip() { tone(700, .08, 'sine', .06, 0, 520); },
+};
+
+// Recorded voices. Each recipe layers banked samples with a little pitch/volume jitter; a recipe that finds a bank missing
+// falls through to the synthesised voice of the same name. Tonal layers pin variant 0 so chords stay in tune.
+const R = {
+  ring() { P('bell', .7, 1, 0, 0); P('bell', .22, 2, .02, 0); },
+  muffle() { P('cloth', .7, .7); P('wood', .35, .6, .02); },
+  select() { P('wood', .3, 1.5); },
+  crouch() { P('step', .5, .9); },
+  deny() { P('wood', .4, .6); P('lock', .3, .8, .03); },
+  gather(res) { if (res === 'timber') { P('timber', .8, 1); P('hammer', .25, 1.3, .06); } else if (res === 'stone') { P('stone', .8, 1); P('rock', .25, 1.4, .02); } else { P('cloth', .55, 1.4); P('step', .2, 1.2, .08); } },
+  land() { P('gem', .3, 1.7); },
+  build() { P('hammer', .8, 1); P('hammer', .7, .9, .22); P('thud', .6, .85, .45); arp('gem', [1.26, 1.5], .35, .12, .6); },
+  raze() { P('break', .8, 1); P('rock', .4, .8, .1); },
+  upgrade() { P('thud', .5, .8); arp('bell', [1, 1.26, 1.5, 2], .38, .12, .05); },
+  regrow() { P('cloth', .45, 1.3); P('gem', .25, 1.4, .1); },
+  dusk() { P('bell', .3, .6, 0, 1); P('bell', .15, .75, .12, 1); },
+  dawn() { P('bell', .3, 1.2, 0, 1); P('gem', .2, 1.5, .15, 1); },
+  grind() { P('door', .8, .75); P('rock', .4, .7, .1); },
+  chisel() { P('stone', .55, 1.5); P('hammer', .15, 1.8); },
+  cartgo() { P('squeak', .5, 1); P('thud', .3, 1.1, .05); P('hoof', .4, 1, .3); },
+  coin() { P('coin', .8, 1); P('coin', .4, 1.2, .08); },
+  order() { P('bell', .45, 1.3, 0, 2); P('page', .3, 1, .05); },
+  filled() { arp('gem', CH, .55, .1); P('coin', .4, 1, .3); },
+  lapse() { P('bell', .25, .6, 0, 2); P('cloth', .3, .7, .05); },
+  stage() { P('thud', .7, .9); arp('gem', [1, 1.26, 1.5], .4, .09, .25); },
+  sink() { P('thud', .55, .7); P('rock', .3, .8, .05); },
+  made() { P('hammer', .45, 1.1); },
+  foldOut() { P('door', .9, .55); P('rock', .5, .6, .3); P('thud', 1, .6, 2.15); arp('bell', [.8, 1, 1.2, 1.5], .22, .08, 2.25); },
+  foldIn() { P('door', .8, .7); P('rock', .4, .7, .2); P('thud', .8, .6, 1.2); },
+  dust() { P('cloth', .6, .6); P('cloth', .4, .5, .12); },
+  found() { P('thud', .8, .9); P('hammer', .6, 1, .1); arp('gem', [1, 1.26, 1.5], .4, .1, .25); },
+  road() { P('rock', .7, 1); P('rock', .5, .85, .18); P('timber', .3, .8, .08); },
+  lift() { P('squeak', .4, 1.1); P('rock', .5, .9, .05); },
+  tablet() { P('rock', .55, .8); P('book', .3, .8, .05); },
+  stone() { P('rock', .8, .75); P('stone', .35, 1.2, .2); },
+  trickle() { P('coin', .22, 1.9); },
+  dial() { P('wood', .35, 1.6); P('clang', .15, 2, .02); },
+  crate(tier = 0) { P('thud', .5, 1.1); P('wood', .4, .9, .1); arp('gem', CH.slice(0, 2 + tier), .35, .09, .35); },
+  wear(tier = 0) { if (tier < 0) { P('cloth', .5, .7); P('wood', .25, .7, .05); return; } P('cloth', .6, 1.1); arp('gem', CH.slice(0, 2 + tier), .4, .08, .1); if (tier >= 2) P('gem', .25, 3, .3, 0); },
+  vtab() { P('bell', .3, 1.6, 0, 3); P('gem', .3, 2, .03, 0); },
+  flood() { P('wave', .9, .6); P('wave', .6, .8, .5); P('splash', .5, .7, .4); arp('bell', [.6, .75, .9], .18, .2, 1.1); },
+  harbour() { P('hammer', .7, .9); P('hammer', .6, .85, .22); P('bell', .35, 1.4, .55, 1); },
+  bell() { P('bell', .9, .85, 0, 2); P('bell', .3, .5, .02, 2); },
+  face(k) { ({ trade: () => { P('coin', .5, 1.4); }, teach: () => { P('book', .6, 1.1); P('page', .3, 1, .1); },
+    spy: () => { P('creak', .45, 1.2); P('cloth', .3, .8, .05); }, patron: () => { arp('gem', [1, 1.26, 1.5], .35, .07, 0); },
+    garrison: () => { P('clang', .5, .8); P('thud', .3, 1, .02); } }[k] || (() => {}))(); },
+  grind2() { P('door', .7, .85); P('rock', .3, .7, .1); },
+  settle(k) { P('thud', .9, .7); P('rock', .4, .8, .02); sfx.face(k); arp('gem', [1, 1.33], .3, .1, .15); },
+  saltCamp() { P('bell', .5, .55, 0, 3); P('cloth', .6, .9, .1); P('hoof', .3, .9, .4); },
+  saltClaim() { P('cloth', .7, 1.2); P('thud', .5, 1, .06); },
+  horn() { P('bell', .45, .5, 0, 3); P('cloth', .3, .8, .02); },
+  hoof() { P('hoof', .6, 1); },
+  clash() { P('clang', .8, .9); P('clang', .6, 1.1, .16); P('thud', .5, .8, .05); },
+  held() { P('clang', .4, 1.1); arp('bell', [1, 1.26, 1.5, 2], .3, .1, .12); },
+  broke() { P('break', .7, 1); P('bell', .3, .55, .15, 2); },
+  logdrop() { P('thud', 1, .75); P('thud', .6, 1, .22); P('timber', .4, .8, .22); },
+  traders() { P('coin', .5, 1.2); P('gem', .3, 1.7, .1, 0); P('cloth', .3, 1.2, .05); },
+  page() { P('page', .7, 1); },
+  slabUp() { P('door', .9, .7); P('thud', .8, .7, 1.0); },
+  slabDown() { P('door', .75, .85); },
+  offer() { P('bell', .4, .7, 0, 2); P('gem', .3, 1.5, .25, 0); },
+  drop() { P('thud', .6, 1.1); },
+  ally() { arp('gem', [1, 1.26, 1.5], .4, .08, .05); P('wood', .3, .9); },
+  step() { P('step', .7, 1); },
+  shield() { P('clang', .5, 1.3); P('wood', .4, 1.1, .02); },
+  knock(hard = 1) { P('wood', .7 * hard, .7); P('rock', .4 * hard, 1, .02); },
+  rout() { P('cloth', .5, 1.3); P('bell', .25, .6, .08, 2); },
+  drawer() { P('door', .75, .8); P('squeak', .4, .9, .1); },
+  drawerThud() { P('thud', .85, .9); },
+  pick() { P('clang', .45, 1.6); P('stone', .55, 1.1, .01); },
+  ride() { P('creak', .6, 1); P('chain', .5, .9, .1); },
+  reveal(k) { P('rock', .6, .8); const r = k === 'vein' ? [1.5, 1.9, 2.5] : k === 'cavern' ? [.8, 1, 1.26] : k === 'seep' ? [1.5, 1.2] : [1, 1.26]; arp(k === 'cavern' ? 'bell' : 'gem', r, k === 'cavern' ? .25 : .4, .09, .12, 0); if (k === 'seep') P('splash', .4, 1.3, .1); },
+  oreClink() { P('clang', .3, 2.2); P('gem', .35, 2, .02, 0); },
+  mushPop() { P('wood', .35, 2.1); P('splash', .2, 1.8, .03); },
+  sail() { P('cloth', .7, 1); P('creak', .45, .9, .1); },
+  splash() { P('splash', .8, 1); P('wave', .25, 1.1, .05); },
+  dock() { P('thud', .6, 1); P('wood', .4, .8, .05); P('bell', .3, 1.4, .12, 1); },
+  fish() { P('splash', .55, 1.7); },
+  pip() { P('gem', .3, 2, 0, 0); },
+};
+// dusk, dawn and gust also move the ambient beds, whether or not their samples loaded
+const BED_EVENTS = { dusk() { dusk = true; applyBeds(); }, dawn() { dusk = false; applyBeds(); }, gust() { if (!ctx) return; gust = 1; applyBeds(); setTimeout(() => { gust = 0; applyBeds(); }, 2200); } };
+export const sfx = {};
+for (const k of Object.keys(synth)) sfx[k] = (...a) => {
+  if (!ctx) return; if (BED_EVENTS[k]) BED_EVENTS[k]();
+  miss = false; if (R[k]) { R[k](...a); if (!miss) return; }
+  synth[k](...a);
 };
