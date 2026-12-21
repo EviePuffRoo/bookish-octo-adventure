@@ -30,7 +30,9 @@ export function save() {
 }
 
 // Extra playtest frames (studio/shot.mjs runs this after 5-tap): fold to the region.
-export async function extra(page, shot, motion = async () => {}) {
+export async function extra(page, shot0, motion = async () => {}) {
+  // P9 M2b: every frame also prints the renderer's draw calls and triangles for that view (PERF lines; shadow pass included)
+  const shot = async n => { await shot0(n); const i = await page.evaluate(() => { const r = window.__game.world.renderer.info.render; return [r.calls, r.triangles]; }); console.log(`PERF ${n} calls=${i[0]} tris=${Math.round(i[1] / 1000)}k`); };
   // P4a: start a stance Reform on the river (Patron -> Trade) so a frame shows the Reform ring.
   await page.evaluate(() => window.__game.act({ type: 'stance', cid: 'river', to: 'trade' }));
   await page.waitForTimeout(1500); await shot('5b-stance');

@@ -30,7 +30,7 @@ for name, tex in [('Male_Peasant', 'T_Peasant_BaseColor.png'), ('Female_Peasant'
 
 # animations only
 f = open(ual, 'rb').read(); l = struct.unpack('<I', f[12:16])[0]; j = json.loads(f[20:20 + l]); bin0 = f[20 + l + 8:]
-KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Interact', 'Dance_Loop', 'Idle_Talking_Loop', 'PickUp_Table', 'Sword_Idle', 'Sword_Attack', 'Hit_Chest', 'Death01', 'Push_Loop']
+KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Interact', 'Dance_Loop', 'Idle_Talking_Loop', 'PickUp_Table', 'Sword_Idle', 'Sword_Attack', 'Hit_Chest', 'Death01', 'Push_Loop', 'Walk_Formal_Loop']
 anims = [a for a in j['animations'] if a['name'] in KEEP]; accs = []; accmap = {}; nb = bytearray(); bvs = []
 def acc(i):
     if i in accmap: return accmap[i]
@@ -42,3 +42,8 @@ for an in anims:
 nodes = [{k: v for k, v in n.items() if k not in ('mesh', 'skin')} for n in j['nodes']]
 g = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': j['scenes'], 'nodes': nodes, 'animations': anims, 'accessors': accs, 'bufferViews': bvs, 'buffers': [{'byteLength': len(nb)}]}
 write_glb(os.path.join(out, 'anims.glb'), g, bytes(nb))
+
+# colour variants of the outfit texture (same UVs): Ranger_3 is the cream-and-gold caravan guard, Peasant_3 the blue-and-cream villager (1024 JPG)
+tx = os.path.join(od, '../../../Textures')
+for src, dst in [('Ranger/T_Ranger_3_BaseColor.png', 'Ranger_3.jpg'), ('Peasant/T_Peasant_3_BaseColor.png', 'Peasant_3.jpg')]:
+    Image.open(os.path.join(tx, src)).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(out, dst), 'JPEG', quality=85)

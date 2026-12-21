@@ -3,7 +3,7 @@
 // and a chalk road along which gift carts run. Drawing only: reads state, never mutates it.
 import * as THREE from 'three';
 import { PAL, FONT_NUM, FONT_CARVED, RIVAL_COL } from './style.js';
-import { mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
+import { kitMini, mat, M, box, cyl, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, hexPos } from './world.js';
 import { settlementOf, memberNeed, playerNeed, parcelOf, GIFT_T, CART_CAP, FAV_MAX, WORKS, WORK_KINDS, WORK_STAGES, WORK_CARGOS, workReq, workLack, canContribute, WORK_PERK, WORK_RELIC, RELICS, favOf, rivalStages, canSpyRival, SPY_T, standings, seasonLeft, SEASON_T, cultureFavour } from './state.js';
 
 export const HALLV = { x: 56, z: 0, w: 10.4, notes: 3, noteLife: 30, wx: 14 };
@@ -127,9 +127,8 @@ export function createHall({ world }) {
   { let n = 0; for (let d = .3; d < roadLen && n < 40; d += .95) { const q = onRoad(d / roadLen); tmp.position.set(q.p.x, .36, q.p.z); tmp.rotation.set(0, Math.atan2(q.dir.x, q.dir.z), 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); dashI.setMatrixAt(n++, tmp.matrix); } dashI.count = n; dashI.instanceMatrix.needsUpdate = true; tmp.rotation.set(0, 0, 0); g.add(dashI); }
   { const gate = []; for (const sx of [-1, 1]) { const p = bevBox(.34, 1.8, .34, .05, capMat); p.position.set(-4.6 + sx * .9, .34 + .9, 6.7); g.add(p); shadowed(p); } const lin = bevBox(2.4, .3, .4, .05, capMat); lin.position.set(-4.6, .34 + 1.9, 6.7); g.add(lin); shadowed(lin); }
   function makeCart() { const c = new THREE.Group(), bed = new THREE.Group(); c.add(bed);
-    bed.add(box(.5, .06, .8, M.wood, 0, .2, 0), box(.5, .12, .04, M.dark, 0, .28, .38), box(.5, .12, .04, M.dark, 0, .28, -.38), box(.04, .12, .8, M.dark, .23, .28, 0), box(.04, .12, .8, M.dark, -.23, .28, 0));
-    for (const sx of [-1, 1]) { const w = cyl(.17, .17, .05, mat('#3a2b1c'), sx * .3, .17, 0, 10); w.rotation.z = Math.PI / 2; bed.add(w); }
-    const load = new THREE.Mesh(new THREE.BoxGeometry(.4, .24, .6), mat(CARGO_COL.timber)); load.position.y = .38; bed.add(load); c.userData.load = load; c.scale.setScalar(1.35); shadowed(c); c.visible = false; g.add(c); return c; }
+    bed.add(kitMini('cart')); const load = new THREE.Group(), LK = {}; load.position.set(0, .3, -.1); for (const k of ['grain', 'timber', 'stone', 'goods']) { LK[k] = kitMini('load_' + k); LK[k].visible = false; load.add(LK[k]); } bed.add(load);
+    load.userData.show = k => { for (const q in LK) LK[q].visible = q === (LK[k] ? k : 'timber'); }; load.userData.show('timber'); c.userData.load = load; c.scale.setScalar(1.35); shadowed(c); c.visible = false; g.add(c); return c; }
   const cartIn = makeCart(), cartOut = makeCart(); let outRun = null;
   // --- stone toast (carved word that rises from the dais)
   const toast = new THREE.Group(); toast.position.set(0, .9, -9.4); g.add(toast); let toastT = -9;
@@ -165,14 +164,11 @@ export function createHall({ world }) {
   const cut = mat('#cdbf9f', .9), warm = mat('#b8a47c', .9), pale = mat('#e6dcc6', .85), rough = mat('#a39b8a', .95), water = mat('#6f8a96', .6);
   const part = (grp, base, ...kids) => { const p = new THREE.Group(); p.position.y = base; for (const k of kids) p.add(k); shadowed(p); grp.add(p); return { g: p, base }; };
   const BUILD = {
-    span: (M0, lm) => [part(M0, 0, box(.9, 1.0, 1.7, cut, -1.65, .5, 0), box(.9, 1.0, 1.7, cut, 1.65, .5, 0)),
-      part(M0, 0, cyl(.3, .38, .95, warm, -.5, .47, 0, 8), cyl(.3, .38, .95, warm, .5, .47, 0, 8)),
-      part(M0, 1.0, box(4.4, .2, 1.3, pale, 0, .1, 0)),
-      part(M0, 1.2, box(4.4, .22, .1, cut, 0, .11, .6), box(4.4, .22, .1, cut, 0, .11, -.6), box(.18, .6, .18, warm, -2.1, .3, .6), box(.18, .6, .18, warm, 2.1, .3, .6), box(.18, .6, .18, warm, -2.1, .3, -.6), box(.18, .6, .18, warm, 2.1, .3, -.6), (() => { const l = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), lm); l.position.set(0, .5, 0); return l; })())],
-    lighthouse: (M0, lm) => [part(M0, 0, cyl(1.0, 1.15, .9, cut, 0, .45, 0, 9)), part(M0, .9, cyl(.78, 1.0, .95, pale, 0, .475, 0, 9)), part(M0, 1.85, cyl(.58, .78, .9, cut, 0, .45, 0, 9)),
-      part(M0, 2.75, cyl(.7, .7, .1, warm, 0, .05, 0, 9), cyl(.4, .4, .45, lm, 0, .33, 0, 9), cyl(0, .6, .5, mat('#8b5e3c'), 0, .8, 0, 9))],
-    observatory: (M0, lm) => [part(M0, 0, box(2.0, .8, 2.0, cut, 0, .4, 0)), part(M0, .8, cyl(.82, .9, .8, pale, 0, .4, 0, 10)),
-      part(M0, 1.6, new THREE.Mesh(new THREE.SphereGeometry(.82, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#8d9a8e', .6))),
+    span: (M0, lm) => [part(M0, 0, kitMini('wk_span1')), part(M0, 0, kitMini('wk_span2')), part(M0, 1.0, kitMini('wk_span3')),
+      part(M0, 1.2, kitMini('wk_span4'), (() => { const l = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6), lm); l.position.set(0, .5, 0); return l; })())],
+    lighthouse: (M0, lm) => [part(M0, 0, kitMini('wk_light1')), part(M0, .9, kitMini('wk_light2')), part(M0, 1.85, kitMini('wk_light3')),
+      part(M0, 2.75, kitMini('wk_light4'), cyl(.3, .3, .5, lm, 0, -.35, 0, 9))],
+    observatory: (M0, lm) => [part(M0, 0, kitMini('wk_obs1')), part(M0, .8, kitMini('wk_obs2')), part(M0, 1.6, kitMini('wk_obs3')),
       part(M0, 1.6, (() => { const t = cyl(.1, .13, 1.1, warm, .2, .75, .0, 8); t.rotation.z = -.9; return t; })(), cyl(0, .08, .4, lm, -.1, 1.65, 0, 6))] };
   const TOPS = { span: [1.0, 1.0, 1.2, 1.8], lighthouse: [.9, 1.85, 2.75, 3.6], observatory: [.8, 1.6, 2.4, 2.9] }, FP = { span: [5.0, 2.1], lighthouse: [2.6, 2.6], observatory: [2.7, 2.7] };
   // one work's model: its parts (each a stage), the scaffold that climbs after them, and where they stand
@@ -384,7 +380,7 @@ export function createHall({ world }) {
       n.grp.position.y = .34 - .7 + .7 * rise - .8 * sink; if (age > HALLV.noteLife + .7) n.grp.visible = false; }
     // carts: your parcel on its way in (12s), their gift going home
     const par = parcelOf(s, m.id);
-    if (par) { const p = onRoad(par.t / GIFT_T); cartIn.visible = true; cartIn.position.copy(p.p); cartIn.rotation.y = Math.atan2(p.dir.x, p.dir.z); cartIn.userData.load.material.color.set(CARGO_COL[par.cargo]); cartIn.children[0].position.y = Math.abs(Math.sin(t * 9)) * .012; lastAct.set('par', par.id); }
+    if (par) { const p = onRoad(par.t / GIFT_T); cartIn.visible = true; cartIn.position.copy(p.p); cartIn.rotation.y = Math.atan2(p.dir.x, p.dir.z); cartIn.userData.load.userData.show(par.cargo); cartIn.children[0].position.y = Math.abs(Math.sin(t * 9)) * .012; lastAct.set('par', par.id); }
     else { if (cartIn.visible && lastAct.get('par')) { bump = t; say('REACHED ' + m.name, t); } cartIn.visible = false; lastAct.delete('par'); }
     if (outRun) { const a = (t - outRun.t0) / outRun.dur; if (a >= 1) { outRun = null; cartOut.visible = false; } else { const p = onRoad(1 - easeInOut(a)); cartOut.visible = true; cartOut.position.copy(p.p); cartOut.rotation.y = Math.atan2(-p.dir.x, -p.dir.z); cartOut.userData.load.material.color.set(CARGO_COL[outRun.cargo]); cartOut.userData.load.visible = true; } }
     // toast

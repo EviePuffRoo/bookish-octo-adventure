@@ -8,6 +8,7 @@ import { kitMini } from './world.js';
 import { hamlet } from './prefabs.js';
 import { pbr, mat, M, box, cyl, cone, shadowed, textPlane, carve, engrave, stoneLabel, makeFlag, makeVillager, easeInOut, easeOut, easeOutBack, bevBox, makeTent, makeSaltBlocks, makePennant, SALT_WHITE, stripeMat } from './world.js';
 import { createBoard } from './board.js';
+import { grove, outcrop } from './prefabs.js';
 import { createYard } from './yard.js';
 import { createSea } from './sea.js';
 import { CULTURES, CULT_AT, roadPathTo, FOUND, MAX_FOUNDED, foundedCount, maxFounded, settlementOf, ROAD_COST, nextCaravan, BLOCK_T, FIGHT_T, FIGHT_HOLD, canRoad, canFound, isBuilt, isRoadHex, onAnyRoad, linkedRoads, linkOf, roadOk, dist, key, DIRS, ADJ_PCT } from './state.js';
@@ -89,6 +90,7 @@ export function createRegion(world, state) {
   const tiles = {}, hits = [], onRoad = new Set(), trees = [], smokes = [], walkers = [];
   for (const cid of Object.keys(CULT_AT)) roadPathTo(cid).forEach(h => onRoad.add(h.q + ',' + h.r));
   const mkTree = (x, z, s) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.add(cyl(.06, .09, .4, M.wood, 0, .2, 0, 5)); for (let j = 0; j < 2; j++) g.add(cone(.4 - j * .1, .7, M.leaf, 0, .6 + j * .38, 0, 6, 0)); g.userData.ph = x * 1.7 + z; trees.push(g); return g; };
+  const mkGrove = (kit, x = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.add(kit); g.userData.ph = x * 1.7 + z + trees.length; trees.push(g); return g; };
   const mkRock = (x, z, s) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.4 * s), M.stone); m.position.set(x, .2 * s, z); m.scale.y = .7; return m; };
   state.region.tiles.forEach((tl, idx) => {
     if (tl.kind === 'home') return;
@@ -97,9 +99,9 @@ export function createRegion(world, state) {
     const top = new THREE.Group(); top.position.y = TOPR; g.add(top);
     let sheet = null, hit = null;
     const isCult = tl.kind === 'river' || tl.kind === 'hills';
-    if (tl.kind === 'forest') for (let i = 0; i < 7; i++) top.add(mkTree(Math.cos(i * 2.4) * (1.1 + (i % 3) * .5), Math.sin(i * 2.4) * (1.0 + (i % 2) * .5), .9 + (i % 3) * .2));
-    if (tl.kind === 'uplands') for (let i = 0; i < 5; i++) top.add(mkRock(Math.cos(i * 2.7) * 1.7, Math.sin(i * 2.7) * 1.5, 1 + (i % 3) * .4));
-    if (tl.kind === 'riverland') { const w = new THREE.Mesh(new THREE.BoxGeometry(5.2, .05, .6), new THREE.MeshStandardMaterial({ color: '#6f8590', roughness: .3 })); w.position.set(0, .03, 1.3); w.rotation.y = .3; top.add(w); for (let i = 0; i < 4; i++) top.add(mkTree(-1.4 + i * .9, -1.3 + (i % 2) * .3, .6)); }
+    if (tl.kind === 'forest') top.add(mkGrove(grove(7, 1.7, .2, idx)));
+    if (tl.kind === 'uplands') top.add(outcrop(5, 1.6, .3, idx));
+    if (tl.kind === 'riverland') { const w = new THREE.Mesh(new THREE.BoxGeometry(5.2, .05, .6), new THREE.MeshStandardMaterial({ color: '#6f8590', roughness: .3 })); w.position.set(0, .03, 1.3); w.rotation.y = .3; top.add(w); top.add(mkGrove(grove(4, 1.3, .16, idx), 0, -1.3)); }
     if (isCult) top.add(shadowed(buildCulture(tl.kind)));
     else if (!onRoad.has(tl.q + ',' + tl.r)) { sheet = new THREE.Group(); const cl = makeSheet(2.1, 1.4, sheetMat, idx * 1.3); sheet.add(cl); sheet.rotation.y = idx * 1.3; shadowed(sheet); top.add(sheet); }
     hit = new THREE.Mesh(new THREE.CylinderGeometry(RS * .95, RS * .95, 1.6, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .6; hit.userData.tile = tl; g.add(hit); hits.push(hit);
@@ -282,16 +284,8 @@ export function createRegion(world, state) {
   // P4b M2 caravans: mule trains walk the roads; the garrison's spearmen march out to a tally stone; a loss fells a log (with a sand-glass) across the road
   const rival = new THREE.Group(); table.add(rival);
   const muleMat = mat('#8d7b66', .9), muleDark = mat('#5a4b3c', .9), glassMat = new THREE.MeshStandardMaterial({ color: '#d6e6e4', roughness: .15, transparent: true, opacity: .38, depthWrite: false }), sandMat = mat('#d8b46a', .9), logEnd = mat('#c9a56a', .9);
-  function mkMule() { const g = new THREE.Group(), legs = [];
-    g.add(box(.52, .38, 1.02, muleMat, 0, .64, 0), box(.2, .34, .36, muleMat, 0, .9, .62), box(.15, .15, .22, muleDark, 0, .83, .86), cone(.045, .2, muleDark, -.07, 1.14, .6, 4, 0), cone(.045, .2, muleDark, .07, 1.14, .6, 4, 0), box(.05, .05, .3, muleDark, 0, .66, -.62));
-    const bl = box(.58, .1, .66, stripeMat(), 0, .86, -.02); g.add(bl); const sb = makeSaltBlocks(3); sb.position.set(0, .9, -.02); sb.scale.setScalar(1.15); g.add(sb);
-    for (const [x, z] of [[-.17, .36], [.17, .36], [-.17, -.36], [.17, -.36]]) { const l = new THREE.Group(); l.position.set(x, .46, z); l.add(box(.11, .48, .11, muleDark, 0, -.24, 0)); g.add(l); legs.push(l); }
-    g.userData.legs = legs; g.scale.setScalar(2); return shadowed(g); }
-  function mkSpear(col) { const g = new THREE.Group(), tun = mat(col, .85), hel = mat('#9a9486', .6), wd = mat('#8a6a42', .8);
-    const sp = cyl(.02, .02, 1.2, wd, .16, .68, 0, 5), tip = cone(.055, .2, hel, .16, 1.38, 0, 4, 0), sh = cyl(.12, .12, .03, mat(PAL.ochre, .7), -.15, .34, .08, 10); sh.rotation.x = Math.PI / 2;
-    const pn = new THREE.Mesh(new THREE.PlaneGeometry(.3, .16), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.15, 0, 0); pn.position.set(.17, 1.22, 0);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), mat('#d7b48f', .8)); hd.position.y = .56;
-    g.add(cone(.15, .5, tun, 0, .28, 0, 7, 0), hd, cyl(.09, .1, .08, hel, 0, .63, 0, 8), sp, tip, sh, pn); g.userData.pn = pn; g.scale.setScalar(2.3); return shadowed(g); }
+  function mkMule() { const g = new THREE.Group(); g.add(kitMini('saltCart')); g.userData.legs = []; g.scale.setScalar(2); return shadowed(g); } // a kit pack-cart of salt sacks
+  function mkSpear(col) { const m = makeVillager('ranger', 'ally'); m.userData.hit.visible = false; m.userData.pn = new THREE.Group(); m.scale.setScalar(5.2); return m; } // garrison men are the green-cloaked rangers
   const robj = {}, bobj = {}, pdots = [], pdotG = new THREE.Group(); rival.add(pdotG);
   const pdotGeo = new THREE.CylinderGeometry(.3, .3, .06, 10), pdotMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, fog: false });
   const plC = document.createElement('canvas'); plC.width = 512; plC.height = 192; const plTx = new THREE.CanvasTexture(plC); plTx.colorSpace = THREE.SRGBColorSpace;
@@ -364,7 +358,7 @@ export function createRegion(world, state) {
         const a = o.ret == null ? easeInOut(clamp((t - o.fT) / 1.5, 0, 1)) : 1 - easeInOut(clamp((t - o.ret) / 1.5, 0, 1)), hx = X.hp.x, hz = X.hp.z, dx = X.cp.x - hx, dz = X.cp.z - hz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
         o.sp.forEach((m, i) => { const off = (i - (m.userData.n - 1) / 2) * 1.05, tx = hx + ux * 2.4 - uz * off, tz = hz + uz * 2.4 + ux * off, sx = X.cp.x - uz * off * .6, sz = X.cp.z + ux * off * .6;
           m.visible = a > .01 || o.ret == null; const lg = X.shown && F.win ? Math.max(0, Math.sin(clamp((t - X.flipT - .3) / .5, 0, 1) * Math.PI)) * .7 : 0; m.position.set(sx + (tx - sx) * a + ux * lg, TOPR + .02 + (a > .01 && a < .99 ? Math.abs(Math.sin(t * 9 + i)) * .12 : 0), sz + (tz - sz) * a + uz * lg); m.rotation.y = Math.atan2(-ux, -uz) + (o.ret != null && a > .01 ? Math.PI : 0);
-          m.rotation.x = X.shown && !F.win ? dip * .25 : 0; m.scale.setScalar(2.3 * Math.max(.001, a > .02 ? 1 : a * 50)); m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; });
+          m.rotation.x = X.shown && !F.win ? dip * .25 : 0; m.scale.setScalar(5.2 * Math.max(.001, a > .02 ? 1 : a * 50)); m.userData.pn.rotation.y = Math.sin(t * 3 + i) * .4; });
         if (o.ret != null && t - o.ret > 1.6) { rival.remove(X.g); o.sp.forEach(m => rival.remove(m)); o.fx = null; o.fdone = true; } } // a caravan fights at most once
       o.g.visible = c.id !== cmdId; if (c.id === cmdId && o.fx) { o.fx.g.visible = false; o.sp.forEach(m => { m.visible = false; }); } // commanded: the units are on the board
     }
@@ -373,6 +367,6 @@ export function createRegion(world, state) {
   const easeIn = u => u * u;
   const foundFx = (tl, t) => { for (let i = 0; i < 3; i++) pulse(tl.q, tl.r, t + i * .28); };
   const select = (tl, t) => { selTl = tl; tabSig = ''; tabT = t; };
-  const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) T.hop = t; };
-  return { sync, board, yard, sea, sayXZ, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
+  const tapTile = (tl, t) => { const T = tiles[tl.q + ',' + tl.r]; if (T) { T.hop = t; const cg = T.top && T.top.children.find(c => c.userData && c.userData.v); if (cg) cg.userData.v.userData.folk.wave(1.8); } }; // a tapped culture's villager waves back
+  return { root: reg, sync, board, yard, sea, sayXZ, offer, hits, homeHit, tablet, select, get selected() { return selTl; }, tapTile, foundFx, setDust, pulse, say, get tabMode() { return tabMode; }, tileWorld: tl => { const p = rpos(tl.q, tl.r); return V3(p.x, TOPR + .3, p.z); }, tiles };
 }

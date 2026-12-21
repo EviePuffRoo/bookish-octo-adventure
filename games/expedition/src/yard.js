@@ -2,7 +2,7 @@
 // plus the sand beyond the table (ramp, chalk lines, chart hexes). Drawing only: reads state, never mutates it.
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
-import { M, mat, box, cyl, cone, shadowed, textPlane, carve, engrave, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
+import { kitMini, M, mat, box, cyl, cone, shadowed, textPlane, carve, engrave, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
 import { FONT_CARVED } from './style.js';
 import { LEG_T, BEARINGS, TIER_NAMES, EXP_GOODS, provPlan, canSetOut, expLeg, maxLegs } from './state.js';
 
@@ -71,13 +71,7 @@ export function createYard({ world, table, reg, slabCard }) {
 
   // ---- the cart ----
   function mkCart() { const g = new THREE.Group(), wheels = [], wd = mat('#6b4d30', .9);
-    g.add(box(1.3, .18, 2.1, M.wood, 0, .62, 0), box(.1, .38, 2.1, M.wood, -.65, .85, 0), box(.1, .38, 2.1, M.wood, .65, .85, 0), box(1.3, .38, .1, M.wood, 0, .85, -1.0));
-    for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * .78, .55, -.15); const r = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 6, 16), wd); r.rotation.y = Math.PI / 2; w.add(r);
-      for (let k = 0; k < 4; k++) { const sp = box(.07, .96, .07, wd, 0, 0, 0); sp.rotation.x = k * Math.PI / 4; w.add(sp); } g.add(w); wheels.push(w); }
-    for (const sx of [-.45, .45]) { const sh = box(.08, .08, 1.4, wd, sx, .66, 1.7); g.add(sh); }
-    for (const z of [-.8, 0, .8]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.66, .045, 5, 12, Math.PI), wd); h.position.set(0, 1.02, z); g.add(h); }
-    const sk = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6), mat('#b59a63', .95)); sk.position.set(-.25, 1.1, .1); const sk2 = sk.clone(); sk2.position.set(.28, 1.05, -.3); g.add(sk, sk2);
-    const cv = new THREE.Mesh(new THREE.CylinderGeometry(.68, .68, 1.9, 10, 1, true, Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: '#d8cdb0', roughness: 1, side: THREE.DoubleSide })); cv.rotation.x = Math.PI / 2; cv.position.set(0, 1.02, 0); g.add(cv);
+    g.add(kitMini('yardWagon'));
     const v = makeVillager(); v.scale.setScalar(.9); v.position.set(0, .62, 1.0); g.add(v); g.userData.v = v; g.userData.wheels = wheels; g.scale.setScalar(1.25); shadowed(g); return g; }
   const cart = mkCart(); cart.rotation.order = 'YXZ'; cart.rotation.y = Math.PI; cart.position.set(YARD.park.x, 0, YARD.park.z); reg.add(cart);
   let cartD = 0, cartLast = null, cartVis = false;

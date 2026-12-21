@@ -2,7 +2,7 @@
 // specimen drawer (1.2s, eased); its relief tray holds the 37-hex under-map. Drawing only: reads state, never mutates it.
 import * as THREE from 'three';
 import { PAL, FONT_CARVED } from './style.js';
-import { hexPos, pixelToHex, PLINTH, M, mat, box, cyl, shadowed, stoneLabel, textPlane, engrave, bevBox, pbr, makeVillager, easeOut, easeOutBack, easeInOut } from './world.js';
+import { kitMini, hexPos, pixelToHex, PLINTH, M, mat, box, cyl, shadowed, stoneLabel, textPlane, engrave, bevBox, pbr, makeVillager, easeOut, easeOutBack, easeInOut } from './world.js';
 import { BELOW_T, BELOW_LABEL, BELOW_BUILD, key, dist, isLit, exploredCount, drawerOpen } from './state.js';
 import { FONT_NUM } from './style.js';
 
@@ -67,10 +67,9 @@ export function createUnder({ world }) {
   const chalkIM = mk(chalkGeo, new THREE.MeshBasicMaterial({ color: '#e9dcc0', transparent: true, opacity: .6, fog: false, depthWrite: false }), 37, false); chalkIM.renderOrder = 4;
   // shaft: timber frame and windlass over the Hall's hex, a rope lift with a platform
   const shaft = new THREE.Group(); inner.add(shaft);
-  for (const x of [-.42, .42]) shaft.add(cyl(.06, .07, 2.0, M.wood, x, .28, 0, 5));
-  shaft.add(box(1.0, .08, .12, M.wood, 0, 1.28, 0));
+  shaft.add(kitMini('ugRig'));
   const wheel = new THREE.Mesh(new THREE.TorusGeometry(.16, .04, 6, 14), brass); wheel.position.set(0, 1.2, 0); wheel.rotation.y = Math.PI / 2; shaft.add(wheel);
-  const ropeM = mat('#8a6f4a', 1), rope = cyl(.02, .02, 1, ropeM, 0, 0, 0, 5), plat = new THREE.Group(); plat.add(box(.5, .05, .4, M.wood, 0, 0, 0), box(.02, .02, .02, ropeM, 0, 0, 0)); shaft.add(rope, plat);
+  const ropeM = mat('#8a6f4a', 1), rope = cyl(.02, .02, 1, ropeM, 0, 0, 0, 5), plat = new THREE.Group(); plat.add(kitMini('ugPlat')); shaft.add(rope, plat);
   const rider = makeVillager(); rider.scale.setScalar(.62); rider.userData.hit.visible = false; shaft.add(rider);
   const digger = makeVillager(); digger.scale.setScalar(.62); digger.userData.hit.visible = false; inner.add(digger);
   shadowed(shaft);
@@ -88,17 +87,13 @@ export function createUnder({ world }) {
   const oreM = mat('#8d6f45', .7), capM = [mat('#c9b99a', .85), mat('#a8693f', .85)], oreGlint = new THREE.MeshStandardMaterial({ color: '#d9a441', emissive: new THREE.Color(PAL.ochre), emissiveIntensity: .5, metalness: .4, roughness: .4, flatShading: true });
   function mkBld(kind) { const g = new THREE.Group(), d = { g }; g.userData = d;
     if (kind === 'mine') { // timber headframe over a pit, a wheel, rails and a cart heaped with ore
-      for (const x of [-.3, .3]) { const l = cyl(.05, .06, 1.1, M.wood, x, .5, -.1, 5); l.rotation.z = -x * 1.2; g.add(l); }
-      g.add(box(.7, .06, .08, M.wood, 0, .96, -.1)); const w = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 6, 12), brass); w.position.set(0, .96, -.1); w.rotation.y = Math.PI / 2; g.add(w); d.wheel = w;
-      g.add(box(.06, .03, .9, M.dark, -.14, .03, .25), box(.06, .03, .9, M.dark, .14, .03, .25));
-      const cart = new THREE.Group(); cart.add(box(.34, .16, .26, M.wood, 0, .17, 0), box(.26, .08, .2, oreGlint, 0, .27, 0)); cart.position.set(0, 0, .3); g.add(cart); d.cart = cart;
-      for (let i = 0; i < 4; i++) g.add(box(.12, .1, .12, oreM, -.5 + (i % 2) * .14, .05 + Math.floor(i / 2) * .1, .4)); }
+      g.add(kitMini('ugMine')); const w = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 6, 12), brass); w.position.set(0, .96, -.1); w.rotation.y = Math.PI / 2; g.add(w); d.wheel = w;
+      const cart = kitMini('ugCart'); cart.position.set(0, 0, .3); g.add(cart); d.cart = cart; }
     else if (kind === 'mushroom') { // three raised beds of pale and rust caps
-      d.caps = []; for (let i = 0; i < 3; i++) { g.add(box(.9, .08, .2, M.wood, 0, .06, -.34 + i * .34));
-        for (let j = 0; j < 4; j++) { const m = new THREE.Group(); m.position.set(-.34 + j * .23, .1, -.34 + i * .34); m.add(cyl(.025, .03, .12, M.pale, 0, .06, 0, 5)); const c = new THREE.Mesh(new THREE.SphereGeometry(.08 + (j % 2) * .02, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), capM[(i + j) % 2]); c.position.y = .12; m.add(c); g.add(m); d.caps.push(m); } } }
+      d.caps = []; for (let i = 0; i < 3; i++) { const bed = kitMini('ugBed'); bed.position.set(0, 0, -.34 + i * .34); g.add(bed);
+        for (let j = 0; j < 4; j++) { const m = new THREE.Group(); m.position.set(-.34 + j * .23, .06, -.34 + i * .34); const k = kitMini('ugShroom'); k.scale.setScalar(.7 + (j % 2) * .3); m.add(k); g.add(m); d.caps.push(m); } } }
     else { // cavern store: stacked crates and a shelf
-      g.add(box(.9, .06, .5, M.dark, 0, .03, -.15)); for (const [x, y, z] of [[-.3, .18, -.1], [.1, .18, -.1], [-.1, .4, -.1], [.32, .18, .12], [-.38, .18, .2]]) g.add(box(.3, .24, .3, M.wood, x, y, z), box(.32, .03, .32, M.dark, x, y + .12, z));
-      g.add(box(.05, .8, .05, M.wood, -.5, .4, -.38), box(.05, .8, .05, M.wood, .5, .4, -.38), box(1.05, .05, .1, M.wood, 0, .62, -.38), box(1.05, .05, .1, M.wood, 0, .3, -.38)); for (let i = 0; i < 4; i++) g.add(box(.14, .14, .12, M.stone, -.36 + i * .24, .7, -.38)); }
+      g.add(kitMini('ugStore')); }
     shadowed(g); g.scale.setScalar(SC * 1.5); return d; }
   // option plaques: carved stones that stand over the tapped hex, one per thing it can hold (or LIFT)
   const optG = new THREE.Group(); inner.add(optG); let optSig = '', optT0 = -9; const optHits = [];

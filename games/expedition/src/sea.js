@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PAL, FONT_NUM } from './style.js';
 import { sfx } from './sound.js';
-import { M, mat, box, cyl, cone, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
+import { kitMini, M, mat, box, cyl, cone, shadowed, textPlane, engrave, stoneLabel, bevBox, easeInOut, easeOut, easeOutBack, makeVillager } from './world.js';
 import { HARBOUR, SEA_HEXES, MAX_HARBOURS, shipCap, SHIP_T, coastDir, harbourAt, harbourOk, canHarbour, seaRing, nearRing, harbourRing, isleCulture, fisheryAt, fisherySites, FISHERY, MAX_FISHERIES, FISH_T, ISLE_STAGES, STORE_SHIP, PEARLS_PER_BP, STANCES, stanceOf, STANCE_REFORM_T, canStance, payMult, shipIdle, DRIFT_AT, fisheryOk, cargoRes } from './state.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -58,7 +58,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     g.add(cyl(.06, .08, 3.4, M.wood, 0, 2.25, .1, 6)); const rig = new THREE.Group(); rig.position.set(0, .75, .1); const sail = new THREE.Mesh(sailG, sailMat), st = new THREE.Mesh(stripeG, stripeM); sail.position.z = st.position.z = .02; st.position.z = .03; sail.rotation.y = Math.PI / 2; st.rotation.y = Math.PI / 2; rig.add(sail, st); g.add(rig);
     const boom = cyl(.04, .04, 2.2, M.wood, 0, .78, -.95, 5); boom.rotation.x = Math.PI / 2; g.add(boom);
     const pn = new THREE.Mesh(new THREE.PlaneGeometry(.7, .26), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.35, 0, 0); pn.position.set(0, 3.85, .1); pn.rotation.y = Math.PI / 2; g.add(pn); g.userData.pn = pn; g.userData.rig = rig;
-    const cr = new THREE.Group(); for (const [x, z] of [[-.3, -.9], [.35, -.7], [0, -1.2]]) cr.add(box(.5, .38, .5, M.wood, x, .76, z)); cr.add(box(.46, .3, .46, M.stone, .1, 1.05, -.8)); g.add(cr); g.userData.cr = cr;
+    const cr = new THREE.Group(); const sc = kitMini('shipCargo'); sc.position.set(0, .56, -.95); sc.scale.setScalar(1.15); cr.add(sc); g.add(cr); g.userData.cr = cr;
     const pl = new THREE.Group(); for (const [x, y, z] of [[-.25, .88, -.95], [.2, .88, -.8], [0, .88, -1.2], [-.02, 1.08, -.95], [.3, .88, -1.15]]) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(x, y, z); pl.add(m); } pl.visible = false; g.add(pl); g.userData.pl = pl;
     g.scale.setScalar(1.15); return shadowed(g); }
   const ships = {}; // by id: { g, t0, hk }
@@ -70,10 +70,10 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   // ---- harbour dressing on the quay: warehouse, crane, crates, lamp, sign, dockhand ----
   const harbours = {}; let hSig = '';
   function mkHarbour(q, t0) { const d = q.d, g = new THREE.Group(); g.position.set(d * SEA.TW, 0, q.z); table.add(g); // local +x points out to sea (west harbours are mirrored in x)
-    const wh = new THREE.Group(); wh.position.set(-1.0, 0, 2.3); wh.add(bevBox(1.8, 1.0, 1.3, .05, M.wall)); wh.children[0].position.y = .5; const roof = cone(1.35, .75, M.thatch, 0, 1.38, 0, 4, Math.PI / 4); roof.scale.set(1, 1, .75); wh.add(roof, box(.5, .62, .06, M.wood, 0, .31, .66)); g.add(wh);
-    const crane = new THREE.Group(); crane.position.set(-.5, 0, -.5); crane.add(cyl(.2, .26, 2.3, M.wood, 0, 1.15, 0, 6)); const jib = new THREE.Group(); jib.position.y = 2.25; jib.add(box(2.7, .16, .16, M.wood, 1.0, 0, 0), box(.16, .16, .8, M.dark, -.9, 0, 0), cyl(.015, .015, 1.3, M.dark, 2.2, -.65, 0, 4)); const hook = box(.2, .14, .2, M.dark, 2.2, -1.35, 0); jib.add(hook); crane.add(jib, cone(.34, .3, M.ochre, 0, 2.4, 0, 6, 0)); g.add(crane);
-    for (const [x, z, s] of [[-1.5, .2, 1], [-1.5, -.4, .9], [-1.75, -.05, .8]]) { const c = box(.5 * s, .4 * s, .5 * s, M.wood, x, .08 + .2 * s + (x < -1.6 ? .4 : 0), z); g.add(c); }
-    const lamp = new THREE.Group(); lamp.position.set(-.1, 0, 1.15); lamp.add(cyl(.05, .06, 1.5, M.dark, 0, .75, 0, 5), cone(.2, .26, M.ochre, 0, 1.6, 0, 6, 0)); g.add(lamp);
+    const wh = kitMini('seaWarehouse'); wh.position.set(-1.0, 0, 2.3); g.add(wh);
+    const crane = new THREE.Group(); crane.position.set(-.5, 0, -.5); crane.add(cyl(.2, .26, 2.3, M.wood, 0, 1.15, 0, 6)); const jib = new THREE.Group(); jib.position.y = 2.25; jib.add(box(2.7, .16, .16, M.wood, 1.0, 0, 0), box(.16, .16, .8, M.dark, -.9, 0, 0), cyl(.015, .015, 1.3, M.dark, 2.2, -.65, 0, 4)); const hook = kitMini('seaHook'); hook.position.set(2.2, -1.5, 0); jib.add(hook); crane.add(jib, cone(.34, .3, M.ochre, 0, 2.4, 0, 6, 0)); g.add(crane);
+    const stk = kitMini('seaStack'); stk.position.set(-1.7, 0, .0); g.add(stk);
+    const lamp = kitMini('seaLamp'); lamp.position.set(-.1, 0, 1.15); g.add(lamp);
     const lab = stoneLabel(6.0, 1.7); lab.userData.redraw('HARBOUR'); lab.rotation.x = -Math.PI / 2 + .9; lab.scale.x = d; lab.position.set(-1.0, 2.3, 2.45); g.add(lab); for (const sx of [-1.7, 1.7]) g.add(cyl(.05, .05, 1.2, M.dark, -1.0 + sx * .5, 1.7, 2.45, 5));
     const v = makeVillager(); v.scale.setScalar(1.4); v.position.set(-1.2, .08, .1); g.add(v); shadowed(g);
     return { g, jib, hook, v, t0, d, q }; }
@@ -83,23 +83,23 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   const isleHits = [], isles = {};
   function mkIsle(I, t0) { const p = pts[I.idx], out = Math.sign(p.z) || 1, g = new THREE.Group(); g.position.set(p.x, SEA_Y, p.z);
     g.add(cyl(3.9, 4.4, 1.5, capMat, 0, .25, 0, 14), cyl(3.5, 3.7, .24, grassM, 0, 1.0, 0, 14));
-    [[-1.5, -.6, .3], [1.3, -1.2, -.4], [.3, 1.5, .6]].forEach(([x, z, r]) => { const h = new THREE.Group(); h.position.set(x, 1.12, z); h.rotation.y = r; const b = bevBox(1.2, .85, 1.05, .05, M.wall); b.position.y = .42; h.add(b, cone(1.0, .72, M.thatch, 0, 1.2, 0, 4, Math.PI / 4), box(.34, .55, .06, M.wood, 0, .28, .54)); g.add(h); });
+    [[-1.5, -.6, .3], [1.3, -1.2, -.4], [.3, 1.5, .6]].forEach(([x, z, r]) => { const h = kitMini('isleHut'); h.position.set(x, 1.12, z); h.rotation.y = r; g.add(h); });
     g.add(cyl(.05, .06, 2.9, M.wood, 2.1, 2.45, .7, 5)); const pn = new THREE.Mesh(new THREE.PlaneGeometry(.9, .36), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.45, 0, 0); pn.position.set(2.1, 3.55, .7); g.add(pn);
     for (const sx of [-1, 1]) g.add(box(3.2, .14, 1.1, M.wood, sx * 5.2, .22, 0), cyl(.07, .07, .9, M.dark, sx * 6.5, .05, .45, 5), cyl(.07, .07, .9, M.dark, sx * 6.5, .05, -.45, 5));
     for (const [x, z] of [[-.6, 2.4], [1.8, 2.2]]) { g.add(cyl(.34, .28, .3, wicker, x, 1.28, z, 8)); for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(x + (k - 1) * .13, 1.5, z + (k % 2) * .08); g.add(m); } }
     const lab = stoneLabel(11, 3.1); lab.userData.redraw('ISLE FOLK'); lab.rotation.x = -Math.PI / 2 + 1.0; lab.position.set(0, 4.3, 4.4); g.add(lab); for (const sx of [-4.6, 4.6]) g.add(cyl(.07, .07, 3.4, M.dark, sx, 2.5, 4.4, 5));
     const P = [new THREE.Group(), new THREE.Group(), new THREE.Group()]; // rope walks, pearl beds, lantern pier
     for (const sx of [-1, 1]) P[0].add(cyl(.09, .1, 1.5, M.wood, sx * 2.7, 1.75, -2.4, 5)); P[0].add(box(5.4, .06, .06, ropeM, 0, 2.3, -2.4), box(5.4, .06, .06, ropeM, 0, 2.0, -2.4), cyl(.32, .32, .16, ropeM, -1.2, 1.2, -2.0, 10), cyl(.26, .26, .16, ropeM, -.7, 1.2, -2.3, 10));
-    [-2.4, 0, 2.4].forEach((x, i) => { const r = new THREE.Group(); r.position.set(x, .22, out * 6.0); r.add(box(1.7, .12, 1.2, M.wood, 0, 0, 0), box(.1, .2, .1, M.dark, -.7, .08, -.5), box(.1, .2, .1, M.dark, .7, .08, .5)); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(-.5 + k * .33, .2, (k % 2) * .3 - .15); r.add(m); } r.userData.ph = i * 1.7; P[1].add(r); });
-    P[2].add(cyl(.5, .72, 3.6, M.wall, -2.5, 2.8, -1.4, 8), cyl(.62, .56, .22, M.dark, -2.5, 4.7, -1.4, 8), cyl(.34, .34, .6, lampM, -2.5, 5.1, -1.4, 8), cone(.52, .5, M.ochre, -2.5, 5.65, -1.4, 8, 0));
+    [-2.4, 0, 2.4].forEach((x, i) => { const r = new THREE.Group(); r.position.set(x, .22, out * 6.0); r.add(kitMini('pearlBed')); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(-.5 + k * .33, .2, (k % 2) * .3 - .15); r.add(m); } r.userData.ph = i * 1.7; P[1].add(r); });
+    { const lh = kitMini('tower'); lh.position.set(-2.5, 1.1, -1.4); lh.scale.setScalar(.9); P[2].add(lh, cyl(.3, .3, .5, lampM, -2.5, 5.5, -1.4, 8)); }
     for (const q of P) { q.scale.setScalar(.001); q.visible = false; g.add(q); }
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 3, 12), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1; hit.userData.isle = I.id; g.add(hit); isleHits.push(hit);
     shadowed(g); return { g, P, sc: [0, 0, 0], t0, I, hit, pn, kick: -9, stg: 0 }; }
   // ---- fisheries: a wicker weir on a sea hex beside a harbour, a basket that hops with each grain; ochre rings mark the free hexes ----
   const fish = {}, hints = {}; const hintMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false, fog: false }), hintGeo = new THREE.RingGeometry(1.7, 2.25, 6); hintGeo.rotateX(-Math.PI / 2);
   function mkFishery(f, t0) { const p = pts[f.i], g = new THREE.Group(); g.position.set(p.x, SEA_Y, p.z); const w = new THREE.Group(); w.rotation.y = Math.atan2(-p.x, -p.z); g.add(w);
-    for (const sd of [-1, 1]) for (let k = 0; k <= 5; k++) { const x = sd * k * .4, z = k * .55; w.add(cyl(.06, .07, 1.2, M.wood, x, .12, z, 5)); if (k < 5) { const nx = sd * (k + 1) * .4, nz = (k + 1) * .55, L = Math.hypot(nx - x, nz - z), pn = box(L, .55, .05, wicker, (x + nx) / 2, .28, (z + nz) / 2); pn.rotation.y = -Math.atan2(nz - z, nx - x); w.add(pn); } }
-    const bk = new THREE.Group(); bk.position.set(0, .1, .35); bk.add(cyl(.34, .28, .34, wicker, 0, 0, 0, 8), cyl(.36, .36, .05, M.dark, 0, .2, 0, 8), cyl(.03, .03, .8, M.wood, .2, .5, 0, 4)); w.add(bk);
+    w.add(kitMini('weir'));
+    const bk = new THREE.Group(); bk.position.set(0, .1, .35); bk.add(kitMini('weirBasket')); w.add(bk);
     const rip = new THREE.Mesh(new THREE.RingGeometry(.9, 1.05, 24), new THREE.MeshBasicMaterial({ color: '#e6efec', transparent: true, opacity: .5, depthWrite: false, fog: true })); rip.rotation.x = -Math.PI / 2; rip.position.y = .08; g.add(rip);
     shadowed(g); return { g, bk, rip, t0, made: f.made || 0, kick: -9 }; }
   const tabC = document.createElement('canvas'); tabC.width = 768; tabC.height = 300; const tabTx = new THREE.CanvasTexture(tabC); tabTx.colorSpace = THREE.SRGBColorSpace;
