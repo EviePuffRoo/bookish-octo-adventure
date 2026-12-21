@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: building P9 M5 (play-through testing and phone debug overlay).
+Status: scrapped by the human, 2026-12-21. All work stopped; do not build further.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
