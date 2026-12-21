@@ -21,3 +21,15 @@ For any one thing, the chalk stops after it has been done twice. A small **?** s
 **Rules.** Everything is optional and nothing is gated by the book (Pillars 1 and 4). Text is ≥16px on a phone. Old saves start at the first unbroken seal and silently break the seals for goals they have already met. Save bump.
 
 **Out of scope.** Voice-over, video, and a separate tutorial level.
+
+## UI  (owner: /style, ≤150 words)
+- **Book:** props-kit open book on a lectern, free north-west rim corner (≥44px).
+  Parchment canvas pages: loam Alegreya text, IM Fell headings, loam-ink drawings with
+  ochre wash as pop-up cut-outs. Tap: it lifts toward the camera and opens with overshoot
+  to ~70% width; camera stays. Seals are ochre wax with a loam glyph; breaking one
+  drops three shards on the page, then the page curls and cut-outs unfold.
+- **Chalk:** wobbly limestone-white ground lines, the title chalk line's stroke; draws on
+  over 0.6s, then breathes slowly.
+- **Hint:** a wooden signboard drops on a rope above the tapped thing, swings, holds 4s, winches up.
+- **Pennant:** ochre cloth flag flapping on the Hall roof; lowers and re-raises on a new seal.
+- **? stone:** carved limestone pebble beside the lectern.
