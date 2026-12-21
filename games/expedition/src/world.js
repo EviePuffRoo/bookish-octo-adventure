@@ -356,7 +356,7 @@ export function createWorld(canvas, state) {
 
   // props per hex
   const props = {}, buildingAnim = {}, nod = {}, treeFall = {}, treeGrow = {};
-  let foldF = 0, onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null;
+  let foldF = 0, onEvent = () => {}, synced = false, lastLevel = -1, ripT = -99, hint = null, chalkAt = null;
   const buildProps = hexes => hexes.forEach(h => {
     const p = hexPos(h.q, h.r), g = new THREE.Group(); g.position.set(p.x, TOP, p.z); scene.add(g);
     seed = 31 + h.q * 13 + h.r * 7; const arnd = () => Math.abs(rnd());
@@ -1195,6 +1195,7 @@ export function createWorld(canvas, state) {
       }
       const tgt = v.target ? hexPos(v.target.q, v.target.r) : null;
       if (tx) vs.face = Math.atan2(tx[0], tx[1]); else if (tgt && !atHall) vs.face = Math.atan2(tgt.x - x, tgt.z - z);
+      else if (chalkAt && v.task === 'idle' && !s.paused && Math.hypot(chalkAt.x - x, chalkAt.z - z) < 4.6) vs.face = Math.atan2(chalkAt.x - x, chalkAt.z - z); // P9 M4: idle villagers near the chalk face it
       else if (wander !== null) vs.face = wander;
       else if (sel) { const sp2 = hexPos(sel.q, sel.r); vs.face = Math.atan2(sp2.x - x, sp2.z - z); }
       if (vs.px === undefined) { vs.px = x; vs.pz = z; } const kk = Math.min(1, dt * 12); vs.px += (x - vs.px) * kk; vs.pz += (z - vs.pz) * kk; x = vs.px; z = vs.pz;
@@ -1308,5 +1309,5 @@ export function createWorld(canvas, state) {
   function setFocus(z, ext, e, x = 0) { focusZ = z; focusX = x; sun.target.position.z = z; sun.target.position.x = x; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); realScene.fog.near = 70 + e * 60; realScene.fog.far = 170 + e * 60; applySun(); }
   const sealTap = t => { sealTapT = t; }, reseedTap = t => { seal3Tap = t; };
   const flyOre = (from, t0) => { const f = cargoBlock('ore'); scene.add(shadowed(f)); fliers.push({ m: f, from: from.clone(), to: drumWorld(4), t0 }); };
-  return { signKick: (k, t) => { const v = cultureViews[k]; if (v) v.g.userData.lab.userData.kick(t); }, flyOre, setFlood: k => { floodK = k; }, rimG, realScene, VTAB_POS, vtabKick: t => { vtabKick = t; }, wearKick: (sl, t) => { kick[sl] = t; }, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
+  return { signKick: (k, t) => { const v = cultureViews[k]; if (v) v.g.userData.lab.userData.kick(t); }, flyOre, setFlood: k => { floodK = k; }, rimG, realScene, VTAB_POS, vtabKick: t => { vtabKick = t; }, wearKick: (sl, t) => { kick[sl] = t; }, SEAL_POS, SEAL2_POS, SEAL3_POS, reseedTap, root: scene, KT, setFold, setFocus, sealTap, PH, capMat, strataMats, strataH, sheetMat, makeSheet, showCargo, stackTap, setToastAnchor, setArrow, arrowHit, tradeTap, get cultureMeshes() { return Object.values(cultureViews).filter(c => c.g.visible).map(c => c.hit); }, stoneHits, rack, RACK_POS, bpFace, bpGroup, chiselTile, rackKick: rackKickFn, wsHit, cargoG, CULT, DEPOT, renderer, scene: realScene, camera, hopVillager, reseed, routePoint, panelTap, refineryTap, panelMeshes: KINDS.map(k => panels[k].hit), sitePosV: () => new THREE.Vector3(sitePos.x, TOP + 1.0, sitePos.z), ripple, ringBell, pulseAt, floater, setHint: h => { hint = h; }, setChalk: c => { chalkAt = c; }, setOnEvent: f => { onEvent = f; }, setSun, sync, showPegs, shakePegs, pulse, pegs, get vill() { return vill; }, page, book, resize, zFront, hexPos };
 }

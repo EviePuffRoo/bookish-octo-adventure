@@ -156,6 +156,11 @@ const synth = {
   logdrop() { tone(80, .25, 'triangle', .38, 0, 45); noise(.16, 450, .7, .22); tone(70, .2, 'triangle', .18, .22, 48); noise(.08, 1200, 1, .08, .22); },
   traders() { [1175, 1568, 1760].forEach((f, i) => tone(f, .5, 'sine', .06, i * .1)); tone(180, .3, 'triangle', .08); noise(.04, 4500, 3, .05, .05); },
   page() { noise(.18, 2200, .5, .1); tone(300, .1, 'triangle', .06); },
+  // P9 M4 guidance: the book opens with a page riffle, a wax seal cracks (with a bright chip), chalk scratches the stone, a signboard drops on its rope
+  bookopen() { noise(.3, 1800, .5, .1); tone(220, .16, 'triangle', .06); },
+  sealbreak() { noise(.05, 3200, 2, .16); tone(900, .1, 'triangle', .1, .02, 500); noise(.2, 1400, .6, .08, .08); tone(1320, .3, 'sine', .08, .14); },
+  chalk() { noise(.4, 5200, 1.5, .05); noise(.25, 3600, 2, .035, .1); },
+  hint() { noise(.1, 500, .8, .12); tone(160, .2, 'triangle', .08, .05, 110); },
   // P4c M3: the tactical board. The slab grinds up and settles; units drop and step on stone; a clash is a stone knock; a rout is a falling pair of notes
   slabUp() { noise(1.0, 230, .7, .18); tone(60, 1.0, 'triangle', .16, 0, 44); tone(70, .4, 'triangle', .3, 1.0, 38); noise(.2, 420, .8, .16, 1.0); },
   slabDown() { noise(.9, 260, .7, .14); tone(88, .9, 'triangle', .14, 0, 46); },
@@ -240,6 +245,10 @@ const R = {
   logdrop() { P('thud', 1, .75); P('thud', .6, 1, .22); P('timber', .4, .8, .22); },
   traders() { P('coin', .5, 1.2); P('gem', .3, 1.7, .1, 0); P('cloth', .3, 1.2, .05); },
   page() { P('page', .7, 1); },
+  bookopen() { P('book', .6, 1); P('page', .4, 1.1, .08); },
+  sealbreak() { P('break', .55, 1.7); P('gem', .45, 1.3, .1, 0); P('lock', .3, 1.4, .02); },
+  chalk() { P('rock', .14, 3.2, 0, undefined, .2); P('stone', .1, 3.6, .09, undefined, .2); },
+  hint() { P('wood', .5, .7); P('creak', .35, 1.1, .08); P('wood', .3, .55, .34); },
   slabUp() { P('door', .9, .7); P('thud', .8, .7, 1.0); },
   slabDown() { P('door', .75, .85); },
   offer() { P('bell', .4, .7, 0, 2); P('gem', .3, 1.5, .25, 0); },

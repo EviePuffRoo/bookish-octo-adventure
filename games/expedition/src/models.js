@@ -9,7 +9,7 @@ import { mergeGeometries } from '../lib/three/addons/utils/BufferGeometryUtils.j
 // Windows are a solid layer with a "glow" flag (lit at dusk); wind sways the nature pieces in the vertex shader.
 const kitMats = [];
 export const setGlassGlow = d => { for (const m of kitMats) m.emissiveIntensity = WINDOW_GLOW.intensity + d * 1.6; };
-const KITS = ['village', 'nature', 'props'], pieces = {};
+const KITS = ['village', 'nature', 'props', 'guide'], pieces = {};
 export const MODELS_READY = { done: false };
 export const WINDOW_GLOW = { color: '#ffd9a0', emissive: '#ff9a3c', intensity: .75 };
 export const WIND = { value: 0 };

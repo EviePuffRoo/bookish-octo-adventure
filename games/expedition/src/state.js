@@ -1,5 +1,6 @@
 // Pure logic: step(state, action) -> state. One versioned JSON object.
-export const VERSION = 28;
+import { freshGuide, guideMigrate, guideNote } from './guidance.js';
+export const VERSION = 29;
 export const RADIUS = 3;
 const MAP = { // rows r=-3..3; m meadow, f forest, r rock, p plain
   '-3': [0, 'ffrr'], '-2': [-1, 'ffmmr'], '-1': [-2, 'fmmpfr'], '0': [-3, 'rfmpmff'],
@@ -362,7 +363,7 @@ export function friendFromCode(code) {
 export const rivalMembers = s => s.exhibition ? s.exhibition.rivals.flatMap(r => r.members) : [];
 export const canSpyRival = s => s.cultures.some(c => stanceOf(c) === 'spy');
 export const rivalStages = r => r.works.reduce((n, w) => n + w.stage, 0);
-export const newState = () => ({ ...newCore(), syndicate: freshSyndicate(), exhibition: freshExhibition() });
+export const newState = () => ({ ...newCore(), syndicate: freshSyndicate(), exhibition: freshExhibition(), guide: freshGuide() });
 function newCore() {
   return { version: VERSION, time: 0, upk: 0, paused: false, muted: false, hall: { q: 0, r: 0, level: 1 }, hexes: baseHexes(),
     ...freshExport(), ...freshTrade(), scale: 'tile', active: 0, salt: freshSalt(), saltT: 0, blocks: [], ...freshRelics(), sea: freshSea(), settlements: [null], region: freshRegion(), villagers: [0, 1, 2].map(mkVillager),
@@ -480,6 +481,7 @@ function migrate(s, core) {
     s.command = null; if (s.salt) delete s.salt.offer; // a save mid-fight auto-resolves on load
     if (s.version < 10) { s.region.built = []; for (const o of s.settlements) if (o) delete o.cultures; }
     if (s.scale !== 'region') s.scale = 'tile'; if (s.scale === 'region' && !canFold(s)) s.scale = 'tile';
+    if (!core && !s.guide) guideMigrate(s); // P9 M4: the Founding Book starts at the first unbroken seal; goals already met break silently
     s.muted = !!s.muted; s.version = VERSION;
     return s;
   } catch (e) { return null; }
@@ -697,7 +699,13 @@ function seaTick(s, dt) {
 function cloneState(st) { if (!st.syndicate && !st.exhibition) return JSON.parse(JSON.stringify(st)); const held = [], txt = JSON.stringify(st, function (k, v) { if (k === 'state' && v && this.hand && this.traits && v.hexes) { held.push(v); return { held: held.length - 1 }; } return v; }), s = JSON.parse(txt);
   const back = m => { if (m.state && typeof m.state.held === 'number' && !m.state.hexes) m.state = held[m.state.held]; };
   if (s.syndicate) s.syndicate.members.forEach(back); if (s.exhibition) for (const r of s.exhibition.rivals) r.members.forEach(back); return s; }
+// P9 M4: the Founding Book watches every action (src/guidance.js); a clasp pays a shard
 export function step(state, action) {
+  const s = stepCore(state, action);
+  if (s.guide) guideNote(state, s, action, { shard: () => addShard(s, digPick(s), 'guide') });
+  return s;
+}
+function stepCore(state, action) {
   const s = cloneState(state);
   if (action.type === 'assign') {
     const h = hexAt(s, action.q, action.r), v = s.villagers.find(v => v.id === action.id);

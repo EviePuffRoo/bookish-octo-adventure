@@ -45,3 +45,4 @@ Packed to mono Vorbis (64 kbps one-shots, 40-56 kbps loops; 1.3 MB total) by too
 
 ## Library
 - three.js r187 (MIT), lib/three/
+- P9 M4 guide.glb (Fantasy Props MegaKit, Quaternius, CC0; same source as props.glb, packed with tools/pack_models.py): BookStand (the lectern) and Book_7 (the closed Founding Book, clasp and all).
