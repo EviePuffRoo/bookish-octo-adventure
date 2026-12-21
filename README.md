@@ -4,9 +4,7 @@ A Claude Code setup for making games that don't look, play or feel like every
 other AI-made game. It's built to fit inside a Pro plan's budget.
 
 ## Current game
-`games/expedition/` (working title): a phone-first city builder / 4X /
-incremental hybrid. Hook: zoom-out ascension (the Fold) + export identity.
-It's built in Roadmap phases; see its GAME.md.
+None. Run `/pitch` with no argument to start one.
 
 ## Quick start
 ```
