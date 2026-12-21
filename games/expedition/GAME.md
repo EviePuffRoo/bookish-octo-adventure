@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P9 M4b built (guidance visible, overlaps, budget mostly met). Human decides: close P9 or iterate.
+Status: building P9 M5 (play-through testing and phone debug overlay).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -175,6 +175,7 @@ the one they need.
   - [x] M3 sound: recorded CC0 samples replace the synthesised voices.
   - [x] M4 new-player guidance: Founding Book + Chalk Marks (systems/guidance.md, UI approved): what you do, why, how, and the goal.
   - [x] M4b P9 playtest fixes: (1) the Founding Book and a chalk ring visible in the opening frames (guidance is nearly invisible: book unseen, tiny ? stone); (2) clear overlaps and clipping: Waystation text off the River/Hills plaques, PRICE and the Waystation card inside the frame, BELL and REFINERY uncut, no text under 16px; (3) sea, harbour/fishery and the first settlement frame under 350 draw calls, and reframe the opening shot (less empty sand, title uncropped).
+  - [ ] M5 play-through testing (human-approved, before more fixes): `studio/play.mjs games/<slug>` runs `games/<slug>/playtest/play.mjs`, which plays a real phone session with touch taps (fresh save through the chapter I seals, then a mid-game save through visit, region, sea, board and hall) and writes `.shots/play/report.json` and a few frames: tap accuracy (every tappable tapped at its centre and at ±12px, hit or miss), overlapping or off-screen labels and plaques, toasts that repeat or overlap, frame-time spread and camera jitter. Plus a phone debug overlay (`#debug` in the URL): frame rate and a frame-time strip in a corner, a dot where each touch landed and a line to what it hit.
 
 ## Open Questions  (only the human resolves)
 - Real title (human is still deciding).

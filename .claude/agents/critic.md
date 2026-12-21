@@ -12,6 +12,11 @@ to tell the human the truth briefly.
    `studio/LEDGER.md`.
 2. Run `node studio/shot.mjs games/<slug>` (phone size) and view the PNGs it saves (3 fresh-start frames; with a playtest/midgame.mjs save, 4-midgame, 5-tap and any later frames). `*-motion.png` maps show what moved in 0.5s (red = changed pixels); judge idle motion from them, not from stills. Don't
    take extra screenshots. Skim game.js only if something looks broken.
+   Then, if `games/<slug>/playtest/play.mjs` exists, run `node studio/play.mjs games/<slug>`:
+   it plays a real session with touch taps and writes `.shots/play/report.json` plus frames.
+   Use its numbers: tap misses, overlapping or off-screen labels, repeating toasts,
+   frame-time spread and camera jitter. Frame rate is software-rendered, so judge
+   its spread and spikes, not its absolute speed.
 3. Score each 1–5, one short reason each:
    - **Fidelity**: does it look like the Look & UI section says?
    - **UI home**: does UI live in the world, or is it a generic overlay?
@@ -20,6 +25,7 @@ to tell the human the truth briefly.
    - **Feel**: from code and frames, is there easing, anticipation, juice?
    - **Hook**: does the core verb + twist actually show up?
    - **Phone**: readable at phone size, thumb-sized targets, nothing hover-only?
+     Taps that miss, overlaps and toast spam from the play report count here.
 4. List up to 3 fixes, most important first, each tagged [builder] (code) or
    [human] (design decision).
 
