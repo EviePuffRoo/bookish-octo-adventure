@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: playtested (P9 full). Human decides: iterate, redesign or close P9.
+Status: building P9 M4b (playtest fixes: guidance visible, overlaps, draw budget, opening frame).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -174,6 +174,7 @@ the one they need.
   - [x] M2b finish the re-skin: waystation, carts, cargo, refinery, balance and candle, sea, under-map, hall pages and board scenery as kit models; birds, banner flutter, building signboards; wire wave, cheer and carry clips; fix the squeezed BREAD and ORE drums; friendly and enemy squads clearly different in colour; a closer default settlement camera that shows model detail (human-approved); performance pass to the Tech budget: low-detail models and character LOD, merged draw calls, shadow casters trimmed.
   - [x] M3 sound: recorded CC0 samples replace the synthesised voices.
   - [x] M4 new-player guidance: Founding Book + Chalk Marks (systems/guidance.md, UI approved): what you do, why, how, and the goal.
+  - [ ] M4b P9 playtest fixes: (1) the Founding Book and a chalk ring visible in the opening frames (guidance is nearly invisible: book unseen, tiny ? stone); (2) clear overlaps and clipping: Waystation text off the River/Hills plaques, PRICE and the Waystation card inside the frame, BELL and REFINERY uncut, no text under 16px; (3) sea, harbour/fishery and the first settlement frame under 350 draw calls, and reframe the opening shot (less empty sand, title uncropped).
 
 ## Open Questions  (only the human resolves)
 - Real title (human is still deciding).
