@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P9 M4 pitched (guidance: Founding Book + Chalk Marks). Next: /style for the book, chalk and pennant.
+Status: building P9 M4 (guidance: Founding Book + Chalk Marks, style approved).
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -173,7 +173,7 @@ the one they need.
   - [x] M2 art direction (after /style): real CC0 3D models with detail, fantasy and whimsy.
   - [x] M2b finish the re-skin: waystation, carts, cargo, refinery, balance and candle, sea, under-map, hall pages and board scenery as kit models; birds, banner flutter, building signboards; wire wave, cheer and carry clips; fix the squeezed BREAD and ORE drums; friendly and enemy squads clearly different in colour; a closer default settlement camera that shows model detail (human-approved); performance pass to the Tech budget: low-detail models and character LOD, merged draw calls, shadow casters trimmed.
   - [x] M3 sound: recorded CC0 samples replace the synthesised voices.
-  - [ ] M4 new-player guidance (after /pitch): what you do, why, how, and the goal.
+  - [ ] M4 new-player guidance: Founding Book + Chalk Marks (systems/guidance.md, UI approved): what you do, why, how, and the goal.
 
 ## Open Questions  (only the human resolves)
 - Real title (human is still deciding).
