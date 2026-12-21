@@ -1,5 +1,5 @@
 # Expedition (working title, the human picks the real name)
-Status: P9 M1 built (touch accuracy, text floor in default views, overlaps). Next: /style for the new art direction (P9 M2).
+Status: /style draft for P9 M2 (storybook village, Quaternius models) awaiting human approval.
 
 ## Concept  (owner: /pitch, ≤120 words)
 - Hook: "Every time you win, your whole world folds into one tile of a bigger
@@ -52,34 +52,32 @@ the one they need.
 - **syndicates** (P7): Great Works + Grand Exhibition. Simulated members play the real rules beside you (offline); build staged Great Works together; rival syndicates compete in hour-long seasons. → `systems/syndicates.md`
 
 ## Look & UI  (owner: /style, ≤300 words. Global rules only; per-system UI goes in its systems doc.)
-- **Medium: a lit museum relief model.** The hex map is a real-textured diorama
-  on a limestone plinth. Hexes are instanced bevelled prisms (2% gaps, no grid
-  lines; bevels catch the light). Top faces use CC0 PBR textures at ≤1024px. The plinth's cut edge shows soil strata
-  (foreshadows P6). One low warm sun (35°) casts the only shadows;
-  hemisphere fill; ACES tone mapping; distant edges fade into
-  limestone-coloured fog, never a vignette.
-- **Palette** (mood: late-afternoon limestone farms):
-  `#D9CBB0` limestone (plinth, carved UI) · `#5B4632` loam (all text ink) ·
-  `#C8963E` straw ochre (selection, accents) · `#7E8B5E` lichen (positive,
-  growth) · `#4F5F6B` slate (sky fill, shadows, disabled).
-- **Fonts:** *IM Fell English SC* for carved labels and the title: reads as chiselled
-  survey-map engraving. *Alegreya* (old-style figures) for numbers
-  and small text: legible at 14px on a phone. Both OFL, vendored woff2 in `assets/fonts/`,
-  drawn to canvas textures on in-world surfaces.
-- **UI home:** the plinth rim. Stock = three carved drum counters on the south
-  rim (screen bottom) that roll like an odometer plus real piles at the
-  storehouse. No health or timer: the sun's arc is the clock. Title is carved
-  into the plinth's front face. Pause = a sundial on the SE corner: tap and the
-  sun sinks to dusk in 1.2s, lanterns light, villagers sit; tap again for dawn.
-  Save/export = a ledger book on the SW corner that lifts and opens toward the
-  camera. No game-over (Pillar 4).
-- **Feel:** everything eases; villagers crouch before walking and settle after.
-  Gathering yields carried items (sheaf, log, stone), never particle bursts.
-- **Signature moment, every session:** the camera starts at the culture your
-  last cart reached (river at first) and glides home along its chalk line as
-  the sun rises, cresting the plinth over the title; a wind ripple runs out
-  from the Hall. The sand holds cart ruts from `routes` (deeper with trips)
-  and dust-sheeted plinths far off (draped cloth with folds and a hem, never silo-like): tiles to come (P3).
+- **Medium: a storybook village on a museum plinth**.
+  The limestone plinth, strata and carved rim stay. Everything standing on it is
+  real CC0 glTF from Quaternius: Medieval Village, Stylized Nature and Fantasy
+  Props MegaKits, Universal Base Characters with the Universal Animation Library.
+  Buildings are assembled from kit pieces into one merged prefab per building and
+  stage, each with three or more storybook touches (ivy, crooked chimney, flower box, lantern).
+  Hexes stay instanced prisms with Poly Haven ground, dressed with instanced nature-kit
+  grass tufts, flowers, mushrooms, rocks and trees. No code primitives.
+- **Light:** low warm sun (35°) with the only shadows, soft sky fill, ACES, limestone fog.
+  Lit windows and lanterns glow (emissive, no post-processing).
+- **Whimsy:** every view has something alive: chimney smoke curls, washing and banners
+  flutter, birds hop and scatter, fireflies at dusk. Villagers and squads are animated
+  characters (walk, idle, carry, wave, cheer), never bobbing shapes.
+- **Palette** (UI and light; models keep their painted textures):
+  `#D9CBB0` limestone (plinth, carved UI) · `#5B4632` loam (text ink) · `#C8963E`
+  ochre (selection, accents) · `#7E8B5E` lichen (growth, positive) · `#4F5F6B` slate
+  (shadow fill, disabled).
+- **Fonts:** unchanged (IM Fell English SC, Alegreya). No text under 16 CSS px on a 412px phone.
+- **UI home:** the plinth rim as before. Labels on buildings and cultures become hanging wooden
+  signboards from the props kit that swing when tapped.
+- **Feel:** everything eases. Characters wind up before acting and settle after;
+  new buildings rise inside scaffolding and land with a small squash.
+- **Signature moment:** unchanged: the camera glides home along the last chalk line at
+  sunrise over the title, past cart ruts and dust-sheeted plinths (cloth, never silo-like).
+- **Budget:** kit textures cut to ≤1024px; ≤150 draw calls (merge per material); the
+  region shows a merged low-detail village.
 
 ## Tech  (owner: Producer)
 - Real 3D in **three.js r187** (vendored in `lib/three/`, with GLTFLoader).
