@@ -13,6 +13,7 @@ const STEPS = 5, STEP_W = .55;
 export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   const { realScene, PH, capMat } = world, SEA_Y = -PH + .02;
   const seaG = new THREE.Group(); realScene.add(seaG);
+  const wet = o => { shadowed(o); o.traverse(c => { if (c.isMesh) c.castShadow = false; }); return o; }; // things afloat or on the sea hexes receive shadow but cast none: half the draw calls for the water's dressing
 
   // ---- water: a shallow slate-blue film over the whole gallery floor, drifting wave crests ----
   const wc = document.createElement('canvas'); wc.width = wc.height = 256; { const g = wc.getContext('2d'); g.fillStyle = '#4c6b80'; g.fillRect(0, 0, 256, 256); let n = 11; const rn = () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -60,7 +61,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     const pn = new THREE.Mesh(new THREE.PlaneGeometry(.7, .26), new THREE.MeshStandardMaterial({ color: PAL.ochre, side: THREE.DoubleSide })); pn.geometry.translate(.35, 0, 0); pn.position.set(0, 3.85, .1); pn.rotation.y = Math.PI / 2; g.add(pn); g.userData.pn = pn; g.userData.rig = rig;
     const cr = new THREE.Group(); const sc = kitMini('shipCargo'); sc.position.set(0, .56, -.95); sc.scale.setScalar(1.15); cr.add(sc); g.add(cr); g.userData.cr = cr;
     const pl = new THREE.Group(); for (const [x, y, z] of [[-.25, .88, -.95], [.2, .88, -.8], [0, .88, -1.2], [-.02, 1.08, -.95], [.3, .88, -1.15]]) { const m = new THREE.Mesh(pearlG, pearlMat); m.position.set(x, y, z); pl.add(m); } pl.visible = false; g.add(pl); g.userData.pl = pl;
-    g.scale.setScalar(1.15); return shadowed(g); }
+    g.scale.setScalar(1.15); return wet(g); }
   const ships = {}; // by id: { g, t0, hk }
   // wakes: pale rings that spread and fade behind a sailing ship (pooled)
   const wakeMat = new THREE.MeshBasicMaterial({ color: '#eaf3f0', transparent: true, opacity: .5, depthWrite: false, fog: true }), wakeGeo = new THREE.RingGeometry(.55, .85, 18); wakeGeo.rotateX(-Math.PI / 2);
@@ -94,14 +95,14 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
     { const lh = kitMini('tower'); lh.position.set(-2.5, 1.1, -1.4); lh.scale.setScalar(.9); P[2].add(lh, cyl(.3, .3, .5, lampM, -2.5, 5.5, -1.4, 8)); }
     for (const q of P) { q.scale.setScalar(.001); q.visible = false; g.add(q); }
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 3, 12), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1; hit.userData.isle = I.id; g.add(hit); isleHits.push(hit);
-    shadowed(g); return { g, P, sc: [0, 0, 0], t0, I, hit, pn, kick: -9, stg: 0 }; }
+    wet(g); return { g, P, sc: [0, 0, 0], t0, I, hit, pn, kick: -9, stg: 0 }; }
   // ---- fisheries: a wicker weir on a sea hex beside a harbour, a basket that hops with each grain; ochre rings mark the free hexes ----
   const fish = {}, hints = {}; const hintMat = new THREE.MeshBasicMaterial({ color: PAL.ochre, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false, fog: false }), hintGeo = new THREE.RingGeometry(1.7, 2.25, 6); hintGeo.rotateX(-Math.PI / 2);
   function mkFishery(f, t0) { const p = pts[f.i], g = new THREE.Group(); g.position.set(p.x, SEA_Y, p.z); const w = new THREE.Group(); w.rotation.y = Math.atan2(-p.x, -p.z); g.add(w);
     w.add(kitMini('weir'));
     const bk = new THREE.Group(); bk.position.set(0, .1, .35); bk.add(kitMini('weirBasket')); w.add(bk);
     const rip = new THREE.Mesh(new THREE.RingGeometry(.9, 1.05, 24), new THREE.MeshBasicMaterial({ color: '#e6efec', transparent: true, opacity: .5, depthWrite: false, fog: true })); rip.rotation.x = -Math.PI / 2; rip.position.y = .08; g.add(rip);
-    shadowed(g); return { g, bk, rip, t0, made: f.made || 0, kick: -9 }; }
+    wet(g); return { g, bk, rip, t0, made: f.made || 0, kick: -9 }; }
   const tabC = document.createElement('canvas'); tabC.width = 768; tabC.height = 300; const tabTx = new THREE.CanvasTexture(tabC); tabTx.colorSpace = THREE.SRGBColorSpace;
   const tablet = new THREE.Sprite(new THREE.SpriteMaterial({ map: tabTx, fog: false, depthTest: false, transparent: true })); tablet.renderOrder = 12; tablet.visible = false; tablet.center.set(.5, 0); reg.add(tablet);
   let sel = null, selT = -9, tabSig = '', shakeT = -9, floodT0 = null, seen = null, first = true;
@@ -235,7 +236,7 @@ export function createSea({ world, table, reg, slabCard, rpos, RS, TOPR }) {
   const pickIsle = ray => { const h = ray.intersectObjects(isleHits, false).find(x => { const o = isles[x.object.userData.isle]; return o && o.g.visible; }); return h ? h.object.userData.isle : null; };
   const isleWorld = () => Object.values(isles).filter(o => o.g.visible).map(o => ({ id: o.I.id, v: V3(pts[o.I.idx].x, SEA_Y + 1.5, pts[o.I.idx].z) }));
   const fishWorld = s => { const L = fisherySites(s).filter(i => fisheryAt(s, i) || (s.sea.fisheries || []).length < MAX_FISHERIES); return L.map(i => ({ i, v: V3(pts[i].x, SEA_Y + .6, pts[i].z) })); };
-  return { sync, pick, hits, tablet, quayWorld, pickIsle, isleWorld, fishWorld, isleTab, fishTab, isleHit, selectIsle: (id, t) => { selIsle = id; sel = null; selFish = null; isleSig = ''; isleT = t; }, selectFish: (i, t) => { selFish = i; sel = null; selIsle = null; fishSig = ''; fishT = t; },
+  return { root: seaG, sync, pick, hits, tablet, quayWorld, pickIsle, isleWorld, fishWorld, isleTab, fishTab, isleHit, selectIsle: (id, t) => { selIsle = id; sel = null; selFish = null; isleSig = ''; isleT = t; }, selectFish: (i, t) => { selFish = i; sel = null; selIsle = null; fishSig = ''; fishT = t; },
     isleShake: t => { isleShake = t; }, get isleSel() { return selIsle; }, get fishSel() { return selFish; }, isleP: id => { const o = isles[id]; return o ? V3(pts[o.I.idx].x, 1, pts[o.I.idx].z) : V3(0, 1, 0); }, ringP: i => V3(pts[i].x, 1, pts[i].z),
     select: (tl, t) => { sel = tl; selIsle = null; selFish = null; tabSig = ''; selT = t; }, shake: t => { shakeT = t; }, get sel() { return sel; }, get floodT() { return floodT0; }, quayPos: (q, r) => { const o = quays.find(x => x.tl.q === q && x.tl.r === r); return o ? V3(o.x, 1, o.z) : null; } };
 }

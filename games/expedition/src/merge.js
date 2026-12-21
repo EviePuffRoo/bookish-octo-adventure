@@ -16,14 +16,15 @@ const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) 
 const MERGED = { n: 0, groups: 0, per: {} }; let ids = 0;
 export const mergeStats = MERGED;
 
-export function createMerger(root, { warm = 20, settle = 2200, trim = .3, exclude = [] } = {}) {
+export function createMerger(root, { warm = 3, settle = 350, trim = .45, exclude = [] } = {}) {
   const cands = new Map(); // mesh -> { m: relative matrix elements, sig, stable: frames unchanged, state: 'watch' | 'merged' | 'never' }
-  let frames = 0, groups = new Map(), started = false; const id = ids++;
+  let frames = 0, groups = new Map(), started = false, lastCollect = 0; const id = ids++;
   const eligible = o => o.isMesh && !o.userData.merged && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material && o.material.visible !== false && !o.material.transparent && o.geometry && !o.geometry.morphAttributes.position && o.geometry.attributes.position;
   const _s = new THREE.Vector3();
   // small things (a pebble, a stud, a lantern) do not need to cast a shadow: trimming them halves the shadow pass
   const walk = (o, f) => { if (exclude.includes(o)) return; f(o); for (const c of o.children) walk(c, f); };
-  function collect() { root.updateWorldMatrix(true, true); walk(root, o => { if (o !== root && eligible(o) && !cands.has(o)) {
+  function collect() { root.updateWorldMatrix(true, true); walk(root, o => { if (o.isMesh && o.castShadow && o.material && !Array.isArray(o.material) && o.material.transparent && !o.userData.keepShadow) o.castShadow = false; // glass and fades cast no shadow
+    if (o !== root && eligible(o) && !cands.has(o)) {
     if (o.castShadow && !o.userData.keepShadow) { o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(_s).x < trim) o.castShadow = false; }
     cands.set(o, { m: null, sig: -1, stable: 0, state: 'watch', vis: true }); } }); }
   const keyOf = o => { const g = o.geometry; return o.material.uuid + '|' + Object.keys(g.attributes).sort().join(',') + (g.index ? 'i' : '') + '|' + sig(o) + '|' + (o.customDepthMaterial ? o.customDepthMaterial.uuid : ''); };
@@ -39,26 +40,28 @@ export function createMerger(root, { warm = 20, settle = 2200, trim = .3, exclud
   }
   // call every frame after the world has been updated and before it is rendered
   function update() {
-    frames++; if (frames === 1) collect();
+    frames++; if (frames === 1) { collect(); lastCollect = performance.now(); }
     root.updateWorldMatrix(true, false); inv.copy(root.matrixWorld).invert();
     const release = new Set(), merging = new Map();
     for (const [o, c] of cands) {
-      if (c.state === 'never') continue;
       const vis = chainVisible(o, root), s = sig(o), now = performance.now(); if (c.since === undefined) c.since = now; rel.multiplyMatrices(inv, o.matrixWorld);
-      const changed = c.m === null ? false : (!same(c.m, rel.elements) || s !== c.sig || vis !== c.vis);
-      if (c.state === 'merged') { if (changed || (o.layers.mask & 1)) release.add(o); continue; }
-      if (changed) { c.stable = 0; c.since = now; if (now - (c.last || -1e9) > 800) c.changes = (c.changes || 0) + 1; c.last = now; if (c.changes > 6) c.state = 'never'; } else c.stable++;
+      if (c.state === 'never') { // animated: drawn on its own. It is given another chance once it has held still for 3s (a fold moves whole views, which must not retire things for good)
+        if (c.m === null || s !== c.sig || !same(c.m, rel.elements)) { c.m = rel.elements.slice(); c.sig = s; c.last = now; } else if (now - (c.last || 0) > 3000) { c.state = 'watch'; c.changes = 0; c.stable = 0; c.since = now; c.vis = vis; }
+        continue; }
+      const moved = c.m === null ? false : (!same(c.m, rel.elements) || s !== c.sig), flipped = c.m !== null && vis !== c.vis, changed = moved || flipped; // a view hiding and showing again (a fold) is not animation: it never counts towards 'never'
+      if (c.state === 'merged') { if (changed || (o.layers.mask & 1)) { release.add(o); if (moved) c.moved = true; } continue; }
+      if (changed) { c.stable = 0; c.since = now; if (moved && now - (c.last || -1e9) > 800) c.changes = (c.changes || 0) + 1; if (moved) c.last = now; if (c.changes > 6) c.state = 'never'; } else c.stable++;
       c.m = rel.elements.slice(); c.sig = s; c.vis = vis;
-      if (frames > warm && c.state === 'watch' && c.stable >= 8 && now - c.since > settle && vis && started) { const k = keyOf(o); (merging.get(k) || merging.set(k, []).get(k)).push(o); }
+      if (frames > warm && c.state === 'watch' && c.stable >= 2 && now - c.since > settle && vis && started) { const k = keyOf(o); (merging.get(k) || merging.set(k, []).get(k)).push(o); }
     }
     if (frames > warm) started = true;
     const redo = new Map();
-    for (const o of release) { const c = cands.get(o), k = c.key; o.layers.set(0); if (performance.now() - (c.last || -1e9) > 800) c.changes = (c.changes || 0) + 1; c.last = performance.now(); c.state = c.changes > 6 ? 'never' : 'watch'; c.m = null; c.stable = 0; c.since = performance.now(); const g = groups.get(k); if (g) { g.members.delete(o); redo.set(k, true); } }
+    for (const o of release) { const c = cands.get(o), k = c.key; o.layers.set(0); if (c.moved) { c.moved = false; if (performance.now() - (c.last || -1e9) > 800) c.changes = (c.changes || 0) + 1; c.last = performance.now(); } c.state = c.changes > 6 ? 'never' : 'watch'; c.m = null; c.stable = 0; c.since = performance.now(); const g = groups.get(k); if (g) { g.members.delete(o); redo.set(k, true); } }
     for (const k of redo.keys()) { const g = groups.get(k); build(k, g ? [...g.members] : []); }
     for (const [k, list] of merging) { const g = groups.get(k); build(k, g ? [...g.members, ...list] : list); }
     let n = 0; for (const g of groups.values()) n += g.members.size; MERGED.per[id] = [n, groups.size]; MERGED.n = Object.values(MERGED.per).reduce((a, b) => a + b[0], 0); MERGED.groups = Object.values(MERGED.per).reduce((a, b) => a + b[1], 0);
     // meshes added later (new builds) join the watch list
-    if (frames % 120 === 0) collect();
+    if (performance.now() - lastCollect > 500) { lastCollect = performance.now(); collect(); }
   }
   return { update, groups, cands };
 }

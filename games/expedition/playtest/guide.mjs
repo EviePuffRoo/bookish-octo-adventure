@@ -21,7 +21,8 @@ const until = (fn, arg, ms = 90000) => page.waitForFunction(fn, arg, { timeout: 
 const G = f => page.evaluate(f);
 await page.goto(url);
 await until(() => window.__game && window.__game.clock > 7.5);
-await shot('g1-fresh');
+await until(() => window.__game.guideV.B.a >= .999); await shot('g1-fresh'); // M4b: the book opens itself once on a fresh save
+await tap(W / 2, H * .9); await until(() => window.__game.guideV.B.a <= .001); await until(t => window.__game.clock > t + 1.5, await G(() => window.__game.clock)); await shot('g1b-chalk');
 // first-tap hint: tap an empty hex
 const hx = await G(() => { const g = window.__game, s = g.state, h = s.hexes.filter(x => x.terrain === 'meadow' && !x.building).pop(), p = g.world.hexPos(h.q, h.r), v = new g.camera.position.constructor(p.x, .3, p.z).project(g.camera); return { x: (v.x + 1) / 2 * g.VW(), y: (1 - v.y) / 2 * g.VH() }; });
 const t0 = await G(() => window.__game.clock); await tap(hx.x, hx.y);

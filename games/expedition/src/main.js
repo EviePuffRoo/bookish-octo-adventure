@@ -40,7 +40,7 @@ const rsynd = createSyndicate(() => rivalMembers(state), members => act({ type: 
 const world = createWorld(canvas, state), region = createRegion(world, state), hall = createHall({ world });
 const guideV = createGuideView({ world, VW, VH, act, sfx });
 const { camera, renderer } = world, digs = createDigs({ world }), vit = createVitrine({ world, onRoot: world.rimG }), under = createUnder({ world });
-const mergers = [createMerger(world.rimG), createMerger(world.root, { exclude: [world.rimG, under.root] }), createMerger(region.root), createMerger(hall.group), createMerger(under.root)], rimMerge = mergers[0];
+const mergers = [createMerger(world.rimG), createMerger(world.root, { exclude: [world.rimG, under.root] }), createMerger(region.root, { trim: .8 }), createMerger(hall.group), createMerger(under.root), createMerger(region.sea.root)], rimMerge = mergers[0];
 world.setOnEvent((type, a) => { if (type === 'gather') sfx.gather(a); else if (type === 'shard') sfx.crate(a); else if (type === 'grind') sfx.grind2(); else if (type === 'settle') sfx.settle(a); else if (sfx[type]) sfx[type](); });
 const save = () => { try { localStorage.setItem(SAVE_KEY, serialize(state)); return true; } catch (e) { return false; } };
 
@@ -91,7 +91,7 @@ const INTRO = 5.4;
 const from = { sun: 4 }, lastCult = (state.routes && state.routes.length ? state.routes[state.routes.length - 1].to : null) || 'river';
 const introRig = u => { // open level with the carved title, crane up and back along the chalk line, then settle home
   const a = easeInOut(clamp((u - .1) / .5, 0, 1)), b = easeInOut(clamp((u - .52) / .48, 0, 1)), m = world.routePoint(lastCult, .5), lift = Math.sin(clamp((u - .1) / .5, 0, 1) * Math.PI) * .3;
-  const T = { x: 0, y: .35, z: world.zFront - .3, pitch: 18 + u * 8, dist: cam.base * .66 }, M = { x: m.x * .4, y: .45 + lift, z: m.z + 3.5, pitch: 46, dist: cam.base * .8 };
+  const T = { x: 0, y: 0, z: world.zFront - 8.5, pitch: 36 + u * 8, dist: cam.base * .9 }, M = { x: m.x * .4, y: .45 + lift, z: m.z + 3.5, pitch: 46, dist: cam.base * .8 };
   const A = { x: T.x + (M.x - T.x) * a, y: T.y + (M.y - T.y) * a, z: T.z + (M.z - T.z) * a, pitch: T.pitch + (M.pitch - T.pitch) * a, dist: T.dist + (M.dist - T.dist) * a };
   return { x: A.x + (cam.x - A.x) * b, y: A.y + (cam.y - A.y) * b, z: A.z + (cam.z - A.z) * b, pitch: A.pitch + (cam.pitch - A.pitch) * b, dist: A.dist + (cam.dist - A.dist) * b }; };
 const startView = state.startView; delete state.startView; // dev/playtest hook: begin inside a culture visit
@@ -610,12 +610,15 @@ function frame(now) {
   { const R = state.relics; if ((R.seq || 0) > seqSeen) { if (R.last && R.last.src === 'dig') vit.flashSlot(R.last.id, clock + .8); seqSeen = R.seq; world.vtabKick(clock); sfx.vtab(); } }
   world.setSun(from.sun + (35 - from.sun) * u);
   world.sync(state, dt, clock, selected, { vtabGlow: (state.relics.seq || 0) > (state.relics.seen || 0), visit: visitId ? { id: visitId, e: easeInOut(vu) } : null, preview, dusk: easeInOut(duskT), ledger, bp, fold: foldP, mature: canFold(state), reseedable: state.active !== 0 && state.scale === 'tile', reseedArmed: clock < reseedArm, status, muted: state.muted });
+  // P9 M4b: on a fresh save the Founding Book opens itself once on chapter I, shortly after the opening shot lands (a tap closes it; nothing is gated)
+  if (state.guide && !state.guide.hints.book && !state.guide.broken.length && plainView() && clock > INTRO + 1.0 && !guideV.opened) { act({ type: 'guidehint', id: 'book' }); guideV.open(state, clock); save(); }
   guideV.sync(state, dt, clock, { plain: plainView(), clockOK: clock > INTRO, target: chalkTarget });
   for (const m of mergers) m.update();
+  renderer.shadowMap.autoUpdate = !((foldP > .001 && foldP < .999) || disDir); // the shadow map holds still while the camera folds between scales (about 2s of static shadows, half the draw calls)
   renderer.render(world.scene, camera);
   requestAnimationFrame(frame);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 setMuted(!!state.muted, true);
 requestAnimationFrame(frame);
-window.__game = { guideV, rimMerge, mergeStats, camera, get visitNow() { return visit; }, get stancePreview() { return preview; }, get cultureSelNow() { return cultureSel; }, get ledgerNow() { return ledger; }, pts: { SUNDIAL_POS, LEDGER_POS, BELL_POS, RACK_POS }, VW, VH, setPage, rsynd, get hallPage() { return hallPage; }, hall, openHall, closeHall, get hallU() { return hallU; }, synd, sites: () => fisherySites(state), under, openDrawer, closeDrawer, get drU() { return drU; }, vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };
+window.__game = { guideV, rimMerge, mergers, mergeStats, camera, get visitNow() { return visit; }, get stancePreview() { return preview; }, get cultureSelNow() { return cultureSel; }, get ledgerNow() { return ledger; }, pts: { SUNDIAL_POS, LEDGER_POS, BELL_POS, RACK_POS }, VW, VH, setPage, rsynd, get hallPage() { return hallPage; }, hall, openHall, closeHall, get hallU() { return hallU; }, synd, sites: () => fisherySites(state), under, openDrawer, closeDrawer, get drU() { return drU; }, vit, digs, openVit, closeVit: () => { vitOpen = false; }, squadMoves: id => squadMoves(state, id), get cmdU() { return cmdU; }, visit: k => startVisit(k), setBp: v => { bp = !!v; }, get clock() { return clock; }, canRoad: (q, r) => canRoad(state, q, r), region, swapDissolve, canFound: (q, r) => canFound(state, q, r), enterTile: tl => endFold(tl.sid), cam, rcam, startFold, endFold, get foldP() { return foldP; }, get state() { return state; }, act, select: (q, r) => { selected = { q, r }; refreshPegs(); }, save, world };

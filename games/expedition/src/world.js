@@ -449,7 +449,7 @@ export function createWorld(canvas, state) {
   const sitePos = hexPos(SITE.q, SITE.r), HALL_H = 1.5, RF_H = HALL_H * 1.5;
   const pad = new THREE.Group(); pad.position.set(sitePos.x, TOP, sitePos.z); scene.add(pad);
   pad.add(cyl(.84, .9, .12, M.limeBox, 0, .06, 0, 6), cyl(.7, .7, .03, M.stone, 0, .13, 0, 6)); pad.children.forEach(c => { c.rotation.y = Math.PI / 6; }); shadowed(pad);
-  const padLabel = stoneLabel(3.4, 1.0); padLabel.rotation.x = -Math.PI / 2; padLabel.position.set(sitePos.x, TOP + .16, sitePos.z + .66); padLabel.userData.redraw('REFINERY'); let padTxt = 'REFINERY'; scene.add(padLabel);
+  const padLabel = stoneLabel(2.7, .9); padLabel.rotation.x = -Math.PI / 2; padLabel.position.set(sitePos.x + 1.3, TOP + .16, sitePos.z + .66); padLabel.userData.redraw('REFINERY'); let padTxt = 'REFINERY'; scene.add(padLabel);
   const beam = (a, b, r, m) => { const d = new THREE.Vector3().subVectors(b, a), c = cyl(r, r, d.length(), m, 0, 0, 0, 5); c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return c; };
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clay = mat('#a9683d');
   const rfs = {}; // refinery per charter, each a group at height RF_H
@@ -506,7 +506,7 @@ export function createWorld(canvas, state) {
     const fl = makeFlag(); fl.position.set(k === 'river' ? 1.05 : -1.0, 0, -.5); fl.scale.setScalar(1.4); g.add(fl); g.userData.flag = fl;
     const v = makeVillager(); v.position.set(k === 'river' ? -.25 : .25, 0, -.35); g.add(v); g.userData.v = v;
     const lab = makeSign(2.8, .8); lab.position.set(0, .016, .8); signs.push(lab); lab.userData.redraw(CULTURES[k].label); g.userData.lab = lab; g.add(lab);
-    const plab = inlay(1.0, .5, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.18, .02, .3); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE 100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
+    const plab = inlay(.8, .66, .08); plab.position.set((k === 'river' ? -1 : 1) * 1.1, .02, .34); plab.traverse(o => { o.receiveShadow = false; }); plab.userData.redraw('PRICE\n100%'); plab.visible = false; g.userData.plab = plab; g.add(plab);
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(C.r + .3, C.r + .3, 2.6, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.2; hit.userData.culture = k; g.add(hit);
     scene.add(shadowed(g)); cultureViews[k] = { g, hit }; return g;
   }
@@ -617,7 +617,7 @@ export function createWorld(canvas, state) {
       else if (edgeL < -lim) dx = (-lim - edgeL) / Math.max(.01, P(DEPOT.x - hw + 1) - edgeL);
       wsDx += (dx - wsDx) * Math.min(1, dt * 8); if (Math.abs(dx - wsDx) < .002) wsDx = dx;
       // in a visit it parks on the inner side of the forecourt, off the visited culture's road
-      const tgt = visitK === 'river' ? CULT.river.x + 1.7 : visitK === 'hills' ? CULT.hills.x - 1.7 : DEPOT.x + wsDx; wsLabel.position.x = (DEPOT.x + wsDx) + (tgt - (DEPOT.x + wsDx)) * visitE; wsLabel.visible = !(visitK === 'salt' && visitE > .15); }
+      const tgt = visitK === 'river' ? CULT.river.x + 1.48 : visitK === 'hills' ? CULT.hills.x - 1.48 : DEPOT.x + wsDx; wsLabel.position.x = (DEPOT.x + wsDx) + (tgt - (DEPOT.x + wsDx)) * visitE; wsLabel.visible = !(visitK === 'salt' && visitE > .15); }
     { const on = s.cultures.some(c => c.id === 'salt'); for (const o of saltParts) o.visible = on; cultureViews.salt.g.visible = on; }
     sheds.forEach((sh, i) => { const on = s.carts.length > i + 1; if (on && !sh.g.visible) { sh.g.visible = true; sh.t0 = synced ? t : t - 9; if (synced) onEvent('build'); } sh.g.visible = on && visitE < .5;
       const a = Math.min(1, (t - sh.t0) / .9); sh.g.scale.set(1, Math.max(.001, easeOutBack(a)), 1); });
@@ -697,7 +697,7 @@ export function createWorld(canvas, state) {
   function syncDrift(s, dt, t) {
     for (const cu of s.cultures) { const E = extras[cu.id]; if (!E) continue;
       // balance: the pan dips as the lowest price falls
-      const lo = Math.min(1, ...Object.values(cu.price)), pct = Math.round(lo * 100); if (pct !== E.pct) { E.pct = pct; cultureViews[cu.id].g.userData.lab.userData.redraw(CULTURES[cu.id].label + (pct < 100 ? '  ' + pct + '%' : '')); cultureViews[cu.id].g.userData.plab.userData.redraw('PRICE ' + pct + '%'); }
+      const lo = Math.min(1, ...Object.values(cu.price)), pct = Math.round(lo * 100); if (pct !== E.pct) { E.pct = pct; cultureViews[cu.id].g.userData.lab.userData.redraw(CULTURES[cu.id].label + (pct < 100 ? '  ' + pct + '%' : '')); cultureViews[cu.id].g.userData.plab.userData.redraw('PRICE\n' + pct + '%'); }
       const want = (1 - lo) * .75; E.tilt += (want - E.tilt) * Math.min(1, dt * 3);
       E.beam.rotation.z = -E.side * 0 + E.tilt; E.pans.forEach(pg => { pg.rotation.z = -E.tilt; });
       E.heap.visible = true;
@@ -708,7 +708,7 @@ export function createWorld(canvas, state) {
         if (fresh && synced) onEvent('order');
         if (o && o.done && !E.wasDone && synced) onEvent('filled'); if (!o && E.hadOrder && !E.wasDone && synced) onEvent('lapse'); E.wasDone = !!(o && o.done); E.hadOrder = !!o; }
       const ev = E.ev.userData; E.vis += ((o ? 1 : 0) - E.vis) * Math.min(1, dt * 2.2); if (!o && E.vis < .02) E.vis = 0;
-      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop * (1.4 - .65 * (cultureViews[cu.id].g.userData.ve || 0))); E.candle.scale.setScalar(1.15 * pop);
+      E.env.visible = E.tab.visible = E.candle.visible = E.vis > .02; const arrive = easeInOut(E.vis); const pop = Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive); E.tab.scale.setScalar(pop * (1.4 - .65 * (cultureViews[cu.id].g.userData.ve || 0))); E.tab.position.z = .55 - .32 * (cultureViews[cu.id].g.userData.ve || 0); E.candle.scale.setScalar(1.15 * pop);
       E.env.position.set(E.home.x, -(1 - arrive) * .3, E.home.z); E.env.scale.setScalar(1.1 * Math.max(.001, o ? easeOutBack(Math.min(1, E.vis)) : arrive));
       const bowing = cu.bow && cu.bow.kind === 'filled' && s.time - cu.bow.t < 1.4 ? Math.sin(Math.min(1, (s.time - cu.bow.t) / 1.4) * Math.PI) : 0;
       ev.body.rotation.x = .05 * Math.sin(t * 1.3) + bowing * .9; E.ev.rotation.y = Math.PI * .1 * -E.side + (E.side < 0 ? 0 : 0) + (1 - arrive) * .8; E.ev.position.y = Math.abs(Math.sin(t * 6)) * .03 * (1 - arrive);
@@ -903,7 +903,7 @@ export function createWorld(canvas, state) {
   const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .3, 12, 1, true), new THREE.MeshStandardMaterial({ color: PAL.ochre, roughness: 1, side: THREE.DoubleSide }));
   cloth.position.y = -.58; cloth.material.color.set('#8a7a5a'); bellPivot.add(cloth);
   shadowed(bell);
-  const bellLabel = inlay(2.5, 1.15); bellLabel.position.set(BELL_POS.x - .15, 0, PLINTH.z0 + .75); scene.add(bellLabel); let bellTxt = '';
+  const bellLabel = inlay(2.1, 1.15); bellLabel.position.set(BELL_POS.x - .85, 0, PLINTH.z0 + .75); scene.add(bellLabel); let bellTxt = '';
   let bellT = -9, clothK = 0;
   // ledger: the book lifts toward the camera and its page becomes the save menu
   const book = new THREE.Group(); book.position.copy(LEDGER_POS); book.scale.setScalar(1.3); scene.add(book);

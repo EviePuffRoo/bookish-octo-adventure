@@ -87,7 +87,7 @@ export function createRegion(world, state) {
     const bed = new THREE.Mesh(new THREE.CylinderGeometry(RS * .9, RS * .9, .06, 6), mat('#a8977a', 1)); bed.position.y = -.02; bed.receiveShadow = true; table.add(bed); }
   const hexGeo = new THREE.CylinderGeometry(RS * .97, RS * .99, TOPR + .1, 6); hexGeo.translate(0, (TOPR + .1) / 2 - .1, 0);
   const tmats = {}; const tmat = k => tmats[k] || (tmats[k] = pbr(TERR[k][0], tintFor(TERR[k][1], TERR[k][2]), 2, 1));
-  const tiles = {}, hits = [], onRoad = new Set(), trees = [], smokes = [], walkers = [];
+  let treesN = -1; const tiles = {}, hits = [], onRoad = new Set(), trees = [], smokes = [], walkers = [];
   for (const cid of Object.keys(CULT_AT)) roadPathTo(cid).forEach(h => onRoad.add(h.q + ',' + h.r));
   const mkTree = (x, z, s) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.add(cyl(.06, .09, .4, M.wood, 0, .2, 0, 5)); for (let j = 0; j < 2; j++) g.add(cone(.4 - j * .1, .7, M.leaf, 0, .6 + j * .38, 0, 6, 0)); g.userData.ph = x * 1.7 + z; trees.push(g); return g; };
   const mkGrove = (kit, x = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.add(kit); g.userData.ph = x * 1.7 + z + trees.length; trees.push(g); return g; };
@@ -230,6 +230,7 @@ export function createRegion(world, state) {
     const rv = easeInOut(clamp((f - .7) / .3, 0, 1)); for (const k in roads) { roads[k].m.geometry.setDrawRange(0, Math.floor(roads[k].N * rv) * 6); roads[k].m.visible = rv > .01; }
     // idle life: wind in the trees, smoke from the cultures, villagers walking the roads
     const settled = f > .97, wind = Math.sin(t * .7) * .5 + .5;
+    if (treesN !== trees.length) { treesN = trees.length; for (const tr of trees) tr.traverse(c => { if (c.isMesh) c.castShadow = false; }); } // swaying groves cast no shadow (they cannot be merged, and each would cost a draw call twice)
     for (const tr of trees) { const gust = Math.sin(t * 1.1 - tr.userData.ph * .6) * .5 + .5; tr.rotation.z = Math.sin(t * 2.2 + tr.userData.ph) * (.07 + .1 * wind + .12 * gust); tr.rotation.x = Math.cos(t * 1.7 + tr.userData.ph) * .06; }
     for (const S of smokes) S.sm.forEach((m, i) => { const a = ((t * .28 + i / S.sm.length) % 1); m.visible = true; m.position.set(S.x + a * .5 + Math.sin(a * 6 + i) * .05, S.y + a * 1.1, S.z); m.scale.setScalar(.5 + a * 1.4); m.material.opacity = Math.min(1, a * 5) * (1 - a) * .55; });
     for (const k in roads) for (const w of roads[k].ws) { const ph = (w.u0 + t * w.spd) % 2, u = ph < 1 ? ph : 2 - ph, p = roads[k].curve.getPoint(Math.min(.98, Math.max(.02, u))), q = roads[k].curve.getPoint(Math.min(.99, u + .01));

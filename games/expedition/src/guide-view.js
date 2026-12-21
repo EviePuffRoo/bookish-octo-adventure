@@ -8,7 +8,7 @@ import { easeInOut, easeOut, easeOutBack, hexPos, TOP } from './world.js';
 import { CHAPTERS, SEALS, currentSeal, isBroken, unseenBreaks, chalkOn, currentChapter, NOTES, SEAL_DUST } from './guidance.js';
 
 const PARCH = '#E8DCC2', PARCH_DK = '#CDBF9F', WOOD = '#7B5A3A', WOOD_DK = '#4E3822', CREAM = '#F3E8CC', CHALK = '#F6F1E2'; // parchment is limestone lightened; wood is the world's plank colour
-const KS = .185, LECT_POS = new THREE.Vector3(-4.45, .2, -5.8), STONE_POS = new THREE.Vector3(-4.6, .2, -4.55);
+const KS = .185, LECT_POS = new THREE.Vector3(-4.3, .2, -5.35), STONE_POS = new THREE.Vector3(-4.5, .2, -3.95), LECT_S = 1.5, STONE_S = 2.0; // rim furniture is drawn large: each reads as a book and a stone (>= 44px) on a 412px phone
 const WASH = { river: PAL.lichen, hills: PAL.ochre, salt: PAL.slate }; // the illustrations lean toward the culture your main export feeds
 const PLINTH_RECT = { x0: -5.8, x1: 5.8, z0: -6.9, z1: 13.6 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -65,8 +65,8 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
 
   // ---- the lectern and the ? stone (rim furniture, kit pieces) ----
   // the kit lectern with the closed Founding Book (its clasp is the metal piece) lying on the slope
-  const lect = new THREE.Group(); lect.position.copy(LECT_POS); const lectBody = bake([['BookStand', 0, 0, 0, 0, 1], ['Book_7', 0, 1.34, -.03, 0, 1.25, .55]]); lectBody.children.forEach(m => m.geometry.scale(KS * 7.5, KS * 7.5, KS * 8.5)); lect.add(lectBody); world.rimG.add(lect);
-  const stone = new THREE.Group(); stone.position.copy(STONE_POS); stone.add(bake([['Rock_Medium_2', 0, 0, 0, .6, .22], ['Pebble_Round_1', -.35, 0, .25, 0, .5]])); world.rimG.add(stone);
+  const lect = new THREE.Group(); lect.position.copy(LECT_POS); lect.scale.setScalar(LECT_S); const lectBody = bake([['BookStand', 0, 0, 0, 0, 1], ['Book_7', 0, 1.34, -.03, 0, 1.25, .55]]); lectBody.children.forEach(m => m.geometry.scale(KS * 7.5, KS * 7.5, KS * 8.5)); lect.add(lectBody); world.rimG.add(lect);
+  const stone = new THREE.Group(); stone.position.copy(STONE_POS); stone.scale.setScalar(STONE_S); stone.add(bake([['Rock_Medium_2', 0, 0, 0, .6, .22], ['Pebble_Round_1', -.35, 0, .25, 0, .5]])); world.rimG.add(stone);
   const qMark = canvasMesh(128, 128, 1.15, 1.15); { const g = qMark.userData.cv.getContext('2d'); g.clearRect(0, 0, 128, 128); g.font = `104px ${FONT_CARVED}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 10; g.lineJoin = 'round'; g.strokeStyle = '#2C2014'; g.strokeText('?', 64, 70); g.fillStyle = CREAM; g.fillText('?', 64, 70); qMark.userData.tex.needsUpdate = true; } // carved: cream letter, dark cut
   qMark.material.depthTest = false; qMark.renderOrder = 4; qMark.rotation.x = -.9; qMark.position.set(0, .62, .5); stone.add(qMark);
@@ -153,7 +153,7 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
 
   // ---- chalk marks: wobbly limestone-white strokes that draw on over .6s, then breathe ----
   const chalkTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    g.clearRect(0, 0, 256, 32); for (let i = 0; i < 2600; i++) { const x = r() * 256, y = 2 + r() * 28, d = Math.abs(y - 16) / 14; g.fillStyle = `rgba(255,252,240,${(1 - d * d) * (.35 + r() * .65)})`; g.fillRect(x, y, 1 + r() * 2, 1 + r()); }
+    g.clearRect(0, 0, 256, 32); for (let i = 0; i < 7000; i++) { const x = r() * 256, y = 2 + r() * 28, d = Math.abs(y - 16) / 14; g.fillStyle = `rgba(255,252,240,${(1 - d * d) * (.7 + r() * .3)})`; g.fillRect(x, y, 1 + r() * 2, 1 + r()); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
   const chalk = { mesh: null, key: '', t0: 0, total: 0, vis: 0, at: null };
   function strokeQuads(pts, w, y, pos, uv, idx) { // a ribbon along pts (x, z pairs), flat at height y
@@ -167,12 +167,12 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const nx = -dz, nz = dx, A = R + 3.0, Bd = R + .35, arrow = [];
     for (let i = 0; i <= 12; i++) { const u = i / 12, d = A + (Bd - A) * u, bow = Math.sin(u * Math.PI) * .28; arrow.push([t.x + dx * d + nx * bow, t.z + dz * d + nz * bow]); }
     const tip = arrow[12], hd = a => [[tip[0], tip[1]], [tip[0] + (dx * Math.cos(a) - dz * Math.sin(a)) * .62, tip[1] + (dx * Math.sin(a) + dz * Math.cos(a)) * .62]];
-    const q1 = strokeQuads(ring, .24, t.y, pos, uv, idx), q2 = strokeQuads(arrow, .24, t.y, pos, uv, idx), q3 = strokeQuads(hd(.5), .21, t.y, pos, uv, idx), q4 = strokeQuads(hd(-.5), .21, t.y, pos, uv, idx);
+    const q1 = strokeQuads(ring, .42, t.y, pos, uv, idx), q2 = strokeQuads(arrow, .42, t.y, pos, uv, idx), q3 = strokeQuads(hd(.5), .36, t.y, pos, uv, idx), q4 = strokeQuads(hd(-.5), .36, t.y, pos, uv, idx);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
     // quads are two triangles each: stroke starts, so progress can reveal them in drawing order
     chalk.q = [q1, q2, q3, q4];
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: chalkTex, color: '#FFFFFF', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); m.renderOrder = 9; m.frustumCulled = false;
-    const sh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: chalkTex, color: PAL.loam, transparent: true, opacity: .55, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); sh.position.set(.05, 0, .07); sh.renderOrder = 8; sh.frustumCulled = false; m.add(noPick(sh)); m.userData.sh = sh; // a faint loam shadow keeps the chalk readable on pale stone
+    const sh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: chalkTex, color: PAL.loam, transparent: true, opacity: .8, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); sh.position.set(.05, 0, .07); sh.renderOrder = 8; sh.frustumCulled = false; m.add(noPick(sh)); m.userData.sh = sh; // a faint loam shadow keeps the chalk readable on pale stone
     return noPick(m);
   }
   function syncChalk(s, clock, ctx, plain) {
@@ -184,7 +184,7 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
     let n = 0; const qs = chalk.q; // ring takes the first 62%, the arrow 26%, the head the last 12%
     const ringP = clamp(pe / .62, 0, 1), arrP = clamp((pe - .62) / .26, 0, 1), headP = clamp((pe - .88) / .12, 0, 1);
     n = Math.floor(ringP * qs[0]) + Math.floor(arrP * qs[1]) + Math.floor(headP * qs[2]) * 2;
-    chalk.mesh.geometry.setDrawRange(0, n * 6); chalk.mesh.visible = n > 0; chalk.mesh.material.opacity = p < 1 ? 1 : .8 + .17 * Math.sin(clock * 1.5); chalk.mesh.userData.sh.material.opacity = .55 * chalk.mesh.material.opacity;
+    chalk.mesh.geometry.setDrawRange(0, n * 6); chalk.mesh.visible = n > 0; chalk.mesh.material.opacity = p < 1 ? 1 : .93 + .07 * Math.sin(clock * 1.5); chalk.mesh.userData.sh.material.opacity = .8 * chalk.mesh.material.opacity;
     chalk.at = { x: t.x, z: t.z }; world.setChalk(chalk.at);
   }
 
@@ -250,8 +250,8 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
   }
 
   // ---- sync, taps ----
-  function lectScreen() { return toScreen(tmp2.copy(LECT_POS).add(new THREE.Vector3(0, .6, 0))); }
-  function stoneScreen() { return toScreen(tmp2.copy(STONE_POS).add(new THREE.Vector3(0, .25, 0))); }
+  function lectScreen() { return toScreen(tmp2.copy(LECT_POS).add(new THREE.Vector3(0, .6 * LECT_S, 0))); }
+  function stoneScreen() { return toScreen(tmp2.copy(STONE_POS).add(new THREE.Vector3(0, .25 * STONE_S, 0))); }
   function open(s, clock) { if (B.open) return; B.open = true; B.t0 = clock; B.ch = unseenBreaks(s).length ? SEALS.find(x => x.id === unseenBreaks(s)[0]).ch : currentChapter(s); B.flip = null; sfx.bookopen(); }
   function close() { if (!B.open) return; B.open = false; B.t0 = -9; sfx.page(); }
   function flipTo(ch, clock) { if (ch < 0 || ch >= CHAPTERS.length || ch === B.ch || (B.flip && B.flip.t < .6)) return false; B.flip = { from: B.ch, to: ch, t0: clock, swapped: false }; sfx.page(); return true; }
@@ -265,7 +265,7 @@ export function createGuideView({ world, VW, VH, act, sfx }) {
     if (n > B.lastN) { B.lastN = n; if (!B.open) { B.kick = clock; sfx.sealbreak(); const sl = SEALS.find(x => x.id === g.last.id); world.floater((sl && sl.clasp ? 'CLASP OPENED · +1 SHARD' : 'SEAL BROKEN · +' + SEAL_DUST + ' DUST'), tmp.copy(LECT_POS).setY(2.3), clock, undefined, true); } }
     if (g.seq !== B.seq) { B.seq = g.seq; if (g.last && g.last.id.startsWith('note:') && !B.open) { B.kick = clock; sfx.hint(); world.floater('MARGIN NOTE · +1 DUST', tmp.copy(LECT_POS).setY(2.3), clock, undefined, true); } }
     const k = clock - B.kick, hop = k >= 0 && k < 1.2 ? Math.sin(k / 1.2 * Math.PI) * Math.exp(-k * .8) : 0;
-    lect.position.y = LECT_POS.y + hop * .12; lect.rotation.z = Math.sin(k * 16) * .05 * hop; lect.visible = true;
+    lect.position.y = LECT_POS.y + hop * .12; lect.rotation.z = Math.sin(k * 16) * .05 * hop; lect.visible = stone.visible = !!ctx.plain || B.a > .02; // the rim furniture belongs to the settlement view; a visit or the region shows none of it
     if (unseen.length && !B.open && ctx.plain && Math.sin(clock * 1.6) > .97) world.pulseAt(LECT_POS.x, LECT_POS.z, clock, '#C8963E', 1.0, .3);
     // open / close ease
     const target = B.open && ctx.plain ? 1 : 0; if (B.open && !ctx.plain) close();
