@@ -3,8 +3,9 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Second test version.** The first proved that placing things and watching the town grow is fun. This one asks whether
-seasons and raiders make the valley less tame without making it less cozy.
+**Third test version.** It answers what the second one showed: rearranging was invisible, the raiders' stakes were unclear, and there was
+nothing left to want after about day 25. New here: third levels with a choice of craft, the fishery, orchard and smithy, the four-stage
+River Hall, gifts from the raiders, free moving days and river trade.
 
 ## Play it
 `npm start`, then open the printed address on a phone on the same Wi-Fi. No install step and no dependencies.
@@ -24,5 +25,5 @@ seasons and raiders make the valley less tame without making it less cozy.
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |
 | `game/src/view.js`, `main.js`, `sound.js` | Drawing, screens and touch, sound. |
 | `game/assets/` | Every picture, font and sound. See `CREDITS.md`. |
-| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `winter`, `spring`, `summer`, `autumn`, `all`) (needs Playwright and Pillow). |
+| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `all`) (needs Playwright and Pillow). |
 | `test/` | `npm test` |

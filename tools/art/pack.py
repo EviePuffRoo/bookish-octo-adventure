@@ -21,6 +21,6 @@ if os.path.exists(f'{src}/meta.json'):
         if x + im.width + 2 > W: x, y, row = 0, y + row + 2, 0
         sheet.paste(im, (x, y)); out[k] = [x, y, im.width, im.height, round(ax, 1), round(ay, 1)]
         x += im.width + 2; row = max(row, im.height)
-    sheet.crop((0, 0, W, y + row)).save(f'{dst}/{name}.webp', quality=88, method=6)
+    sheet.crop((0, 0, W, y + row)).save(f'{dst}/{name}.webp', quality=84, method=6)
     json.dump(out, open(f'{dst}/{name}.json', 'w'), separators=(',', ':'))
     print(name, W, y + row)
