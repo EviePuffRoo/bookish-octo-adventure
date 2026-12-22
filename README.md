@@ -3,9 +3,10 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Eighth test version.** Pinewood is now a town of guests. Travelers come by raft, each with a wish for a home and a talent; please them and
-they stay for good, old friends side by side count twice, and Pinewood's ranks count guests instead of people. It replaces the sixth
-version's sluices, which were not fun. Festivals are planned next. Kept from the sixth: stores have a limit and the extra
+**Ninth test version.** Each season a town may host one festival, judged on the last evening: two things about the layout and one gift, a star
+each. Stars earn a tradition, a lasting change to the rules with a cost. A town keeps four, so festivals decide what kind of town it becomes.
+They replace season goals and season plans. Great works need only Rivertown, and the canal joins every workplace on its banks. Pinewood is a town
+of guests: travelers with a wish, a talent and an old friend, and its ranks count guests instead of people. Kept from the sixth: stores have a limit and the extra
 goes into the county's works; one great work, a canal or a lake, changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
 
 ## Play it
@@ -23,6 +24,7 @@ goes into the county's works; one great work, a canal or a lake, changes Riverto
 |---|---|
 | `game/src/rules.js` | All rules and numbers, no drawing. Costs and unlocks are at the top. |
 | `game/src/guests.js` | Pinewood's guests: the cast, their wishes, talents and friends. |
+| `game/src/festivals.js` | Festivals, what they judge, and the traditions they leave behind. |
 | `game/src/channels.js` | Paints the canal out of the valley's own picture. |
 | `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
 | `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works, great works, resting. |

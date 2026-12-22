@@ -1,5 +1,6 @@
 // The game's rules, with no drawing and no clock: every function takes a plain-JSON state. See test/rules.test.mjs.
-import { arrive, pass, evict, living, guestCount, town as talents, CAST } from './guests.js';
+import { arrive, pass, evict, living, guestCount, town as talents } from './guests.js';
+import { TRADITIONS, GAIN, LOSS, beside, celebrate, festival } from './festivals.js';
 import { COLS, ROWS, RIVER, MAPS, isRiver, isCrag, isCliff, isCanal, isLake, level, inside } from './map.js';
 
 export const TYPES = {
@@ -119,7 +120,7 @@ export const FINDS = [
   { id: 'runoff',  name: 'Downhill all the way', place: 'pine', clue: 'Upriver, water does not need to be carried. Only pointed.', text: 'A spring house waters everything growing below it.', perk: 'Spring houses reach one more column each way.' },
   { id: 'porch',   name: 'A light on the porch', place: 'pine', clue: 'Upriver, someone on the raft is looking for a home.', text: 'The first guest unpacked, and word got around.', perk: 'Guests wait 4 days longer before they move on.' },
   { id: 'pals',    name: 'Old friends',      place: 'pine', clue: 'Upriver, every guest has somebody they miss.', text: 'Two old friends, one garden fence, and a great deal of talking.', gift: { food: 60, wood: 60, coin: 60 } },
-  { id: 'known',   name: 'A town people talk about', place: 'pine', clue: 'Upriver, ten good stories travel faster than one.', text: 'Ten guests have made Pinewood their home.', perk: 'A new guest can come every day.' },
+  { id: 'known',   name: 'A town people talk about', place: 'pine', clue: 'Upriver, ten good stories travel faster than one.', text: 'Ten guests have made Pinewood their home.', perk: 'You choose who comes next: invite them from the ledger.' },
   { id: 'bolt',    name: 'First bolt of cloth', clue: 'Upriver, winter coats are thin. Who grows the flax?', text: 'Weavers turn flax from the farms into cloth for Pinewood.', perk: 'Every weaver weaves 1 more.' },
   { id: 'master2', name: 'Masterwork',       clue: 'The very best work needs something from the other valley.', text: 'Stone and cloth raise finished buildings to masterworks.', gift: { food: 80, coin: 120 } },
   { id: 'guards',  name: 'Well-fed guards',  clue: 'Raiders respect a tower that smells of breakfast.',      text: 'Your guards sent the raiders home.',                   perk: 'Every watchtower guards 1 stronger.' },
@@ -127,11 +128,11 @@ export const FINDS = [
   { id: 'friends', name: 'Raiders’ round',   clue: 'Even a raider gets thirsty.',                            text: 'The raiders came to rob you and stayed for supper.',   perk: 'Riverside taverns earn 2 more coin.' },
 ];
 
-export function newGame(map = 'home') { return { v: 1, map, day: 1, food: 8, wood: 22, coin: 10, jobs: 3, next: 1, b: [], trees: [...MAPS[map].trees], planted: 0, ribbons: 0, friends: 0, known: [], works: 0, stone: 0, cloth: 0, linked: false, plan: null, offer: null, bank: 0, yard: [], form: '', guests: [], away: {}, met: [], nextGuest: 0, land: 4, goal: null, send: null, news: [], found: [], finds: [], rank: 0, best: 0, raid: null, raids: 0, wins: 0, nextRaid: 8, gifts: [], moved: 0 }; }
+export function newGame(map = 'home') { return { v: 1, map, day: 1, food: 8, wood: 22, coin: 10, jobs: 3, next: 1, b: [], trees: [...MAPS[map].trees], planted: 0, ribbons: 0, stars: 0, fest: null, held: {}, trad: [], prizes: [], friends: 0, known: [], works: 0, stone: 0, cloth: 0, linked: false, bank: 0, yard: [], form: '', guests: [], away: {}, met: [], nextGuest: 0, land: 4, send: null, news: [], found: [], finds: [], rank: 0, best: 0, raid: null, raids: 0, wins: 0, nextRaid: 8, gifts: [], moved: 0 }; }
 // towns saved by the first test version still open
-export function upgrade(s) { const old = s; s = { ...newGame(s.map), ...s, b: s.b.map(b => ({ ...b })) }; if (old.market && !s.gifts.length) s.gifts.push('market'); delete s.market; s.found = s.found.map(i => i === 'murky' ? 'bark' : i).filter(i => FINDS.some(f => f.id === i)); if (s.nextRaid < s.day) s.nextRaid = s.day + 1; delete s.log; if (s.map === 'pine' && old.land !== 2 && old.land !== 4) reland(s); else if (old.land === 2) delete s.rebuilt; delete s.ch; s.land = 4; if (s.goal && !goalOf(s)) s.goal = null; if (!s.goal && s.rank && daysLeft(s) > 2) newGoal(s); if (s.plan && !planOf(s)) s.plan = null; if (s.offer?.some(id => !PLANS.some(p => p.id === id))) s.offer = null; if (s.rank > 1 && !s.plan && !s.offer) offerPlans(s); if (!old.away) { s.nextGuest = s.day; arrive(s); } return s; }
+export function upgrade(s) { const old = s; s = { ...newGame(s.map), ...s, b: s.b.map(b => ({ ...b })) }; if (old.market && !s.gifts.length) s.gifts.push('market'); delete s.market; s.found = s.found.map(i => i === 'murky' ? 'bark' : i).filter(i => FINDS.some(f => f.id === i)); if (s.nextRaid < s.day) s.nextRaid = s.day + 1; delete s.log; if (s.map === 'pine' && old.land !== 2 && old.land !== 4) reland(s); else if (old.land === 2) delete s.rebuilt; delete s.ch; s.land = 4; if (!old.trad) s.ribbons *= 2; delete s.goal; delete s.plan; delete s.offer; if (s.fest && !festival(s.fest.id)) s.fest = null; s.trad = s.trad.filter(q => TRADITIONS.some(t => t.id === q.id)); s.news = s.news.filter(q => q[0] !== 'goal'); if (!old.away) { s.nextGuest = s.day; arrive(s); } return s; }
 // A Pinewood from version 5 (land 2) still fits. Any other (the first one, or the one with sluices, land 3) is paid back in full, channels too, and the first jobs are done at once
-function reland(s) { const old = s.b; for (const b of old) for (const k in b.paid || {}) s[k] += b.paid[k]; for (const q of s.ch || []) { const n = isCliffIn(q) ? 5 : 1; s.wood += n; s.coin += n; } Object.assign(s, { b: [], finds: [], trees: [...MAPS.pine.trees], planted: 0, send: null, raid: null, goal: null, plan: null, offer: null, rebuilt: s.land === 3 ? 'sluices' : 'land' }); s.bank = Math.max(14, old.reduce((n, b) => n + b.lvl + (b.form ? 1 : 0), 0)); s.jobs = jobsPerDay(s) + s.bank; }
+function reland(s) { const old = s.b; for (const b of old) for (const k in b.paid || {}) s[k] += b.paid[k]; for (const q of s.ch || []) { const n = isCliffIn(q) ? 5 : 1; s.wood += n; s.coin += n; } Object.assign(s, { b: [], finds: [], trees: [...MAPS.pine.trees], planted: 0, send: null, raid: null, fest: null, rebuilt: s.land === 3 ? 'sluices' : 'land' }); s.bank = Math.max(14, old.reduce((n, b) => n + b.lvl + (b.form ? 1 : 0), 0)); s.jobs = jobsPerDay(s) + s.bank; }
 const isCliffIn = q => { const [c, r] = q.split(',').map(Number); return MAPS.pine.ledge.some(l => l[c] === r); };
 const has = (s, id) => s.found.includes(id);
 export const at = (s, c, r) => s.b.find(b => b.c === c && b.r === r);
@@ -140,10 +141,10 @@ const around = b => NB.map(([x, y]) => [b.c + x, b.r + y]).filter(([c, r]) => in
 export const near = (s, b) => around(b).map(([c, r]) => at(s, c, r)).filter(n => n && !n.wait);
 export const isHome = b => b.t === 'cottage';
 export const treesBy = (s, b) => around(b).filter(([c, r]) => s.trees.includes(c + ',' + r)).length;
-const waterRows = b => around(b).filter(([c, r]) => isRiver(c, r)).map(([c, r]) => isCanal(c, r) ? 99 : r); // 99 is the canal: always clean, and below everything
-const byCanal = b => around(b).some(([c, r]) => isCanal(c, r)), byLake = b => around(b).some(([c, r]) => isLake(c, r));
+export const waterRows = b => around(b).filter(([c, r]) => isRiver(c, r)).map(([c, r]) => isCanal(c, r) ? 99 : r); // 99 is the canal: always clean, and below everything
+const byLake = b => around(b).some(([c, r]) => isLake(c, r));
 export const hall = s => s.b.find(b => b.t === 'hall' && !b.wait)?.lvl || 0;
-export const jobsPerDay = s => 3 + (has(s, 'watch') ? 1 : 0) + (hall(s) > 1 ? 1 : 0) + (s.rank > 3 ? 1 : 0) + (s.works > 2 ? 1 : 0) + (s.plan === 'build' ? 2 : 0) + talents(s, 'job');
+export const jobsPerDay = s => 3 + (has(s, 'watch') ? 1 : 0) + (hall(s) > 1 ? 1 : 0) + (s.rank > 3 ? 1 : 0) + (s.works > 2 ? 1 : 0) + talents(s, 'job');
 // Stores have a limit. What does not fit is never lost: the county puts it into its next great work (see county.js)
 export const cap = s => 150 + 150 * s.rank + 50 * hall(s) + talents(s, 'store');
 export const peopleIn = b => b.wait || !isHome(b) ? 0 : b.master ? GRAND[b.form].people + 4 : b.form === 'long' ? 8 : b.form ? (b.lvl > 1 ? GRAND[b.form].people : b.form === 'row' ? 6 : 4) : 2;
@@ -166,7 +167,8 @@ export const openBy = (s, b) => around(b).filter(([c, r]) => !isRiver(c, r) && !
 const reach = (s, m) => 1 + (has(s, 'runoff') ? 1 : 0) + (m.craft === 'a' ? 2 : 0);
 export const watered = (s, m) => s.b.filter(b => !b.wait && ['farm', 'orchard', 'herbalist'].includes(b.t) && Math.abs(b.c - m.c) <= reach(s, m) && level(b.c, b.r) < level(m.c, m.r)); // everything a spring house can reach downhill
 const cragsBy = b => around(b).filter(([c, r]) => isCrag(c, r)).length;
-export const greenPower = s => s.ribbons >= 7 ? 4 : s.ribbons >= 3 ? 3 : 2;
+export const GREENS = [6, 14]; // festival stars that make every village green grander
+export const greenPower = s => s.ribbons >= GREENS[1] ? 4 : s.ribbons >= GREENS[0] ? 3 : 2;
 // buildings in raider colours that touch each other, four or more, longhouses included
 export function quarter(s) { const red = s.b.filter(b => !b.wait && (b.style || b.form === 'long')), out = new Set(), seen = new Set();
   if (red.some(b => b.style)) for (const b of red) if (!seen.has(b.id)) { const g = [b]; seen.add(b.id); for (const x of g) for (const n of near(s, x)) if (red.includes(n) && !seen.has(n.id)) { seen.add(n.id); g.push(n); } if (g.length > 3) for (const x of g) out.add(x.id); }
@@ -176,10 +178,10 @@ export const watchPower = (s, b) => (b.lvl > 1 ? 3 : 1) + (has(s, 'guards') ? 1 
 
 // what every building makes in a day, with the reasons (shown when you tap it)
 export function rates(s) {
-  const plan = PLANS.find(p => p.id === s.plan), springs = s.b.filter(b => b.t === 'springhouse' && !b.wait), out = new Map(), murk = murkyRows(s), S = season(s), pine = s.map === 'pine', Q = quarter(s), fame = renown(s).k, gp = greenPower(s), live = living(s);
+  const springs = s.b.filter(b => b.t === 'springhouse' && !b.wait), out = new Map(), murk = murkyRows(s), S = season(s), pine = s.map === 'pine', Q = quarter(s), fame = renown(s).k, gp = greenPower(s), live = living(s);
   for (const b of s.b) {
     const o = { food: 0, wood: 0, coin: 0, stone: 0, cloth: 0, grow: 0, why: [] }; out.set(b.id, o); if (b.wait) continue; const A = b.craft === 'a', C = b.craft === 'b';
-    const add = (k, n, t) => { if (n) { o[k] += n; o.why.push([k, n, t]); } }, nb = near(s, b), n = t => nb.filter(x => x.t === t).length, big = b.lvl > 1;
+    const add = (k, n, t) => { if (n) { o[k] += n; o.why.push([k, n, t]); } }, nb0 = near(s, b), nb = beside(s, b), n = t => nb.filter(x => x.t === t).length, big = b.lvl > 1;
     const calm = nb.some(x => x.t === 'runestone'), wet = waterRows(b), clean = wet.some(r => !murk.has(r));
     if (isHome(b)) { add('coin', b.form && b.lvl > 1 ? GRAND[b.form].rent : b.form === 'row' ? 3 : b.form ? 2 : 1, 'rent'); if (b.form === 'long' && has(s, 'kin')) add('coin', 3, 'shared hearths'); if (b.form === 'long') add('food', -2, 'the clan eats'); if (hall(s) > 2) add('coin', 1, 'the hall bell'); } if (isHome(b) && S === WINTER && (n('bakery') || n('tavern'))) add('coin', 1, 'warm neighbors');
     if (b.t === 'farm') { add('food', pine && !wet.length ? 1 : big ? 4 : 2, pine && !wet.length ? 'thin hill soil' : 'fields'); if (clean) add('food', big ? 4 : 2, 'clean river'); else if (wet.length) add('food', -1, 'muddy river');
@@ -204,14 +206,15 @@ export function rates(s) {
     if (b.t === 'weaver') { add('cloth', 1 + (has(s, 'bolt') ? 1 : 0), 'the loom'); add('cloth', nb.filter(x => x.t === 'farm' || x.form === 'garden').length, 'flax from next door'); if (big) add('cloth', 1, 'a second loom'); if (A) add('cloth', 3, 'great looms'); if (C) add('coin', 5 * nb.filter(x => isHome(x) || x.t === 'market').length, 'the dyers'); }
     if (pine && ['farm', 'orchard', 'herbalist'].includes(b.t)) { const drop = Math.max(0, ...springs.filter(m => Math.abs(b.c - m.c) <= reach(s, m)).map(m => (level(m.c, m.r) - level(b.c, b.r)) * (m.lvl > 1 ? 4 : 3))); add('food', drop, 'water from above'); }
     if (pine && isHome(b)) add('coin', level(b.c, b.r), 'the view');
-    for (const x of [b, ...nb]) { const q = live.get(x.id); if (!q?.ok || q.g.town) continue; const { g } = q; if (x === b ? g.self : g.at === 'any' ? !done(b) && b.t !== 'hall' : g.at?.includes(b.t)) add(g.k, g.n * (q.pal ? 2 : 1), x === b ? g.name + ' the ' + g.job : g.name + ' next door'); }
+    for (const x of [b, ...nb0]) { const q = live.get(x.id); if (!q?.ok || q.g.town) continue; const { g } = q; if (x === b ? g.self : g.at === 'any' ? !done(b) && b.t !== 'hall' : g.at?.includes(b.t)) add(g.k, g.n * (q.pal ? 2 : 1), x === b ? g.name + ' the ' + g.job : g.name + ' next door'); }
     if (byLake(b)) { if (isHome(b)) add('coin', 4, 'lake view'); if (b.t === 'fishery') add('food', 8, 'lake fish'); if (b.t === 'tavern') add('coin', 6, 'lake terrace'); }
     { const k = { farm: 'food', orchard: 'food', fishery: 'food', woodcutter: 'wood', sawmill: 'wood' }[b.t], m = nb.filter(x => x.t === 'smithy'); if (k) for (const x of m) add(k, (x.lvl > 1 ? 4 : 3) + (x.craft === 'a' ? 3 : 0), 'good tools'); }
     if (b.t === 'farm' || b.form === 'garden') add('food', 4 * nb.filter(x => x.t === 'orchard' && x.craft === 'b').length, 'honey');
     if (hall(s) > 3 && CRAFTS[b.t] && nb.some(x => CRAFTS[x.t] && x.t !== b.t)) { const k = ['food', 'wood', 'coin'].sort((x, y) => o[y] - o[x])[0]; add(k, 1, 'the golden roof'); }
-    { const k = ['food', 'wood', 'coin'].sort((x, y) => o[y] - o[x])[0]; if (o[k] > 0) { if (CRAFTS[b.t] && byCanal(b)) add(k, 4, 'canal boats'); if (n('green')) add(k, gp, 'village green'); if (Q.has(b.id)) add(k, 2, 'raider quarter'); } if (b.master && !isHome(b)) add(kindOf(b) || 'coin', kindOf(b) === 'stone' || kindOf(b) === 'cloth' ? 3 : 8, 'masterwork'); if (b.master && isHome(b)) add('coin', 4, 'masterwork'); if (fame && kindOf(b) === fame) add(fame, 3, 'known for ' + KNOWN[fame]); if (s.works > 3 && kindOf(b)) add(kindOf(b), 2, 'the county bell'); }
+    { const k = ['food', 'wood', 'coin'].sort((x, y) => o[y] - o[x])[0]; if (o[k] > 0) { if (n('green')) add(k, gp, 'village green'); if (Q.has(b.id)) add(k, 2, 'raider quarter'); } if (b.master && !isHome(b)) add(kindOf(b) || 'coin', kindOf(b) === 'stone' || kindOf(b) === 'cloth' ? 3 : 8, 'masterwork'); if (b.master && isHome(b)) add('coin', 4, 'masterwork'); if (fame && kindOf(b) === fame) add(fame, 3, 'known for ' + KNOWN[fame]); if (s.works > 3 && kindOf(b)) add(kindOf(b), 2, 'the county bell'); }
     if (!done(b)) { add('grow', 1, 'time'); if (S === SPRING) add('grow', 1, 'spring'); if (isHome(b)) { add('grow', Math.min(1, n('bakery')), 'warm bread'); add('grow', Math.min(1, n('tavern')), 'company'); } add('grow', Math.min(1, nb.filter(x => x.form === 'garden').length), 'garden house'); }
-    if (plan?.each) plan.each(s, b, { o, add: (k, n) => { if (n > 0) add(k, n, plan.tag); else { const m = Math.min(-n, Math.max(0, o[k])); if (m) add(k, -m, plan.tag); } }, nb, wet, big });
+    if (s.trad.length) { const base = { ...o }, tot = {}; for (const q of s.trad) { const T = TRADITIONS.find(t => t.id === q.id), f = T.fits(s, b, nb0); if (f == null) continue; // shares of what the building makes, so a tradition matters as much in a city as in a hamlet
+      for (const k of MAKES) if (base[k] > 0) { const m = f ? Math.max(1, Math.round(base[k] * GAIN[q.lv])) : -Math.min(base[k] + Math.min(0, tot[k] || 0), Math.round(base[k] * LOSS)); tot[k] = (tot[k] || 0) + m; add(k, m, T.name.toLowerCase()); } } }
   }
   return out;
 }
@@ -329,48 +332,9 @@ const CHECK = {
   watch: s => s.b.some(b => b.t === 'watchtower' && !b.wait && near(s, b).some(n => n.t === 'bakery')),
 };
 
-// ---------- one optional goal per season: always a little better than what the town does now, and nothing is lost by ignoring it ----------
-const homesBy = (s, f) => s.b.filter(b => isHome(b) && !b.wait && near(s, b).some(f)).length;
-export const GOALS = [
-  [{ id: 'blossom', name: 'Blossom walk', text: n => `Have ${n} homes beside a garden house, orchard or green.`, count: s => homesBy(s, x => x.form === 'garden' || x.t === 'orchard' || x.t === 'green'), min: 3 },
-   { id: 'drive', name: 'The log drive', text: n => `Have ${n} woodcutters floating logs to a sawmill.`, count: s => s.b.filter(m => m.t === 'sawmill' && !m.wait).reduce((k, m) => k + logSources(s, m).length, 0), min: 2, max: 7, when: s => unlocked(s, 'sawmill') }],
-  [{ id: 'feast', name: 'River feast', text: n => `Have ${n} farms or fisheries on clean water.`, count: s => { const m = murkyRows(s); return s.b.filter(b => (b.t === 'farm' || b.t === 'fishery') && !b.wait && waterRows(b).some(r => !m.has(r))).length; }, min: 3 },
-   { id: 'regatta', name: 'The regatta', text: n => `Have ${n} homes beside riverside taverns.`, count: s => homesBy(s, x => x.t === 'tavern' && waterRows(x).length), min: 3, when: s => unlocked(s, 'tavern') }],
-  [{ id: 'table', name: 'The long table', text: n => `Have ${n} farms or orchards beside a bakery or tavern.`, count: s => s.b.filter(b => (b.t === 'farm' || b.t === 'orchard') && !b.wait && near(s, b).some(x => x.t === 'bakery' || x.t === 'tavern')).length, min: 3 },
-   { id: 'woodpile', name: 'The great woodpile', text: n => `Make ${n} wood in one day.`, count: s => total(s).wood, step: c => Math.ceil(c * .2) + 3, min: 12 }],
-  [{ id: 'hearths', name: 'Warm hearths', text: n => `Have ${n} homes beside a bakery or tavern.`, count: s => homesBy(s, x => x.t === 'bakery' || x.t === 'tavern'), min: 3 },
-   { id: 'snug', name: 'Snug fields', text: n => `Have ${n} farms beside a home or bakery, out of the snow.`, count: s => s.b.filter(b => b.t === 'farm' && !b.wait && near(s, b).some(x => isHome(x) || x.t === 'bakery')).length, min: 3 }],
-];
-// Pinewood has two goals of its own, which take turns with the seasons'
-const PGOALS = [
-  { id: 'hosts', name: 'Open doors for guests', text: n => `Have ${n} guests living in Pinewood.`, count: s => guestCount(s), min: 2, max: 24, when: s => guestCount(s) < CAST.length - 1 },
-  { id: 'wishes', name: 'Wishes granted', text: n => `Have ${n} guests who have everything they wished for.`, count: s => [...living(s).values()].filter(q => q.ok).length, min: 2, max: 24, step: () => 1, when: s => guestCount(s) > 1 },
-];
-export const goalOf = s => s.goal && [...GOALS.flat(), ...PGOALS].find(g => g.id === s.goal.id), goalCount = s => goalOf(s).count(s), goalPrize = s => ({ wood: 25 + 20 * s.rank });
-export function newGoal(s) { const n = Math.floor((s.day - 1) / SEASON_DAYS), own = s.map === 'pine' && n % 3 ? PGOALS.filter(g => g.when(s)) : [], L = own.length ? own : GOALS[season(s)].filter(g => !g.when || g.when(s)), g = L[(own.length ? n : Math.floor(n / 4)) % L.length], c = g.count(s); s.goal = { id: g.id, n: Math.max(g.min, Math.min(Math.max(g.max || 14, c + 1), c + (g.step ? g.step(c) : 2))), done: false }; }
-
-// ---------- season plans: one choice of three each season. Every one gives something and costs something, and none can fail ----------
-const work = b => !!CRAFTS[b.t], main = o => MAKES.slice(0, 3).sort((x, y) => o[y] - o[x])[0], bump = (q, n) => { const k = main(q.o); if (q.o[k] > 0) q.add(k, n); };
-export const PLANS = [
-  { id: 'timber', kind: 'make', name: 'Timber season', tag: 'timber season', up: 'Each woodcutter, sawmill and windmill also makes 4 wood', down: 'Homes stop growing', each: (s, b, q) => { if (['woodcutter', 'sawmill', 'windmill'].includes(b.t)) q.add('wood', 4); if (isHome(b)) q.add('grow', -9); } },
-  { id: 'larder', kind: 'make', name: 'Full larders', tag: 'full larders', up: 'Everything that makes food makes 3 more', down: 'Taverns, bakeries and markets earn 4 less coin', each: (s, b, q) => { if (['farm', 'orchard', 'fishery', 'herbalist', 'windmill'].includes(b.t)) q.add('food', 3); if (['tavern', 'bakery', 'market'].includes(b.t)) q.add('coin', -4); } },
-  { id: 'fair', kind: 'make', name: 'Fair season', tag: 'fair season', up: 'Homes pay 2 more coin, taverns 4 more', down: 'Farms and orchards make 2 less food', each: (s, b, q) => { if (isHome(b)) q.add('coin', 2); if (b.t === 'tavern') q.add('coin', 4); if (b.t === 'farm' || b.t === 'orchard') q.add('food', -2); } },
-  { id: 'build', kind: 'pace', name: 'Building season', tag: 'building season', up: '2 more jobs every day', down: 'Every workplace makes 1 less', each: (s, b, q) => { if (work(b)) bump(q, -1); } },
-  { id: 'doors', kind: 'pace', name: 'Open doors', tag: 'open doors', up: 'Every building grows 2 faster', down: 'Every home eats 1 food', each: (s, b, q) => { if (!done(b)) q.add('grow', 2); if (isHome(b)) q.o.food--, q.o.why.push(['food', -1, 'open doors']); } },
-  { id: 'loom', kind: 'pace', name: 'Goods for the valley', tag: 'goods season', up: 'Each quarry and weaver makes 3 more stone or cloth', down: 'Specialties make 2 less', when: s => s.linked, each: (s, b, q) => { if (b.t === 'quarry') q.add('stone', 3); if (b.t === 'weaver') q.add('cloth', 3); if (['food', 'wood', 'coin'].includes(kindOf(b))) q.add(kindOf(b), -2); } },
-  { id: 'river', kind: 'place', name: 'River season', tag: 'river season', up: 'Every workplace beside the water makes 4 more', down: 'Every other workplace makes 1 less', each: (s, b, q) => { if (work(b)) bump(q, q.wet.length ? 4 : -1); } },
-  { id: 'close', kind: 'place', name: 'Close neighbors', tag: 'close neighbors', up: 'Workplaces touching 3 or more buildings make 4 more', down: 'Every other workplace makes 1 less', each: (s, b, q) => { if (work(b)) bump(q, q.nb.length > 2 ? 4 : -1); } },
-  { id: 'air', kind: 'place', name: 'Fresh air', tag: 'fresh air', up: 'Workplaces beside a forest or open ground make 4 more', down: 'Every other workplace makes 1 less', each: (s, b, q) => { if (work(b)) bump(q, treesBy(s, b) || openBy(s, b) ? 4 : -1); } },
-  { id: 'mixed', kind: 'place', name: 'Mixed streets', tag: 'mixed streets', up: 'Workplaces touching both a home and another kind of workplace make 4 more', down: 'Every other workplace makes 1 less', each: (s, b, q) => { if (work(b)) bump(q, q.nb.some(isHome) && q.nb.some(x => work(x) && x.t !== b.t) ? 4 : -1); } },
-];
-export const planOf = s => PLANS.find(p => p.id === s.plan);
-export function offerPlans(s) { const n = Math.floor((s.day - 1) / SEASON_DAYS); s.plan = null; s.offer = ['make', 'pace', 'place'].map((k, i) => { const L = PLANS.filter(p => p.kind === k && (!p.when || p.when(s))); return L[(n + i + (s.map === 'pine' ? 1 : 0)) % L.length].id; }); }
-export function pickPlan(s, id) { if (!s.offer?.includes(id) || s.plan) return false; s.plan = id; if (id === 'build') s.jobs += 2; return true; }
-export const planGain = (s, id) => { const A = total({ ...s, plan: null, food: 1e6 }), B = total({ ...s, plan: id, food: 1e6 }); return Object.fromEntries(MAKES.map(k => [k, B[k] - A[k]]).filter(x => x[1])); };
-
 // ends the day; returns what happened so the screen can show it
 export function endDay(s, idle) {
-  const ev = { made: [], opened: [], grew: [], found: [], find: null, rank: null, unlocked: [], album: false, season: null, meal: 0, raid: '', goal: null }, was = Object.keys(TYPES).filter(t => unlocked(s, t));
+  const ev = { made: [], opened: [], grew: [], found: [], find: null, rank: null, unlocked: [], album: false, season: null, meal: 0, raid: '', fest: null }, was = Object.keys(TYPES).filter(t => unlocked(s, t));
   for (const b of s.b) if (b.wait && !--b.wait) ev.opened.push(b.id);
   const R = rates(s), t = total(s), S = season(s); ev.meal = t.meal;
   for (const b of s.b) { const o = R.get(b.id); if (ev.opened.includes(b.id)) b.born = s.day; const bloomed = b.grow >= BLOOM; b.grow += o.grow; if (isHome(b) && !b.form && !bloomed && b.grow >= BLOOM) ev.grew.push(b.id); if (MAKES.some(k => o[k])) ev.made.push({ id: b.id, food: o.food, wood: o.wood, coin: o.coin, stone: o.stone, cloth: o.cloth }); }
@@ -378,7 +342,7 @@ export function endDay(s, idle) {
   for (const k of RES) s[k] = Math.max(0, s[k] + t[k]);
   const x = { murk: murkyRows(s) };
   for (const f of FINDS) if (!has(s, f.id) && CHECK[f.id]?.(s, x)) { discover(s, f.id); ev.found.push(f.id); }
-  if (s.goal && !s.goal.done && goalCount(s) >= s.goal.n) { const prize = goalPrize(s); s.goal.done = true; s.ribbons += s.works > 1 ? 2 : 1; for (const k in prize) s[k] += prize[k]; ev.goal = { name: goalOf(s).name, prize, ribbons: s.ribbons }; }
+  if (daysLeft(s) === 1) ev.fest = celebrate(s);
   for (const id of ev.opened) { const b = s.b.find(x => x.id === id); if (b?.t === 'grove') { s.b.splice(s.b.indexOf(b), 1); s.trees.push(b.c + ',' + b.r); } } // a planted grove is simply a forest from now on
   if (s.map === 'pine' && !s.known.includes('herbalist') && s.b.some(b => b.t === 'herbalist' && b.lvl > 1)) { s.known.push('herbalist'); ev.learned = 'herbalist'; }
   if (s.bank) s.bank = Math.min(s.bank, s.jobs); s.day++; s.moved = 0; s.traded = 0; s.jobs = jobsPerDay(s) + (s.bank || 0); noteBest(s);
@@ -386,7 +350,7 @@ export function endDay(s, idle) {
   if ((towers.length || hall(s) || s.day % 2) && s.finds.length < 3) { const h = (s.day * 7919) % 101, rows = [1, 3, 5, 7, 9, 11, 2, 6, 10].filter(r => !isCliff(RIVER[r], r) && !s.finds.some(f => f.r === r));
     ev.find = { id: s.day, r: rows[h % rows.length], k: RES[h % 3], n: 3 + h % 3 + (has(s, 'welcome') ? 2 : 0) + talents(s, 'find') + Math.max(0, ...towers.map(b => watchPower(s, b) + (b.craft === 'b' ? 6 : 0))), look: ['find_barrel', 'find_crate', 'find_chest'][h % 3] }; s.finds.push(ev.find); }
   while (s.rank + 1 < RANKS.length && (s.map === 'pine' ? guestCount(s) : s.best) >= rankAt(s, s.rank + 1)) { ev.rank = ++s.rank; const g = RANK_GIFTS[s.rank].gift; for (const k in g) s[k] += g[k]; s.jobs = jobsPerDay(s) + (s.bank || 0); }
-  ev.unlocked = Object.keys(TYPES).filter(t => unlocked(s, t) && !was.includes(t)); if (season(s) !== S) { ev.season = season(s); ev.album = true; if (s.rank) { newGoal(s); if (s.rank > 1) offerPlans(s); } s.jobs = jobsPerDay(s) + (s.bank || 0); }
+  ev.unlocked = Object.keys(TYPES).filter(t => unlocked(s, t) && !was.includes(t)); if (season(s) !== S) { ev.season = season(s); ev.album = true; s.jobs = jobsPerDay(s) + (s.bank || 0); }
   if (s.map === 'pine' && !idle) { ev.left = pass(s); ev.guest = arrive(s); } // nobody comes or goes while the mayor is away
   if (s.raid && s.day >= s.raid.day) { if (s.raid.plan === 'pass') { endRaid(s); ev.raid = 'passed'; } else { s.raid.here = true; ev.raid = 'here'; } }
   else if (!s.raid && s.rank && s.map !== 'pine' && s.day >= s.nextRaid && season({ day: s.day + NOTICE }) !== WINTER) { s.raid = { day: s.day + NOTICE, plan: 'ready', crew: s.raids > 2 ? CREWS[s.raids % CREWS.length].id : null }; ev.raid = 'spotted'; }

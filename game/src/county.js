@@ -1,6 +1,7 @@
 // Several valleys, one calendar. The town you are in is played; the others carry on by themselves and send goods.
 import * as G from './rules.js';
 import { arrive } from './guests.js';
+import { stars } from './festivals.js';
 import { MAPS, useMap } from './map.js';
 export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Travelers arrive by raft, each with a wish for a home', 'Give them what they want and they stay, with a talent that helps the town', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
@@ -20,7 +21,7 @@ export function settle(W) {
 // ---------- county works: big shared projects, paid for bit by bit by every town, that show on the map ----------
 export const WORKS = [
   { name: 'The post road',    cost: { food: 300, wood: 300, coin: 400 },    perk: 'Caravans carry twice as much.', at: [57, 46], art: 'stall' },
-  { name: 'The fairground',   cost: { food: 1000, wood: 700, coin: 1000 },  perk: 'Season goals bring 2 ribbons.', at: [20, 53], art: 'market_3' },
+  { name: 'The fairground',   cost: { food: 1000, wood: 700, coin: 1000 },  perk: 'Festivals ask for a quarter less.', at: [20, 53], art: 'market_3' },
   { name: 'The stone quays',  cost: { food: 1500, wood: 1500, coin: 2500 }, perk: '1 more job a day in every town.', at: [80, 61], art: 'fishery_3' },
   { name: 'The county bell',  cost: { food: 3000, wood: 2500, coin: 5000 }, perk: 'Every specialty in every town makes 2 more.', at: [40, 33], art: 'watchtower_3' },
 ];
@@ -35,18 +36,20 @@ export function give(W) { // takes from the fuller town first; returns the finis
 const finish = W => { const w = work(W); if (!w || Object.entries(w.cost).some(([k, v]) => (W.given?.[k] || 0) < v)) return null; W.given = {}; for (const t of Object.values(W.towns)) t.s.works++; return w; };
 // ---------- great works: they change the map for good. You pick one of two, and neither is the wrong one ----------
 export const GREAT = {
-  canal: { name: 'The canal', art: 'bridge', text: 'A second waterway through the eastern meadow, with an island in between.', perk: 'A long new bank for farms, mills and taverns. Every workplace beside the canal makes 4 more, and its water is always clean.', suits: 'Suits a town of workshops.' },
-  lake:  { name: 'The lake',  art: 'raft',     text: 'A dam below the bend, and the river spreads out into a lake in the middle of town.', perk: 'Homes on the shore pay 4 more coin, taverns earn 6 more, and fisheries bring in 8 more food.', suits: 'Suits a town of homes, taverns and fish.' },
+  canal: { name: 'The canal', art: 'bridge', text: 'A second waterway through the eastern meadow, with an island in between.', perk: 'Boats join up the banks: every workplace beside the canal counts as standing beside all the others there. A bakery at one end can use the farms at the other. The water is always clean.', suits: 'Suits a town of workshops.' },
+  lake:  { name: 'The lake',  art: 'raft',     text: 'A dam below the bend, and the river spreads out into a lake in the middle of town.', perk: 'Every workplace on the shore counts all the homes on the shore as next door. Those homes pay 4 more coin, taverns earn 6 more, and fisheries bring in 8 more food.', suits: 'Suits a town of homes, taverns and fish.' },
 };
 export const GREAT_AT = 3; // the rank Rivertown needs first
-export const canGreat = W => !!W.towns.pine && !W.great && !W.towns.home.s.form && W.towns.home.s.rank >= GREAT_AT;
+export const canGreat = W => !W.great && !W.towns.home.s.form && W.towns.home.s.rank >= GREAT_AT;
 const income = W => Object.keys(W.towns).reduce((n, id) => { const t = there(W, id, G.total); return n + t.food + t.wood + t.coin; }, 0);
-export const greatNeed = W => ({ loads: Math.max(2000, Math.round(income(W) * .24) * 100), stone: 120 }); // about four seasons of what both towns make now
-export function startGreat(W, id) { if (!canGreat(W) || !GREAT[id]) return false; const n = greatNeed(W), head = Math.min(Math.floor(n.loads / 2), W.chest || 0); W.chest = (W.chest || 0) - head; W.great = { id, loads: n.loads, stone: n.stone, have: head, got: 0 }; return true; }
-export function giveStone(W) { const g = W.great, h = W.towns.home.s; if (!g) return 0; const n = Math.min(h.stone, g.stone - g.got); h.stone -= n; g.got += n; return n; }
+export const greatNeed = W => ({ loads: Math.max(600, Math.round(income(W) * .12) * 100) }); // about two seasons of what the towns make now
+export function startGreat(W, id) { if (!canGreat(W) || !GREAT[id]) return false; const n = greatNeed(W), head = Math.min(Math.floor(n.loads / 2), W.chest || 0); W.chest = (W.chest || 0) - head; W.great = { id, loads: n.loads, have: head }; return true; }
+// a gift takes every town's stores down to KEEP, the fullest pile first
+export const spareGreat = W => W.great ? Math.min(W.great.loads - W.great.have, Object.values(W.towns).reduce((n, { s }) => n + ['food', 'wood', 'coin'].reduce((m, k) => m + Math.max(0, s[k] - KEEP), 0), 0)) : 0;
+export function giveGreat(W) { const N = spareGreat(W); let n = N; while (n > 0) { const [s, k] = Object.values(W.towns).flatMap(({ s }) => ['food', 'wood', 'coin'].map(k => [s, k])).sort((a, b) => b[0][b[1]] - a[0][a[1]])[0], x = Math.min(n, Math.max(1, Math.ceil((s[k] - KEEP) / 4))); s[k] -= x; n -= x; W.great.have += x; } return N; }
 export const spots = id => (id === 'canal' ? MAPS.home_canal.canal.map(q => q.join()) : Object.entries(MAPS.home_lake.lake).flatMap(([r, w]) => Array.from({ length: 2 * w + 1 }, (_, i) => MAPS.home.river[r] - w + i + ',' + r)).filter(k => { const [c, r] = k.split(',').map(Number); return MAPS.home.river[r] !== c; }));
 export const inTheWay = (W, id = W.great?.id) => id ? W.towns.home.s.b.filter(b => spots(id).includes(b.c + ',' + b.r)) : [];
-function openGreat(W) { const g = W.great, h = W.towns.home.s; if (!g || g.have < g.loads || g.got < g.stone) return null; const S = new Set(spots(g.id)); G.lift(h, (c, r) => S.has(c + ',' + r)); h.form = g.id; h.freeTo = h.day + G.SEASON_DAYS; h.finds = []; W.great = null; (W.done ||= []).push(g.id); land(W); return g.id; }
+function openGreat(W) { const g = W.great, h = W.towns.home.s; if (!g || g.have < g.loads) return null; const S = new Set(spots(g.id)); G.lift(h, (c, r) => S.has(c + ',' + r)); h.form = g.id; h.freeTo = h.day + G.SEASON_DAYS; h.finds = []; W.great = null; (W.done ||= []).push(g.id); land(W); return g.id; }
 // each evening, whatever the stores cannot hold goes to the work in hand; with none, to the county chest, which pays for the next one
 export function spill(W) { const o = { n: 0, work: null };
   for (const [id, { s }] of Object.entries(W.towns)) for (const k of ['food', 'wood', 'coin']) { let x = s[k] - there(W, id, G.cap); if (x <= 0) continue; s[k] -= x; o.n += x;
@@ -67,7 +70,7 @@ export const other = (W, id) => otherOf(W, id);
 const otherOf = (W, id) => Object.keys(W.towns).find(k => k !== id);
 export function endDay(W) {
   const ids = Object.keys(W.towns), me = town(W).s, left = me.jobs, ev = there(W, W.cur, G.endDay); me.jobs = Math.max(me.jobs, Math.min(4 * G.jobsPerDay(me) + (me.bank || 0), left + G.jobsPerDay(me))); // jobs you did not use are saved, up to four days of them
-  for (const id of ids) if (id !== W.cur) there(W, id, s => { const left = s.jobs; if (s.raid) s.raid.plan = 'pass'; const e = G.endDay(s, true); ev.idle ||= {}; ev.idle[id] = e; s.jobs = Math.min(G.jobsPerDay(s) * 4 + (s.bank || 0), left + G.jobsPerDay(s)); if (e.rank) s.news.push(['rank', e.rank]); if (e.goal) s.news.push(['goal', e.goal]); for (const f of e.found) s.news.push(['found', f]); }); // raiders row past a town whose mayor is away
+  for (const id of ids) if (id !== W.cur) there(W, id, s => { const left = s.jobs; if (s.raid) s.raid.plan = 'pass'; const e = G.endDay(s, true); ev.idle ||= {}; ev.idle[id] = e; s.jobs = Math.min(G.jobsPerDay(s) * 4 + (s.bank || 0), left + G.jobsPerDay(s)); if (e.rank) s.news.push(['rank', e.rank]); if (e.fest) s.news.push(['fest', e.fest]); for (const f of e.found) s.news.push(['found', f]); }); // raiders row past a town whose mayor is away
   // goods go straight to the town that can use them
   ev.asks = [];
   if (W.towns.pine) { for (const id of ids) { const n = id === W.cur ? ev.goods : ev.idle[id].goods, to = otherOf(W, id), k = G.MADE[id]; if (!n) continue; W.towns[to].s[k] += n; const q = W.asks?.[to]; if (q && !q.done) { q.got += n; if (q.got >= q.n) { q.done = true; const p = askPrize(W, to); for (const x in p) W.towns[id].s[x] += p[x]; for (const t of Object.values(W.towns)) t.s.ribbons++; ev.asks.push({ from: to, maker: id, k, n: q.n, prize: p }); } } } if (ev.season != null) newAsks(W); }
@@ -83,7 +86,7 @@ export function rest(W, max = 6) {
   const { s } = town(W), was = { food: s.food, wood: s.wood, coin: s.coin }, old = new Set(s.b.filter(G.ready).map(b => b.id)); let ev, days = 0, spillt = 0, got = 0, why = '', album = false; const opened = [];
   while (days < max && !why) { ev = endDay(W); days++; spillt += ev.spill; opened.push(...ev.opened); album ||= ev.album;
     for (const f of [...s.finds]) { G.collect(s, f.id); got++; } ev.find = null;
-    why = ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.goal ? 'You won the season goal' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
+    why = ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.fest ? 'The festival' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : s.fest && G.daysLeft(s) === 1 && stars(s) < 3 ? 'The festival is tonight' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
   return Object.assign(ev, { opened, album, rested: days, why, got, spill: spillt, net: Object.fromEntries(Object.entries(was).map(([k, v]) => [k, s[k] - v])) });
 }
 // what one town learns, all of them know

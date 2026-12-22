@@ -69,9 +69,12 @@ export const ROOM = 3; // how many can wait on the raft at once
 const stay = s => s.found.includes('porch') ? 12 : 8;
 const here = (s, id) => s.guests.some(q => q.id === id) || s.b.some(b => b.guest === id);
 const can = (s, g) => g.tier <= s.rank && !here(s, g.id) && g.wish.every(k => WISH[k] || unlocked(s, k));
+const due = (s, g) => s.call === g.id ? -1e9 : (s.away[g.id] || 0) - (s.b.some(b => b.guest === g.pal) ? 8 : 0); // old friends of those who stayed hear about it sooner
+export const invitable = s => s.found.includes('known') ? CAST.filter(g => can(s, g)) : [];
+export const invite = (s, id) => invitable(s).some(g => g.id === id) && (s.call = id, true);
 export function arrive(s) { // whoever has been away longest comes next, so nobody is ever missed for good
-  if (s.map !== 'pine' || s.guests.length >= ROOM || s.day < s.nextGuest) return null; const L = CAST.filter(g => can(s, g)).sort((a, b) => (s.away[a.id] || 0) - (s.away[b.id] || 0)); if (!L.length) return null;
-  s.guests.push({ id: L[0].id, stay: stay(s) }); s.nextGuest = s.day + (s.found.includes('known') ? 1 : 2); return L[0].id; }
+  if (s.map !== 'pine' || s.guests.length >= ROOM || s.day < s.nextGuest) return null; const L = CAST.filter(g => can(s, g)).sort((a, b) => due(s, a) - due(s, b)); if (!L.length) return null;
+  s.guests.push({ id: L[0].id, stay: stay(s) }); s.nextGuest = s.day + 2; if (s.call === L[0].id) delete s.call; return L[0].id; }
 export function pass(s) { const gone = []; s.guests = s.guests.filter(q => --q.stay > 0 || (gone.push(q.id), s.away[q.id] = s.day, false)); return gone; }
 export const gift = (s, g) => ({ [['wood', 'food', 'coin'][CAST.indexOf(g) % 3]]: 15 + 10 * g.tier });
 export function welcome(s, id, bid) { // costs nothing. Each brings a present the first time
