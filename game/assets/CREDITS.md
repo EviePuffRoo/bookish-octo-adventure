@@ -1,7 +1,7 @@
 # Credits
-- **Pictures** (`sheet.webp`, `ground.webp`, `murky.webp`): rendered to flat images by `tools/art` from CC0 3D kits by
+- **Pictures** (`sheet.webp`, `winter.webp`, `ground_0-3.webp`, `murky.webp`): rendered to flat images by `tools/art` from CC0 3D kits by
   Quaternius (https://quaternius.com): Medieval Village, Stylized Nature and Fantasy Props MegaKits, Modular Character Outfits,
-  Universal Base Characters and Universal Animation Library. Roof colours are ours. Ground textures: CC0, Poly Haven
+  Universal Base Characters and Universal Animation Library. Roof colours, snow and seasonal leaves are ours. Ground textures: CC0, Poly Haven
   (aerial_grass_rock, sandy_gravel_02, rocky_terrain_02). The source models are in this repo's history at commit `40a352a`.
 - **Fonts** (SIL Open Font License 1.1): IM Fell English SC (Igino Marini), Alegreya (Juan Pablo del Peral).
 - **Sounds** (CC0, OpenGameArt): 80 CC0 RPG SFX and 100 CC0 metal and wood SFX (rubberduck), Bell dings/chimes,

@@ -1,12 +1,12 @@
 """Packs baked PNGs into one sprite sheet (sheet.webp + sheet.json) and the map pictures."""
 import json, os, sys
 from PIL import Image
-src, dst = sys.argv[1:3]
+src, dst, name = sys.argv[1:4]
 os.makedirs(dst, exist_ok=True)
-for a, b, q in (('_ground', 'ground', 78), ('_murky', 'murky', 60)):
+for a, b, q in [(f'_ground_{i}', f'ground_{i}', 74) for i in range(4)] + [('_murky', 'murky', 60)]:
     f = f'{src}/{a}.png'
     if os.path.exists(f):
-        im = Image.open(f); (im.convert('RGB') if a == '_ground' else im).save(f'{dst}/{b}.webp', quality=q, method=6)
+        im = Image.open(f); (im.convert('RGB') if a != '_murky' else im).save(f'{dst}/{b}.webp', quality=q, method=6)
 if os.path.exists(f'{src}/meta.json'):
     items = []
     for k, m in json.load(open(f'{src}/meta.json')).items():
@@ -21,7 +21,6 @@ if os.path.exists(f'{src}/meta.json'):
         if x + im.width + 2 > W: x, y, row = 0, y + row + 2, 0
         sheet.paste(im, (x, y)); out[k] = [x, y, im.width, im.height, round(ax, 1), round(ay, 1)]
         x += im.width + 2; row = max(row, im.height)
-    sheet.crop((0, 0, W, y + row)).save(f'{dst}/sheet.webp', quality=88, method=6)
-    json.dump(out, open(f'{dst}/sheet.json', 'w'), separators=(',', ':'))
-    print('sheet', W, y + row)
-print({f: os.path.getsize(f'{dst}/{f}') // 1024 for f in os.listdir(dst) if os.path.isfile(f'{dst}/{f}')}, 'KB')
+    sheet.crop((0, 0, W, y + row)).save(f'{dst}/{name}.webp', quality=88, method=6)
+    json.dump(out, open(f'{dst}/{name}.json', 'w'), separators=(',', ':'))
+    print(name, W, y + row)

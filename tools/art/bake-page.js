@@ -26,16 +26,21 @@ const shadowPlane = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(80,
 
 // repaint some pieces while keeping their texture detail: [r, g, b] is the new colour, or a gain when keep is set
 const paints = new Map();
-function paint(base, rgb, keep) { const k = rgb + '|' + !!keep; if (paints.has(k)) return paints.get(k);
+const SEASON = new URLSearchParams(location.search).get('season') || 'summer', SNOW = SEASON === 'winter';
+const LEAF = { spring: 'vec3(2.3, .62, .95)', autumn: 'vec3(2.0, .62, .08)' }[SEASON]; // blossom, then turning leaves
+function paint(base, rgb, keep, leaf) { const k = [rgb, !!keep, !!leaf] + ''; if (paints.has(k)) return paints.get(k);
   const m = base.clone(); m.onBeforeCompile = sh => { base.onBeforeCompile(sh); sh.fragmentShader = sh.fragmentShader.replace('diffuseColor *= texture(uArr, vec3(vMapUv, floor(vLayer + .5)));', `diffuseColor *= texture(uArr, vec3(vMapUv, floor(vLayer + .5)));
-    diffuseColor.rgb = ${keep ? 'diffuseColor.rgb' : 'vec3(.12 + 1.9 * dot(diffuseColor.rgb, vec3(.4, .4, .2)))'} * vec3(${rgb.map(v => v.toFixed(3)).join(',')});`); };
+    ${leaf && LEAF ? `float green = step(diffuseColor.r, diffuseColor.g); vec3 turned = (.06 + 3.0 * dot(diffuseColor.rgb, vec3(.3, .6, .1))) * ${LEAF};` : ''}
+    diffuseColor.rgb = ${keep ? 'diffuseColor.rgb' : 'vec3(.12 + 1.9 * dot(diffuseColor.rgb, vec3(.4, .4, .2)))'} * vec3(${rgb.map(v => v.toFixed(3)).join(',')});
+    ${leaf && LEAF ? 'diffuseColor.rgb = mix(diffuseColor.rgb, turned, green);' : ''}
+    ${SNOW ? 'float lying = dot(normalize(vNormal), normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .53, .70), smoothstep(.40, .78, lying) * .74);' : ''}`); };
   m.customProgramCacheKey = () => k; paints.set(k, m); return m; }
-const ROOF = { farm: [.86, .62, .22], woodcutter: [.25, .42, .16], sawmill: [.16, .42, .40], bakery: [.82, .34, .36], tavern: [.40, .27, .58], tannery: [.36, .24, .16], watchtower: [.24, .34, .56] };
+const ROOF = { farm: [.86, .62, .22], woodcutter: [.25, .42, .16], sawmill: [.16, .42, .40], bakery: [.82, .34, .36], tavern: [.40, .27, .58], tannery: [.36, .24, .16], watchtower: [.24, .34, .56], market: [.80, .60, .16] };
 function bake(parts, roof) {
   const g = new Map(), key = n => roof && /^Roof_(RoundT|Tower)/.test(n) ? 'roof' : /^(CommonTree|Bush_Common$)/.test(n) ? 'leaf' : /^Coin/.test(n) ? 'gold' : /^Book/.test(n) ? 'book' : '';
   for (const q of parts) { const k = key(q[0]); if (!g.has(k)) g.set(k, []); g.get(k).push(q); }
   const o = new THREE.Group();
-  for (const [k, P] of g) { const b = bakeKit(P); if (k) for (const m of b.children) m.material = k === 'roof' ? paint(m.material, roof) : k === 'leaf' ? paint(m.material, [2.1, 2.3, 1.5], 1) : k === 'gold' ? paint(m.material, [1.1, .62, .1]) : paint(m.material, [.55, .22, .12]); o.add(b); }
+  for (const [k, P] of g) { const b = bakeKit(P); if (k || SNOW) for (const m of b.children) m.material = !k ? paint(m.material, m.material.color.toArray().map(v => v && 1), 1) : k === 'roof' ? paint(m.material, roof) : k === 'leaf' ? paint(m.material, [2.1, 2.3, 1.5], 1, 1) : k === 'gold' ? paint(m.material, [1.1, .62, .1]) : paint(m.material, [.55, .22, .12]); o.add(b); }
   return o;
 }
 
@@ -60,7 +65,7 @@ const trims = (w, d) => [['Prop_Chimney', w - 1.1, 2.7, -.4, .3, 1.1, .04, .08],
 const B = {
   cottage: [house(), .92],
   cottage_b: [[...house(), ...trims(2, 2), ['Flower_3_Group', 1.0, 0, 3.0, 0, 1.2], ['Flower_4_Group', 2.2, 0, 2.9, 1, 1], ['Bush_Common_Flowers', -2.9, 0, 1.8, 0, .7], ['Barrel', 2.9, 0, 1.2, 0, 1]], .92],
-  rowhouse: [[...house({ w: 3, d: 2, floors: 2, doorAt: 1, stone: 1, roof: false }), ['Roof_RoundTiles_6x6', 0, 6, 0, 0, [1, 1, .7]], ['Roof_Front_Brick6', 0, 6, 2, PI], ['Prop_Chimney2', 2.1, 6.4, -.4, .2, 1.2], ['Prop_Chimney', -2.2, 6.6, -.3, 0, 1.2], ['Prop_Vine1', -2.9, 5.6, 2.1, PI, 1.6], ['Lantern_Wall', 1.1, 2.1, 2.2, PI, 1.5], ['Flower_3_Group', -2, 0, 3, 0, 1.3], ['Barrel', 3.7, 0, 1.6, 0, 1.1], ['Balcony_Simple_Straight', 0, 3.1, 2.7, PI]], .7],
+  rowhouse: [[...house({ w: 3, d: 2, floors: 3, doorAt: 1, stone: 1, roof: false }), ['Roof_RoundTiles_6x6', 0, 9, 0, 0, [1, 1, .7]], ['Roof_Front_Brick6', 0, 9, 2, PI], ['Prop_Chimney2', 2.1, 9.4, -.4, .2, 1.2], ['Prop_Chimney', -2.2, 9.6, -.3, 0, 1.2], ['Banner_2', 2.1, 6.2, 2.4, PI, 1.2], ['Prop_Vine1', -2.9, 5.6, 2.1, PI, 1.6], ['Lantern_Wall', 1.1, 2.1, 2.2, PI, 1.5], ['Flower_3_Group', -2, 0, 3, 0, 1.3], ['Barrel', 3.7, 0, 1.6, 0, 1.1], ['Balcony_Simple_Straight', 0, 3.1, 2.7, PI]], .7],
   gardenhouse: [[...at([...house({ floors: 1 }), ...trims(2, 2)], -.5, -1.5, .92), ...fenceX(-2.4, 3.3, 1), ...fenceX(1.9, 3.3, 1), ...fenceZ(3.2, .2, 2), ...fenceZ(-3.4, .2, 2), ['Bush_Common_Flowers', 2.2, 0, .4, 0, .9], ['Bush_Common_Flowers', 2.3, 0, -1.9, 2, .9], ['Flower_3_Group', -2.4, 0, 1.6, 0, 1.4], ['Flower_4_Group', -1.6, 0, 2.4, 1, 1.2], ['Flower_3_Group', 1.4, 0, 2.3, 2, 1.4], ['Flower_4_Group', 2.4, 0, 1.9, 1, 1.2], ['RockPath_Round_Small_1', -.2, .02, 2.0, 0, 1.2], ['RockPath_Round_Small_1', -.1, .02, 3.1, 1, 1.2], ['Bench', 1.6, 0, 1.2, .1, .7]], .95],
   farm: [[...at([...house({ doorAt: 1 }), ['Prop_Chimney2', .9, 2.6, -.4, 0, 1]], -1.3, -1.5, .66), ...crops(1.0, -2.6, 3, 7), ...crops(-2.6, 1.4, 4, 2), ['Barrel', -2.8, 0, .4, 0, .9], ['Dummy', 1.8, 0, .5, .3, 1.3], ...fenceX(-2.1, 3.3, 3)], 1],
   farm_2: [[...at([...house({ doorAt: 1, floors: 2, stone: 1 }), ['Prop_Chimney2', .9, 5.6, -.4, 0, 1.2], ['Prop_Vine2', -1.8, 5.4, 2.1, PI, 1.2]], -1.4, -1.6, .66), ...crops(.8, -3.0, 4, 7), ...crops(-2.9, 1.5, 3, 2), ['Stall_Cart_Empty', -.1, 0, 1.6, .5, 1.1], ['FarmCrate_Apple', .7, 0, 2.6, .2, 1.5], ['FarmCrate_Carrot', -.6, 0, 2.9, .2, 1.5], ['Dummy', 2.2, 0, .8, .3, 1.4], ...fenceX(-2.1, 3.5, 3), ...fenceZ(3.7, -2, 3)], 1],
@@ -76,8 +81,11 @@ const B = {
   tannery_2: [[...at([...house({ stone: 2, floors: 2 }), ['Prop_Chimney2', .9, 5.6, -.2, 0, 1.6], ['Prop_Chimney2', -.9, 5.6, -.6, 0, 1.4]], -.9, -1.3, .76), ['Cauldron', 2.1, 0, 2.2, 0, 1.6], ['Cauldron', .2, 0, 2.6, .4, 1.6], ['Cauldron', 2.4, 0, .4, .4, 1.5], ['Barrel', 1.4, 0, -.6, 0, 1.2], ['Banner_1', 2.5, .2, -1.6, PI / 2, 1.4], ['Banner_2', -2.2, .1, 1.7, 0, 1.4], ['Prop_Wagon', -1.6, 0, 2.6, 1.7, .55]], .95],
   watchtower: [[...shell(2, 2, 2, (i, f) => f === 0 ? (i ? W.stone : W.sdoor) : W.swin, (j, f) => f && !j ? W.swin : W.stone, () => W.stone), ['Roof_Tower_RoundTiles', 0, 6, 0, 0, .9], ['Lantern_Wall', .2, 2.0, 2.15, PI, 1.6], ['Flower_3_Group', 1.6, 0, 3, 0, 1.2], ['Shield_Wooden', 1.0, 1.4, 2.3, PI, 1.4], ['WeaponStand', -2.9, 0, 2.2, .3, 1]], .74],
   watchtower_2: [[...shell(2, 2, 3, (i, f) => f === 0 ? (i ? W.stone : W.sdoor) : f === 2 ? W.swin : W.stone, (j, f) => f === 2 ? W.swin : W.stone, () => W.stone), ['Roof_Tower_RoundTiles', 0, 9, 0, 0, .95], ['Banner_1', 0, 4, 2.4, PI, 2], ['Lantern_Wall', .2, 2.0, 2.15, PI, 1.6], ['Prop_Vine1', -1.7, 5, 2.1, PI, 1.6], ['Dummy', 3.0, 0, 1.6, .3, 1.2], ['WeaponStand', -3.0, 0, 2.2, .3, 1.1], ['Barrel', 3.0, 0, .2, 0, 1.1]], .72],
+  market: [[['Stall_Cart_Empty', -1.7, 0, -.9, .1, 1.5], ['Stall_Cart_Empty', 1.7, 0, -1.1, -.15, 1.5], ['Stall_Cart_Empty', .1, 0, 1.6, .1, 1.5], ['FarmCrate_Carrot', -2.4, 0, 1.3, .3, 1.6], ['FarmCrate_Apple', 2.3, 0, 1.0, -.2, 1.6], ['Bag', 1.9, 0, 2.2, 0, 1.2], ['Barrel', -2.8, 0, .3, 0, 1.1], ['Prop_Crate', -1.9, 0, 2.6, .3, .8], ['RockPath_Square_Wide', 0, 0, .3, 0, 1.5], ['Lantern_Wall', 0, 1.6, .2, PI, 1.4]], 1],
+  market_2: [[...[[-1.9, 1.4], [1.9, 1.4], [-1.9, -1.8], [1.9, -1.8]].map(([x, z]) => ['Corner_Exterior_Wood', x, 0, z, 0, [1.5, 1.1, 1.5]]), ['Roof_RoundTiles_4x4', 0, 3.3, -.2, 0, [.98, .9, .9]], ['Roof_Front_Brick4', 0, 3.3, 1.5, PI, [.98, .9, 1]], ['Table_Large', 0, 0, .3, 0, 1], ['Stall_Cart_Empty', -2.3, 0, 2.6, .2, 1.4], ['Stall_Cart_Empty', 2.2, 0, 2.5, -.2, 1.4], ['Banner_1', 0, 2.3, 2.0, PI, 1.4], ['Barrel', 3.0, 0, .3, 0, 1.2], ['FarmCrate_Carrot', -.1, 0, 3.0, .1, 1.7], ['Bag', 1.0, 0, 3.2, 0, 1.2], ['RockPath_Square_Wide', 0, 0, .3, 0, 1.6]], 1],
   scaffold: [[...[-2.2, 2.2].flatMap(x => [-1.8, 1.8].map(z => ['Corner_Exterior_Wood', x, 0, z, 0, [1.3, 1.1, 1.3]])), ...[1.3, 2.7].flatMap(h => [['Wall_BottomCover', 0, h, 1.8, PI, [2.2, 1.6, .8]], ['Wall_BottomCover', 0, h, -1.8, 0, [2.2, 1.6, .8]], ['Wall_BottomCover', 2.2, h, 0, PI / 2, [1.8, 1.6, .8]], ['Wall_BottomCover', -2.2, h, 0, PI / 2, [1.8, 1.6, .8]]]), ['Floor_WoodLight', -1.1, 1.4, 0, 0, [1, 1, 1.6]], ['Floor_WoodDark', 0, .05, 0, 0, [2, 1, 1.7]], ...logs(.6, 3.0, 3, PI / 2, .16), ['Prop_Crate', -2.0, 0, 2.9, .3, .9], ['Prop_Crate', 1.0, .1, -.2, .5, .9]], .95],
 };
+if (SNOW) for (const k of ['farm', 'farm_2']) B[k][0] = B[k][0].filter((q, i) => q[0] !== '@crop' || i % 3 === 0).map(q => q[0] === '@crop' ? [q[0], q[1], 0, q[3], q[4], q[5] * .55] : q);
 const TREE = {
   forest_0: [['Pine_2', -1.6, 0, -1.2, 0, .62], ['Pine_4', 1.5, 0, -1.5, 1, .55], ['Pine_5', .1, 0, 1.0, 2, .58], ['CommonTree_3', 2.0, 0, 1.1, 1, .5], ['Fern_1', -1.8, 0, 1.6, 0, .16], ['Mushroom_Common', -.9, 0, 2.2, 0, 1.6]],
   forest_1: [['CommonTree_3', -1.5, 0, -1.0, 0, .62], ['CommonTree_4', 1.5, 0, -1.2, 2, .6], ['CommonTree_5', .2, 0, 1.2, 1, .7], ['Bush_Common', -1.9, 0, 1.6, 0, .7], ['Pine_5', 2.2, 0, 1.0, 1, .42]],
@@ -119,9 +127,15 @@ function sprite(parts, scale, yaw, tilePx, roof, W_ = 16, H_ = 18) {
 window.bakeAll = async tilePx => {
   await loadModels(); await loadCharacters(); const out = {};
   for (const [k, [P, s]] of Object.entries(B)) out[k] = sprite(P, s, k === 'scaffold' ? .25 : /farm|garden/.test(k) ? .22 : .38, tilePx, ROOF[k.replace(/_2$/, '')]);
-  for (const [k, P] of Object.entries(TREE)) out[k] = sprite(P, 1, 0, tilePx);
+  for (const [k, P] of Object.entries(TREE)) out[k + (SEASON === 'spring' || SEASON === 'autumn' ? '_' + SEASON : '')] = sprite(P, 1, 0, tilePx);
+  if (SEASON !== 'summer') { if (SNOW) out.bridge = sprite(MISC.bridge.P, MISC.bridge.s, 0, tilePx); else for (const k in out) if (!k.startsWith('forest')) delete out[k]; return out; }
   for (const [k, m] of Object.entries(MISC)) out[k] = sprite(m.P, m.s, m.yaw, tilePx);
   for (const [k, [P, w]] of Object.entries(ICON)) { const c = shot(bake(P), 256 / w, w, w, 0, k === 'i_coin' || k === 'i_ledger' ? 0 : .4, false, .6); out[k] = { ...trim(c, 0, 0), icon: 1 }; }
+  { // the raiders' boat: a plank hull, a red sail banner and two rangers in cream
+    const ppm = tilePx * SS / TILE_M, g = new THREE.Group(), hull = bake([['Floor_WoodDark', 0, .35, 0, 0, [1.1, 5, 2]], ...fenceZ(-1.05, -1, 2), ...fenceZ(1.05, -1, 2), ['Shield_Wooden', 1.2, .8, -.8, PI / 2, 1.3], ['Shield_Wooden', 1.2, .8, .6, PI / 2, 1.3], ['Corner_Exterior_Wood', 0, .3, -.3, 0, [1.2, 1.5, 1.2]]]), sail = bakeKit([['Banner_1', -.1, 2.6, -.2, 0, [1.7, 1.7, 1]]]);
+    sail.children.forEach(m => { m.material = paint(m.material, [.75, .10, .07]); }); g.add(hull, sail);
+    for (const [i, z] of [[0, 1.2], [1, -1.3]]) { const f = makeFolk('ranger', i, 'foe'); f.play('Sword_Idle', 1, 0); f.mixer.setTime(.3 + i); f.root.position.set(0, .5, z); f.root.scale.setScalar(1.35); g.add(f.root); }
+    g.rotation.y = .35; g.updateMatrixWorld(true); const c = shot(g, ppm, 12, 14, -3, 0); out.raiders = trim(c, 6 * ppm, (7 + 3 * .75) * ppm); }
   // villagers: two people, three facings, eight walking frames
   for (const v of [0, 1]) { const f = makeFolk('peasant', v); f.play('Walk_Loop', 1, 0);
     const clip = f.cur.getClip().duration;
@@ -134,6 +148,7 @@ window.bakeAll = async tilePx => {
 // ---------- the river map, as one picture. murky = the same water, polluted, on a transparent background ----------
 const M = MARGIN;
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
+const GRASS = { spring: ['vec3(.10,.30,.045)', 'vec3(.22,.45,.07)', 'vec3(.36,.52,.12)'], autumn: ['vec3(.34,.27,.05)', 'vec3(.50,.36,.07)', 'vec3(.58,.36,.09)'] }[SEASON] || ['vec3(.165,.30,.055)', 'vec3(.33,.43,.085)', 'vec3(.45,.47,.13)'];
 window.bakeGround = async (tilePx, murky) => {
   const tl = new THREE.TextureLoader(), load = async n => { const t = await tl.loadAsync(`/assets/tex/${n}_Diffuse.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const [grass, sand, bed] = await Promise.all(['aerial_grass_rock', 'sandy_gravel_02', 'rocky_terrain_02'].map(load));
@@ -151,7 +166,7 @@ window.bakeGround = async (tilePx, murky) => {
       vec2 p = vec2(vMapUv.x*uDim.x-uDim.z, (1.-vMapUv.y)*uDim.y-uDim.w); float n=fb(p*1.6), n2=fb(p*.55+9.);
       float slope=(rv(p.y+.1)-rv(p.y-.1))/.2; float d=abs(p.x-rv(p.y))/sqrt(1.+slope*slope)+(n-.5)*.13;
       vec3 tg=textureLod(map,p*.55,2.6).rgb; float lum=dot(tg,vec3(.3,.6,.1));
-      vec3 g=mix(vec3(.165,.30,.055),vec3(.33,.43,.085),smoothstep(.25,.75,n2)); g=mix(g,vec3(.45,.47,.13),smoothstep(.6,.85,n)*.5); g*=.72+lum*2.2;
+      vec3 g=mix(${GRASS[0]},${GRASS[1]},smoothstep(.25,.75,n2)); g=mix(g,${GRASS[2]},smoothstep(.6,.85,n)*.5); g*=.72+lum*2.2;
       vec3 s=textureLod(uSand,p*.7,1.5).rgb*vec3(1.35,1.12,.82);
       vec3 b=textureLod(uBed,p*.8,1.8).rgb; float dp=smoothstep(.40,.05,d);
       vec3 clean=mix(vec3(.20,.50,.50),vec3(.035,.22,.32),dp), murk=mix(vec3(.38,.33,.13),vec3(.20,.17,.06),dp);
@@ -159,6 +174,7 @@ window.bakeGround = async (tilePx, murky) => {
       float rip=smoothstep(.62,.7,fb(vec2((p.x-rv(p.y))*9.,p.y*2.3)+3.)); wa+=rip*mix(vec3(.10,.15,.15),vec3(.09,.08,.02),uMurk);
       float foam=smoothstep(.355,.385,d)*(1.-smoothstep(.40,.425,d)); wa=mix(wa,mix(vec3(.75,.85,.8),vec3(.6,.55,.35),uMurk),foam*.6);
       vec3 col=mix(wa,s,smoothstep(.40,.43,d)); col=mix(col,s*.62,smoothstep(.43,.41,d)*step(.41,d)); col=mix(col,g,smoothstep(.47,.58,d+(n-.5)*.1));
+      ${SNOW ? 'vec3 white=mix(vec3(.30,.41,.58),vec3(.46,.55,.68),smoothstep(.2,.75,n2))*(.88+lum*.9); vec3 ice=mix(vec3(.20,.42,.56),vec3(.07,.24,.40),dp); ice=mix(ice,vec3(.38,.54,.68),smoothstep(.60,.66,fb(p*2.6+4.))*.65); ice=mix(ice,vec3(.55,.70,.80),(1.-smoothstep(.0,.012,abs(fb(p*3.1)-.5)))*.7); col=mix(ice,white,smoothstep(.38,.45,d+(n-.5)*.06));' : ''}
       diffuseColor.rgb=col; if(uMurk>.5) diffuseColor.a=1.-smoothstep(.36,.41,d);`);
   };
   const s = world(120); s.children[1].shadow.mapSize.set(8192, 8192);
@@ -170,7 +186,7 @@ window.bakeGround = async (tilePx, murky) => {
     for (let y = -M.T; y < ROWS + M.B; y += .085) for (const sd of [-1, 1]) { const o = .43 + rnd() * .14, x = riverX(y) + sd * o; P.push(rnd() < .5 ? [pick(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2', 'Pebble_Square_4']), x * T, 0, y * T, rnd() * 6, 1 + rnd() * 1.6] : rnd() < .6 ? [pick(['Grass_Wispy_Tall', 'Grass_Common_Tall', 'Plant_1']), (x + sd * .07) * T, 0, y * T, rnd() * 6, .45 + rnd() * .3] : rnd() < .25 ? ['Rock_Medium_' + (1 + (rnd() * 3 | 0)), x * T, -.1, y * T, rnd() * 6, .2 + rnd() * .2] : ['Pebble_Round_1', x * T, 0, y * T, 0, 1]); }
     // woods around the playable valley
     for (let i = 0; i < 520; i++) { const x = rnd() * w - M.L, y = rnd() * h - M.T; const out = Math.max(-x, x - COLS, -y * .8, (y - ROWS) * .8 - .3); if (out < .3 || dist(x, y) < .95 || rnd() > .35 + out * .5) continue; P.push([pick(['Pine_2', 'Pine_4', 'Pine_5', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Bush_Common']), x * T, 0, y * T, rnd() * 6, .5 + rnd() * .22]); }
-    const g = bake(P); s.add(g);
+    const g = bake(SNOW ? P.filter(q => !/^(Grass|Clover|Flower|Plant)/.test(q[0])) : SEASON === 'spring' ? P.concat(P.filter(q => /^Flower/.test(q[0])).map(q => [q[0], q[1] + 1.1, 0, q[3] + .9, q[4] + 2, q[5] * 1.1])) : P); s.add(g);
   }
   const pw = w * tilePx, ph = Math.round(h * tilePx * .75); R.setPixelRatio(1); R.setSize(pw, ph, false); R.setClearColor(0, 0);
   R.render(s, camera(w * T, h * T * .75, (w / 2 - M.L) * T, (h / 2 - M.T) * T)); return cv.toDataURL('image/png');
