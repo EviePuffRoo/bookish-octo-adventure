@@ -4,15 +4,13 @@ const dry = (x, y) => Math.abs(x - riverX(y)) - wide(y); // tiles from the bank
 // a track may cross a cliff only where there are stairs
 const stone = (x, r) => LEDGE.length && !STAIRS.some(([a, b]) => a === x && b === r) && [x - 1, x].some(c => isCliff(c, r));
 const key = (i, j) => j * 100 + i, door = b => key(2 * b.c + 1, b.r + 1); // i counts half tiles, j is a line between rows
-let dug = new Set(); // channels: easy to step over, but a track would rather not
 function steps(i, j) {
   const o = [];
-  for (const d of [-1, 1]) { const k = i + d; if (k >= 0 && k <= COLS * 2 && (BRIDGES.includes(j) || dry((i + k) / 4, j) > .62)) { const c = Math.floor((i + k) / 4); if (isCanal(c, j - 1) && isCanal(c, j) && !CBRIDGES.includes(j)) continue; o.push([k, j, dug.has(c + ',' + (j - 1)) && dug.has(c + ',' + j) ? 1.1 : .5]); } }
+  for (const d of [-1, 1]) { const k = i + d; if (k >= 0 && k <= COLS * 2 && (BRIDGES.includes(j) || dry((i + k) / 4, j) > .62)) { const c = Math.floor((i + k) / 4); if (isCanal(c, j - 1) && isCanal(c, j) && !CBRIDGES.includes(j)) continue; o.push([k, j, .5]); } }
   if (i % 2 === 0) for (const d of [-1, 1]) { const k = j + d; const r = Math.min(j, k); if (k >= 1 && k <= ROWS && !(isCanal(i / 2 - 1, r) && isCanal(i / 2, r)) && !stone(i / 2, Math.min(j, k)) && [.1, .3, .5, .7, .9].every(t => dry(i / 2, Math.min(j, k) + t) > .47)) o.push([i, k, 1]); }
   return o;
 }
 export function paths(s) {
-  dug = new Set(s.ch);
   const nodes = new Set(), edges = new Map(), list = s.b.filter(b => !b.wait).sort((a, b) => a.born - b.born || a.id - b.id);
   list.forEach((b, n) => {
     const from = door(b); if (!n) { nodes.add(from); return; } if (nodes.has(from)) return;
@@ -30,8 +28,8 @@ export function paths(s) {
   const E = [...edges].map(([k, born]) => { const [a, b] = k.split(':').map(Number); return { a, b, x1: a % 100 / 2, y1: a / 100 | 0, x2: b % 100 / 2, y2: b / 100 | 0, born }; });
   const link = new Map(); for (const e of E) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { if (!link.has(a)) link.set(a, []); link.get(a).push(b); }
   const bridges = [...new Set(E.filter(e => e.y1 === e.y2 && BRIDGES.includes(e.y1) && Math.abs((e.x1 + e.x2) / 2 - riverX(e.y1)) <= .62).map(e => e.y1))];
-  // a plank wherever a track crosses a channel or the canal
-  const wet = (c, r) => isCanal(c, r) || dug.has(c + ',' + r), planks = [...new Set(E.filter(e => e.y1 === e.y2).map(e => [Math.floor((e.x1 + e.x2) / 2), e.y1]).filter(([c, j]) => wet(c, j - 1) && wet(c, j)).map(q => q.join()))].map(q => q.split(',').map(Number));
+  // a plank wherever a track crosses the canal
+  const planks = [...new Set(E.filter(e => e.y1 === e.y2).map(e => [Math.floor((e.x1 + e.x2) / 2), e.y1]).filter(([c, j]) => isCanal(c, j - 1) && isCanal(c, j)).map(q => q.join()))].map(q => q.split(',').map(Number));
   return { E, link, bridges, planks, doors: new Map(list.map(b => [b.id, door(b)])) };
 }
 export function route(P, from, to) { // a walk along existing tracks

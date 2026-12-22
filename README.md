@@ -3,10 +3,9 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Sixth test version.** It answers what the fifth one showed: Pinewood looked different but played the same, late play was clicking
-and waiting, and piles of goods made the season plans meaningless. New here: Pinewood runs on water (dig channels from a sluice, the
-nearest drinks first, falls turn wheels harder, dirty trades spoil what flows on); stores have a limit and the extra goes into the
-county's works; one great work, a canal or a lake, changes Rivertown's map for good; unused jobs are saved; and Rest skips quiet days.
+**Seventh test version.** The sixth gave Pinewood sluices and channels to dig. They were not fun, so they are gone, and Pinewood is back
+to terraces, windmills and spring houses until it gets a better idea of its own. Kept from the sixth: stores have a limit and the extra
+goes into the county's works; one great work, a canal or a lake, changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
 
 ## Play it
 `npm start`, then open the printed address on a phone on the same Wi-Fi. No install step and no dependencies.
@@ -22,8 +21,7 @@ county's works; one great work, a canal or a lake, changes Rivertown's map for g
 | | |
 |---|---|
 | `game/src/rules.js` | All rules and numbers, no drawing. Costs and unlocks are at the top. |
-| `game/src/high.js` | Pinewood's rules: where the water goes, and what each building does with it. |
-| `game/src/channels.js` | Paints channels and the canal out of the valley's own picture. |
+| `game/src/channels.js` | Paints the canal out of the valley's own picture. |
 | `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
 | `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works, great works, resting. |
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |

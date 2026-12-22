@@ -1,7 +1,7 @@
 // Several valleys, one calendar. The town you are in is played; the others carry on by themselves and send goods.
 import * as G from './rules.js';
 import { MAPS, useMap } from './map.js';
-export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['You dig channels, and everything there runs on their water', 'Water that comes down a cliff turns wheels harder', 'Quarries cut stone from the cliffs, for Rivertown', 'Dirty trades muddy the water for whoever comes after them'] } };
+export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Windmills make more food the higher they stand', 'Spring houses send water down to the terraces below', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
 export const wrap = (s, album = [], seen = 0) => ({ v: 2, cur: 'home', towns: { home: { s, album, seen } } });
 export const town = W => W.towns[W.cur];
