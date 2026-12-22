@@ -1,11 +1,11 @@
 // Rebuilds every picture in game/assets from the CC0 models kept in this repo's git history.
-// Usage: node tools/art/bake.mjs [sprites|raider|raider_winter|winter|spring|summer|autumn|pine_spring|...|pine_set|pine_set_winter|county|all]      (needs Playwright and Python Pillow; dev only)
+// Usage: node tools/art/bake.mjs [sprites|guests|raider|raider_winter|winter|spring|summer|autumn|pine_spring|...|pine_set|pine_set_winter|county|all]      (needs Playwright and Python Pillow; dev only)
 // 'sprites' is the main sheet; each season is its own map picture, and winter also has its own snowy sheet.
 import { execSync } from 'node:child_process'; import { createRequire } from 'node:module';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
 const SOURCE = '40a352a'; // last commit that held the source models
 const root = path.resolve(import.meta.dirname, '../..'), what = process.argv[2] || 'all', SEASONS = ['spring', 'summer', 'autumn', 'winter'];
-if (what === 'all') { for (const w of ['sprites', 'raider', 'raider_winter', ...SEASONS, ...SEASONS.map(q => 'pine_' + q), 'pine_set', 'pine_set_winter', 'county']) execSync(`node "${process.argv[1]}" ${w}`, { stdio: 'inherit' }); process.exit(); }
+if (what === 'all') { for (const w of ['sprites', 'raider', 'raider_winter', 'guests', ...SEASONS, ...SEASONS.map(q => 'pine_' + q), 'pine_set', 'pine_set_winter', 'county']) execSync(`node "${process.argv[1]}" ${w}`, { stdio: 'inherit' }); process.exit(); }
 const tmp = path.join(os.tmpdir(), 'rivertown-art'), src = path.join(tmp, 'src', 'games/expedition'), out = path.join(tmp, 'out-' + what); // 'sprites' and 'ground' can run side by side
 if (!fs.existsSync(src)) { fs.mkdirSync(path.join(tmp, 'src'), { recursive: true }); execSync(`git -C "${root}" archive ${SOURCE} games/expedition | tar -x -C "${tmp}/src"`); }
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
@@ -25,6 +25,7 @@ const save = (n, u) => fs.writeFileSync(path.join(out, n + '.png'), Buffer.from(
 const batches = async (season, set, parts) => { for (let i = 0; i < parts; i++) { await open(season, set); keep(await p.evaluate(`bakeAll(156,${i},${parts})`)); if (await p.evaluate('window.lost')) throw new Error('the renderer crashed: use more batches'); } };
 const meta = {}, keep = o => { for (const k in o) { save(k, o[k].url); delete o[k].url; meta[k] = o[k]; } };
 if (what === 'sprites') { await batches('summer', '', 6); for (const k of ['spring', 'autumn']) await batches(k, '', 1); keep(await p.evaluate('bakeStamps()')); }
+else if (what === 'guests') { await batches('summer', 'guests', 1); }
 else if (what.startsWith('raider')) { await batches(what === 'raider' ? 'summer' : 'winter', 'raider', 2); }
 else if (what.startsWith('pine_set')) { await batches(what === 'pine_set' ? 'summer' : 'winter', 'pine', 4); }
 else if (what.startsWith('lake_')) { const at = what.slice(5), load = f => `(async()=>{const m=await import("/src/models.js");if(!m.MODELS_READY.done)await m.loadModels();return bakeGround(${f})})()`; await open(at, '', 'home_lake'); save('_lake_' + SEASONS.indexOf(at), await p.evaluate(load('128,false'))); if (at === 'summer') save('_lake_murky', await p.evaluate(load('64,true'))); }
@@ -40,4 +41,4 @@ else {
 }
 if (Object.keys(meta).length) fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify(meta));
 await b.close(); srv.close();
-execSync(`python3 "${import.meta.dirname}/pack.py" "${out}" "${root}/game/assets" ${/winter|raider|pine_set/.test(what) ? what.replace('_set', '') : 'sheet'}`, { stdio: 'inherit' });
+execSync(`python3 "${import.meta.dirname}/pack.py" "${out}" "${root}/game/assets" ${/winter|raider|pine_set|guests/.test(what) ? what.replace('_set', '') : 'sheet'}`, { stdio: 'inherit' });

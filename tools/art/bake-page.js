@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadModels, bake as bakeKit } from '/src/models.js';
 import { loadCharacters, makeFolk } from '/src/characters.js';
 import { shell } from '/src/prefabs.js';
+import { CAST } from '/game/guests.js';
 import * as MAPJS from '/game/map.js';
 const PLACE = new URLSearchParams(location.search).get('map') || 'home', COUNTY = PLACE === 'county'; if (!COUNTY) MAPJS.useMap(...PLACE.split('_'));
 // the county map is a long strip of land with both valleys on it, seen from far above
@@ -206,10 +207,21 @@ function sprite(parts, scale, yaw, tilePx, roof, W_ = 16, H_ = 18) {
   const c = shot(r, ppm, W_, H_, -up, 0); return trim(c, W_ * ppm / 2, (H_ / 2 + up * .75) * ppm);
 }
 
+// each villager gets a shirt and trousers of their own; skin and hair stay as painted
+const dress = (f, shirt, legs, hair) => { const m = f.body.material = f.body.material.clone(); m.emissive?.setScalar(0); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { ${hair ? `if (vMapUv.x > .625 && vMapUv.x < .875 && vMapUv.y > .25 && vMapUv.y < .5) diffuseColor.rgb = vec3(${hair.join(',')}) * (.25 + 2.6 * dot(diffuseColor.rgb, vec3(.4, .5, .1))); else` : ''} { vec3 q = diffuseColor.rgb; float hi = max(q.r, max(q.g, q.b)), sat = (hi - min(q.r, min(q.g, q.b))) / max(hi, .001), cl = (1. - smoothstep(.42, .58, sat)) * smoothstep(.10, .22, hi), dk = 1. - smoothstep(.05, .14, hi); diffuseColor.rgb = mix(mix(q, vec3(${shirt.join(',')}) * (.35 + hi * 1.1), cl), vec3(${legs.join(',')}) * (.6 + hi * 4.), dk); } }`); }; m.customProgramCacheKey = () => shirt + '|' + legs + '|' + hair; return f; };
+// Pinewood's guests, twice each: a portrait for the panels (p_) and a small figure for the map (g_)
+function bakeGuests(tilePx) { const out = {}, FR = tilePx * SS / TILE_M, POSE = ['Idle_Talking_Loop', 'Idle_Loop', 'Interact'];
+  CAST.forEach((q, i) => { const f = dress(makeFolk('peasant', q.look[0]), q.look[1], q.look[2], q.look[3]); f.play(POSE[i % 2], 1, 0); f.mixer.setTime(.35 + i * .37 % 1.6); f.root.scale.setScalar(1.5); f.root.rotation.y = [.35, -.4, .15][i % 3]; f.root.updateMatrixWorld(true);
+    out['g_' + q.id] = trim(shot(f.root, FR, 6, 7, -1.4, 0), 3 * FR, (3.5 + 1.4 * .75) * FR);
+    const P = 260, c = shot(f.root, P, 1.14, 1.04, 0, 2.17, false, .1), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); out['p_' + q.id] = { url: o.toDataURL('image/png'), w: o.width, h: o.height, ax: o.width / 2, ay: o.height }; });
+  return out; }
+
 // the work is split into batches, each run in a fresh page, so memory never piles up
 let PART = 0, PARTS = 1; const mine = k => [...k.replace(/^folk(\d)_.*/, 'folk$1')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % PARTS === PART;
 window.bakeAll = async (tilePx, part = 0, parts = 1) => { PART = part; PARTS = parts;
   await loadModels(); await loadCharacters(); const out = {};
+  if (SET === 'guests') return bakeGuests(tilePx);
   if (SET === 'pine') { // only what differs from the river valley; everything else falls back to the main sheet
     for (const [k, [P, s]] of Object.entries(B)) if (mine(k) && !/^(crag|sapling|green|longhouse|runestone|weaver|scaffold)/.test(k)) out[k] = sprite(highland(P), s, /farm|garden/.test(k) ? .22 : .38, tilePx, slate(ROOF[k.replace(/_\d$/, '')] || (/row|terr|manor|cott/.test(k) ? [.55, .22, .16] : [.4, .4, .4])));
     return out; }
@@ -225,9 +237,6 @@ window.bakeAll = async (tilePx, part = 0, parts = 1) => { PART = part; PARTS = p
     for (const [i, z] of [[0, 1.2], [1, -1.3]]) { const f = makeFolk('ranger', i, 'foe'); f.play('Sword_Idle', 1, 0); f.mixer.setTime(.3 + i); f.root.position.set(0, .5, z); f.root.scale.setScalar(1.35); g.add(f.root); }
     g.rotation.y = .35; g.updateMatrixWorld(true); const c = shot(g, ppm, 12, 14, -3, 0); out.raiders = trim(c, 6 * ppm, (7 + 3 * .75) * ppm); }
   // villagers: six people in three facings, and a few of them busy with something
-  // each villager gets a shirt and trousers of their own; skin and hair stay as painted
-  const dress = (f, shirt, legs) => { const m = f.body.material = f.body.material.clone(); m.emissive?.setScalar(0); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    { vec3 q = diffuseColor.rgb; float hi = max(q.r, max(q.g, q.b)), sat = (hi - min(q.r, min(q.g, q.b))) / max(hi, .001), cl = (1. - smoothstep(.42, .58, sat)) * smoothstep(.10, .22, hi), dk = 1. - smoothstep(.05, .14, hi); diffuseColor.rgb = mix(mix(q, vec3(${shirt.join(',')}) * (.35 + hi * 1.1), cl), vec3(${legs.join(',')}) * (.6 + hi * 4.), dk); }`); }; m.customProgramCacheKey = () => shirt + '|' + legs; return f; };
   const DRESS = [[[.78, .16, .10], [.16, .11, .08]], [[.10, .33, .62], [.30, .20, .12]], [[.90, .62, .12], [.12, .15, .22]], [[.92, .88, .78], [.34, .12, .10]], [[.45, .20, .52], [.16, .14, .12]], [[.16, .46, .20], [.24, .17, .10]]];
   const FR = tilePx * SS / TILE_M, person = (f, clip, k, yaw, key) => { const len = f.cur.getClip().duration; for (let i = 0; i < k; i++) { f.mixer.setTime(len * i / k); f.root.rotation.y = yaw; f.root.scale.setScalar(1.5); f.root.updateMatrixWorld(true); out[key + i] = trim(shot(f.root, FR, 6, 7, -1.4, 0), 3 * FR, (3.5 + 1.4 * .75) * FR); } };
   for (const v of [0, 1, 2, 3, 4, 5]) if (mine(`folk${v}_`)) { const f = dress(v === 5 ? makeFolk('ranger', 0, 'ally') : makeFolk('peasant', v), ...DRESS[v]); f.play('Walk_Loop', 1, 0); for (const [d, yaw] of [['s', PI / 2 - .25], ['d', 0], ['u', PI]]) person(f, 0, 8, yaw, `folk${v}_${d}`); }
