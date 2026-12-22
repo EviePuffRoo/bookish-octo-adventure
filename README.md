@@ -3,10 +3,11 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Fourth test version.** It answers what the third one showed: wood was always short, specialties and raiders stopped mattering, late
-towns were hard to tap, and there was nothing left to want after about day 80. New here: a county map with a second valley (Pinewood),
-caravans between the two towns, four shared county works, season goals, rank gifts, stronger specialties that show what they are worth
-in their spot, raider crews and quarters, village greens, replanted groves, zoom, and streets.
+**Fifth test version.** It answers what the fourth one showed: Pinewood felt like the same town again, there was little reason to
+go back to the first one, strategy was thin, and the city looked empty. New here: Pinewood rebuilt as a highland (terraces, cliffs, a
+lake, waterfalls, stone houses) with height as its puzzle; stone and cloth, which each town can only get from the other; masterworks;
+orders between towns; a choice of three plans every season; far more people, at work; bolder raider quarters and greens; a finder that
+fades everything else; hints in the ledger; and caravans that say where they go and warn when a town gives away too much.
 
 ## Play it
 `npm start`, then open the printed address on a phone on the same Wi-Fi. No install step and no dependencies.
@@ -22,10 +23,10 @@ in their spot, raider crews and quarters, village greens, replanted groves, zoom
 | | |
 |---|---|
 | `game/src/rules.js` | All rules and numbers, no drawing. Costs and unlocks are at the top. |
-| `game/src/map.js` | The valleys: river, forests, crags, bridges. |
-| `game/src/county.js` | Everything between towns: settling, caravans, county works. |
+| `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
+| `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works. |
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |
 | `game/src/view.js`, `main.js`, `sound.js` | Drawing, screens and touch, sound. |
 | `game/assets/` | Every picture, font and sound. See `CREDITS.md`. |
-| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and so on, `county`, `all`) (needs Playwright and Pillow). |
+| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and so on, `county`, `all`) (needs Playwright and Pillow). |
 | `test/` | `npm test` |

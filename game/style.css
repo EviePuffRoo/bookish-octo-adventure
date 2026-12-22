@@ -62,3 +62,14 @@ ul{margin:4px 0;padding-left:20px;text-align:left;font-size:16px;line-height:1.2
 .tray button{height:156px;flex-basis:108px}.tray .cost{flex-wrap:wrap;justify-content:center;gap:0 6px;font-size:15px;line-height:1.1;max-width:100%}.tray .cost .ic{zoom:.8}
 #county section{max-height:66%;padding-top:10px}#county section p{margin:2px 0}#county .goal{margin:8px 0 0}#county .goal .row button{background:var(--gold);min-height:44px}
 @media (max-width:380px){#bEnd small{font-size:13px;letter-spacing:-.2px}#bEnd{padding-inline:2px}}
+
+.ic.pine{background-image:url(assets/pine.webp)}
+#goods{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:#e6cf9d}#goods b{color:#fff4da}#goods[hidden]{display:none}
+#new,.dot{position:absolute;top:-6px;right:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--bad);color:#fff;font:700 15px/24px Alegreya;font-style:normal}
+#bFind{position:absolute;right:10px;bottom:154px;width:48px;height:48px;border-radius:24px;padding:0;display:grid;place-items:center;box-shadow:0 2px 6px #2a170666}
+.plan{display:grid;gap:3px;width:100%;text-align:left;background:var(--page2);border:2px solid #cdb07a;box-shadow:none;margin-top:9px;padding:9px 12px;font-weight:400;font-size:16px;line-height:1.2}.plan>b{font-size:19px}.plan .gain{font-weight:400}.plan .why{margin-top:2px;align-items:center}.plan em{font-style:normal;color:var(--soft);font-size:15px}
+.tray.find button{height:104px;flex-basis:96px;font-size:15px;line-height:1.05}.tray.find .art{height:46px}.tray.find small{font-weight:400;font-size:15px}.tray.find [aria-pressed=true]{background:var(--gold)}
+.nudge{min-height:44px;margin-top:5px;padding:6px 14px;font-size:16px;background:var(--page2);box-shadow:none}
+.route{display:flex;align-items:center;gap:8px;font-size:17px}.route i{flex:0 0 34px;height:3px;background:var(--ink);position:relative;border-radius:2px}.route i::after{content:'';position:absolute;right:-1px;top:-5px;border:6.5px solid transparent;border-left:9px solid var(--ink);border-right:0}.route span{color:var(--soft)}
+#card #show{margin-top:14px}#card #show+.go{margin-top:9px}#sky .bad{font-weight:700}
+@media(max-width:380px){#res small{font-size:14px}#res div{gap:2px}}

@@ -1,7 +1,7 @@
 // Several valleys, one calendar. The town you are in is played; the others carry on by themselves and send goods.
 import * as G from './rules.js';
 import { useMap } from './map.js';
-export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Steep pine country upriver.', rules: ['Woodcutters make 1 more wood per forest', 'Quarries earn coin from the crags', 'Herbalists live off open ground', 'Farms away from the river make only 1 food'] } };
+export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Windmills make more food the higher they stand', 'Spring houses send water down to the terraces below', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
 export const wrap = (s, album = [], seen = 0) => ({ v: 2, cur: 'home', towns: { home: { s, album, seen } } });
 export const town = W => W.towns[W.cur];
@@ -12,8 +12,8 @@ export function go(W, id) { if (!W.towns[id]) return false; W.cur = id; useMap(i
 export function there(W, id, f) { useMap(id); try { return f(W.towns[id].s); } finally { useMap(W.cur); } }
 export function settle(W) {
   if (!canSettle(W)) return false; const h = W.towns.home.s; for (const k in SETTLE) h[k] -= SETTLE[k];
-  const s = Object.assign(G.newGame('pine'), { day: h.day, food: 25, wood: 35, coin: 30, found: [...h.found], gifts: [...h.gifts], known: [...h.known], works: h.works, nextRaid: h.day + 14 }); s.jobs = G.jobsPerDay(s);
-  W.towns.pine = { s, album: [], seen: s.found.length }; return true;
+  const s = Object.assign(G.newGame('pine'), { day: h.day, food: 25, wood: 35, coin: 30, found: [...h.found], gifts: [...h.gifts], known: [...h.known], works: h.works, nextRaid: h.day + 14, linked: true }); s.jobs = G.jobsPerDay(s); h.linked = true;
+  W.towns.pine = { s, album: [], seen: s.found.length }; newAsks(W); return true;
 }
 // ---------- county works: big shared projects, paid for bit by bit by every town, that show on the map ----------
 export const WORKS = [
@@ -30,13 +30,26 @@ export function give(W) { // takes from the fuller town first; returns the finis
   for (const k in o) { let n = o[k]; W.given[k] = (W.given[k] || 0) + n; for (const t of Object.values(W.towns).sort((a, b) => b.s[k] - a.s[k])) { const x = Math.min(n, Math.max(0, t.s[k] - KEEP)); t.s[k] -= x; n -= x; } }
   if (Object.entries(w.cost).some(([k, v]) => W.given[k] < v)) return true; W.given = {}; for (const t of Object.values(W.towns)) t.s.works++; return w;
 }
+// ---------- what the towns ask of each other: one order a season each, filled by the daily caravans ----------
+export function newAsks(W) { W.asks = {}; for (const id of Object.keys(W.towns)) { const from = otherOf(W, id); if (!from) continue; const k = G.NEEDS[id], rate = there(W, from, G.total)[k]; W.asks[id] = { k, n: Math.max(8, Math.ceil((rate * G.SEASON_DAYS) * 1.2 / 2) * 2 + 4), got: 0, done: false }; } }
+export const askPrize = (W, id) => { const r = W.towns[otherOf(W, id)].s.rank; return { food: 30 + 15 * r, wood: 20 + 15 * r, coin: 40 + 20 * r }; };
+// link up towns from older saves, or freshly settled ones
+export function tie(W) { if (!W.towns.pine) return W; for (const t of Object.values(W.towns)) t.s.linked = true; if (!W.asks) newAsks(W); return W; }
+// what the caravans change each day: + arrives, - leaves
+export function flow(W, id) { const o = { food: 0, wood: 0, coin: 0 }, to = otherOf(W, id); if (!to) return o; for (const [a, sign] of [[id, -1], [to, 1]]) { const s = W.towns[a].s; if (s.send) o[s.send] += sign * Math.min(Math.max(0, s[s.send] + there(W, a, G.total)[s.send]), there(W, a, G.cargo)); } return o; }
+// a town that gives away what it is short of itself
+export function drain(W, id) { const s = W.towns[id].s; if (!otherOf(W, id) || !s.send) return null; const k = s.send, make = there(W, id, G.total)[k], net = make + flow(W, id)[k]; return s[k] + net < Math.max(30, make) && s[k] < 100 && there(W, id, G.cargo) >= make ? k : null; }
+export const other = (W, id) => otherOf(W, id);
 const otherOf = (W, id) => Object.keys(W.towns).find(k => k !== id);
 export function endDay(W) {
   const ids = Object.keys(W.towns), ev = there(W, W.cur, G.endDay);
-  for (const id of ids) if (id !== W.cur) there(W, id, s => { if (s.raid) s.raid.plan = 'pass'; const e = G.endDay(s); if (e.rank) s.news.push(['rank', e.rank]); if (e.goal) s.news.push(['goal', e.goal]); for (const f of e.found) s.news.push(['found', f]); }); // raiders row past a town whose mayor is away
+  for (const id of ids) if (id !== W.cur) there(W, id, s => { const left = s.jobs; if (s.raid) s.raid.plan = 'pass'; const e = G.endDay(s); ev.idle ||= {}; ev.idle[id] = e; s.jobs = Math.min(G.jobsPerDay(s) * 4 + (s.bank || 0), left + G.jobsPerDay(s)); if (e.rank) s.news.push(['rank', e.rank]); if (e.goal) s.news.push(['goal', e.goal]); for (const f of e.found) s.news.push(['found', f]); }); // raiders row past a town whose mayor is away
+  // goods go straight to the town that can use them
+  ev.asks = [];
+  if (W.towns.pine) { for (const id of ids) { const n = id === W.cur ? ev.goods : ev.idle[id].goods, to = otherOf(W, id), k = G.MADE[id]; if (!n) continue; W.towns[to].s[k] += n; const q = W.asks?.[to]; if (q && !q.done) { q.got += n; if (q.got >= q.n) { q.done = true; const p = askPrize(W, to); for (const x in p) W.towns[id].s[x] += p[x]; for (const t of Object.values(W.towns)) t.s.ribbons++; ev.asks.push({ from: to, maker: id, k, n: q.n, prize: p }); } } } if (ev.season != null) newAsks(W); }
   ev.cargo = [];
   const loads = ids.map(id => { const { s } = W.towns[id], to = otherOf(W, id); if (!to || !s.send) return null; const n = Math.min(s[s.send], there(W, id, G.cargo)); return n > 0 && { id, to, k: s.send, n }; }).filter(Boolean);
-  for (const l of loads) { W.towns[l.id].s[l.k] -= l.n; W.towns[l.to].s[l.k] += l.n; ev.cargo.push(l); }
+  for (const l of loads) { l.n = Math.min(l.n, W.towns[l.id].s[l.k]); W.towns[l.id].s[l.k] -= l.n; W.towns[l.to].s[l.k] += l.n; ev.cargo.push(l); }
   if (loads.length && !town(W).s.found.includes('caravan')) { G.discover(town(W).s, 'caravan'); ev.found.push('caravan'); }
   share(W); return ev;
 }

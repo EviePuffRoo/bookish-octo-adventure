@@ -1,10 +1,13 @@
 // Paths nobody orders: each new building wears a track from its door to the rest of the town. Pure function of the state.
-import { COLS, ROWS, BRIDGES, riverX } from './map.js';
+import { COLS, ROWS, BRIDGES, STAIRS, LEDGE, riverX, wide, isCliff } from './map.js';
+const dry = (x, y) => Math.abs(x - riverX(y)) - wide(y); // tiles from the bank
+// a track may cross a cliff only where there are stairs
+const stone = (x, r) => LEDGE.length && !STAIRS.some(([a, b]) => a === x && b === r) && [x - 1, x].some(c => isCliff(c, r));
 const key = (i, j) => j * 100 + i, door = b => key(2 * b.c + 1, b.r + 1); // i counts half tiles, j is a line between rows
 function steps(i, j) {
   const o = [];
-  for (const d of [-1, 1]) { const k = i + d; if (k >= 0 && k <= COLS * 2 && (BRIDGES.includes(j) || Math.abs((i + k) / 4 - riverX(j)) > .62)) o.push([k, j, .5]); }
-  if (i % 2 === 0) for (const d of [-1, 1]) { const k = j + d; if (k >= 1 && k <= ROWS && [.1, .3, .5, .7, .9].every(t => Math.abs(i / 2 - riverX(Math.min(j, k) + t)) > .47)) o.push([i, k, 1]); }
+  for (const d of [-1, 1]) { const k = i + d; if (k >= 0 && k <= COLS * 2 && (BRIDGES.includes(j) || dry((i + k) / 4, j) > .62)) o.push([k, j, .5]); }
+  if (i % 2 === 0) for (const d of [-1, 1]) { const k = j + d; if (k >= 1 && k <= ROWS && !stone(i / 2, Math.min(j, k)) && [.1, .3, .5, .7, .9].every(t => dry(i / 2, Math.min(j, k) + t) > .47)) o.push([i, k, 1]); }
   return o;
 }
 export function paths(s) {
@@ -19,9 +22,9 @@ export function paths(s) {
   });
   // where the town is dense, streets run along the fronts and a lane opens between every other pair of houses
   const born = new Map(list.map(b => [b.c + ',' + b.r, b.born])), old = (c, r) => born.get(c + ',' + r), add = (a, b, d) => { const k = Math.min(a, b) + ':' + Math.max(a, b); if (!edges.has(k)) edges.set(k, d); };
-  for (const b of list) { const { c, r } = b, e = old(c + 1, r); if (e == null || Math.abs(c + 1 - riverX(r + 1)) < 1.1) continue;
+  for (const b of list) { const { c, r } = b, e = old(c + 1, r); if (e == null || dry(c + 1, r + 1) < 1.1) continue;
     const j = r + 1; add(key(2 * c + 1, j), key(2 * c + 2, j), Math.max(b.born, e)); add(key(2 * c + 2, j), key(2 * c + 3, j), Math.max(b.born, e));
-    if (r > 0 && c % 2 && [0, .5, 1].every(t => Math.abs(c + 1 - riverX(r + t)) > .55) && (old(c, r - 1) != null || old(c + 1, r - 1) != null)) add(key(2 * c + 2, r), key(2 * c + 2, j), Math.max(b.born, e)); }
+    if (r > 0 && c % 2 && !stone(c + 1, r) && [0, .5, 1].every(t => dry(c + 1, r + t) > .55) && (old(c, r - 1) != null || old(c + 1, r - 1) != null)) add(key(2 * c + 2, r), key(2 * c + 2, j), Math.max(b.born, e)); }
   const E = [...edges].map(([k, born]) => { const [a, b] = k.split(':').map(Number); return { a, b, x1: a % 100 / 2, y1: a / 100 | 0, x2: b % 100 / 2, y2: b / 100 | 0, born }; });
   const link = new Map(); for (const e of E) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { if (!link.has(a)) link.set(a, []); link.get(a).push(b); }
   const bridges = [...new Set(E.filter(e => e.y1 === e.y2 && BRIDGES.includes(e.y1) && Math.abs((e.x1 + e.x2) / 2 - riverX(e.y1)) <= .62).map(e => e.y1))];
