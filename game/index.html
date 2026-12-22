@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rivertown</title>
+<meta name="claude:search" content="Rivertown is a cozy storybook city builder for phones. Place cottages, farms, bakeries and mills along a river, end each day with a button, and watch the town grow. Neighboring buildings help or hurt each other, and a ledger fills with discoveries. No timers, no ads.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#5a3a20">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="The river valley"></canvas>
+  <header id="top"><div id="res"></div><div id="goal"><span id="goaltext"></span><span id="bar"><i></i></span></div></header>
+  <p id="tip" role="status"></p>
+  <footer id="dock">
+    <button id="bBuild"><b></b><span>Build</span></button>
+    <button id="bLedger"><b></b><span>Ledger</span><em id="new" hidden></em></button>
+    <button id="bEnd"><span>End day</span><small id="jobs"></small></button>
+  </footer>
+  <section id="sheet" hidden></section>
+  <section id="ledger" hidden></section>
+  <section id="card" hidden></section>
+  <p id="load">Opening the valley…</p>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

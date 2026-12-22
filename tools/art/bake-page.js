@@ -1,0 +1,185 @@
+// Runs in the browser (see bake.mjs). Assembles buildings from CC0 Quaternius kit pieces and renders them to flat sprites.
+import * as THREE from 'three';
+import { loadModels, bake as bakeKit } from '/src/models.js';
+import { loadCharacters, makeFolk } from '/src/characters.js';
+import { shell } from '/src/prefabs.js';
+import { COLS, ROWS, MARGIN, riverX } from '/game/map.js';
+
+const PI = Math.PI, ELEV = Math.asin(.75);          // a ground tile is drawn 1 wide by .75 tall
+const TILE_M = 6.6;                                  // kit metres per map tile
+const cv = document.createElement('canvas');
+const R = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: false });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.28;
+
+function world(span) {
+  const s = new THREE.Scene();
+  s.add(new THREE.HemisphereLight('#fff4e0', '#8c9a70', 2.0));
+  const sun = new THREE.DirectionalLight('#ffe2b0', 3.4); sun.position.set(-8, 21, 9).multiplyScalar(span / 14);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const c = sun.shadow.camera; c.left = c.bottom = -span; c.right = c.top = span; c.near = .1; c.far = span * 6; sun.shadow.normalBias = .04; sun.shadow.bias = -.0004; sun.shadow.radius = 3;
+  s.add(sun); return s;
+}
+function camera(w, h, cx = 0, cz = 0, elev = ELEV) { // ortho view of w x h metres, aimed at ground point (cx, cz)
+  const c = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, .1, 900);
+  c.position.set(cx, Math.sin(elev) * 300, cz + Math.cos(elev) * 300); c.lookAt(cx, 0, cz); return c;
+}
+const shadowPlane = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: .3, color: '#2a3014' })); m.rotation.x = -PI / 2; m.receiveShadow = true; return m; };
+
+// repaint some pieces while keeping their texture detail: [r, g, b] is the new colour, or a gain when keep is set
+const paints = new Map();
+function paint(base, rgb, keep) { const k = rgb + '|' + !!keep; if (paints.has(k)) return paints.get(k);
+  const m = base.clone(); m.onBeforeCompile = sh => { base.onBeforeCompile(sh); sh.fragmentShader = sh.fragmentShader.replace('diffuseColor *= texture(uArr, vec3(vMapUv, floor(vLayer + .5)));', `diffuseColor *= texture(uArr, vec3(vMapUv, floor(vLayer + .5)));
+    diffuseColor.rgb = ${keep ? 'diffuseColor.rgb' : 'vec3(.12 + 1.9 * dot(diffuseColor.rgb, vec3(.4, .4, .2)))'} * vec3(${rgb.map(v => v.toFixed(3)).join(',')});`); };
+  m.customProgramCacheKey = () => k; paints.set(k, m); return m; }
+const ROOF = { farm: [.86, .62, .22], woodcutter: [.25, .42, .16], sawmill: [.16, .42, .40], bakery: [.82, .34, .36], tavern: [.40, .27, .58], tannery: [.36, .24, .16], watchtower: [.24, .34, .56] };
+function bake(parts, roof) {
+  const g = new Map(), key = n => roof && /^Roof_(RoundT|Tower)/.test(n) ? 'roof' : /^(CommonTree|Bush_Common$)/.test(n) ? 'leaf' : /^Coin/.test(n) ? 'gold' : /^Book/.test(n) ? 'book' : '';
+  for (const q of parts) { const k = key(q[0]); if (!g.has(k)) g.set(k, []); g.get(k).push(q); }
+  const o = new THREE.Group();
+  for (const [k, P] of g) { const b = bakeKit(P); if (k) for (const m of b.children) m.material = k === 'roof' ? paint(m.material, roof) : k === 'leaf' ? paint(m.material, [2.1, 2.3, 1.5], 1) : k === 'gold' ? paint(m.material, [1.1, .62, .1]) : paint(m.material, [.55, .22, .12]); o.add(b); }
+  return o;
+}
+
+// ---------- buildings: parts are [piece, x, y, z, ry, scale, rx, rz] in kit metres; the front faces +z ----------
+const W = { door: 'Wall_Plaster_Door_Round', win: 'Wall_Plaster_Window_Wide_Round', flat: 'Wall_Plaster_Straight', grid: 'Wall_Plaster_WoodGrid', sdoor: 'Wall_UnevenBrick_Door_Round', swin: 'Wall_UnevenBrick_Window_Wide_Round', stone: 'Wall_UnevenBrick_Straight' };
+function house(o = {}) {
+  const w = o.w || 2, d = o.d || 2, fl = o.floors || 1, di = o.doorAt ?? 0, top = o.top ?? fl, ry = fl * 3;
+  const st = f => f < (o.stone || 0);
+  const P = shell(w, d, fl, (i, f) => f === 0 && i === di ? (st(f) ? W.sdoor : W.door) : f === 0 && (i + di) % 2 === 0 ? (st(f) ? W.stone : W.grid) : (st(f) ? W.swin : W.win), (j, f) => j % 2 ? (st(f) ? W.stone : W.grid) : (st(f) ? W.swin : W.win), (i, f) => st(f) ? W.stone : W.flat);
+  if (o.roof !== false) P.push([`Roof_RoundTiles_${2 * w}x${2 * d}`, 0, ry, 0, 0], [`Roof_Front_Brick${2 * w}`, 0, ry, d, PI], [`Roof_Front_Brick${2 * w}`, 0, ry, -d, 0]);
+  return P;
+}
+const at = (P, x, z, s = 1) => P.map(q => { const c = [...q]; c[1] = q[1] * s + x; c[2] = q[2] * s; c[3] = q[3] * s + z; const k = q[5] ?? 1; c[4] = q[4] ?? 0; c[5] = typeof k === 'number' ? k * s : k.map(v => v * s); return c; });
+const log = (x, y, z, ry = PI / 2, len = .14) => ['Roof_Log', x, y - 1.82, z, ry, [.4, .4, len]];
+const logs = (x, z, n = 6, ry = PI / 2, len = .11) => { const P = []; let row = 3, y = .4, i = 0; while (i < n && row > 0) { for (let k = 0; k < row && i < n; k++, i++) { const o = (k - (row - 1) / 2) * .85; P.push(log(x + (ry ? 0 : o), y, z + (ry ? o : 0), ry, len)); } row--; y += .7; } return P; };
+const crops = (x, z, nx, nz, s = 1) => { const P = []; for (let r = 0; r < nx; r++) for (let c = 0; c < nz; c++) P.push(['@crop', x + r * .85, 0, z + c * .95, (r * 7 + c * 3) % 6, s]); return P; };
+const fenceX = (x, z, n) => Array.from({ length: n }, (_, i) => ['Prop_WoodenFence_Single', x + i * 2, 0, z, 0]);
+const fenceZ = (x, z, n) => Array.from({ length: n }, (_, i) => ['Prop_WoodenFence_Single', x, 0, z + i * 2, PI / 2]);
+const wheel = (x, y, z, r = 1.5) => { const P = [['Barrel', x - .45, y, z, 0, .8, 0, PI / 2]]; for (let i = 0; i < 8; i++) { const t = i * PI / 4; P.push(['Prop_WoodenFence_Single', x, y + Math.cos(t) * r * .55, z + Math.sin(t) * r * .55, PI / 2, [r * .55, 1.5, 2], 0, 0]); } return P; };
+const trims = (w, d) => [['Prop_Chimney', w - 1.1, 2.7, -.4, .3, 1.1, .04, .08], ['Prop_Vine1', -w + .1, 3, d + .1, PI, 1.2], ['Prop_Vine4', w - .6, 2.9, d + .1, PI, 1.2], ['Lantern_Wall', -w + 2.2, 1.9, d + .15, PI, 1.4]];
+
+const B = {
+  cottage: [house(), .92],
+  cottage_b: [[...house(), ...trims(2, 2), ['Flower_3_Group', 1.0, 0, 3.0, 0, 1.2], ['Flower_4_Group', 2.2, 0, 2.9, 1, 1], ['Bush_Common_Flowers', -2.9, 0, 1.8, 0, .7], ['Barrel', 2.9, 0, 1.2, 0, 1]], .92],
+  rowhouse: [[...house({ w: 3, d: 2, floors: 2, doorAt: 1, stone: 1, roof: false }), ['Roof_RoundTiles_6x6', 0, 6, 0, 0, [1, 1, .7]], ['Roof_Front_Brick6', 0, 6, 2, PI], ['Prop_Chimney2', 2.1, 6.4, -.4, .2, 1.2], ['Prop_Chimney', -2.2, 6.6, -.3, 0, 1.2], ['Prop_Vine1', -2.9, 5.6, 2.1, PI, 1.6], ['Lantern_Wall', 1.1, 2.1, 2.2, PI, 1.5], ['Flower_3_Group', -2, 0, 3, 0, 1.3], ['Barrel', 3.7, 0, 1.6, 0, 1.1], ['Balcony_Simple_Straight', 0, 3.1, 2.7, PI]], .7],
+  gardenhouse: [[...at([...house({ floors: 1 }), ...trims(2, 2)], -.5, -1.5, .92), ...fenceX(-2.4, 3.3, 1), ...fenceX(1.9, 3.3, 1), ...fenceZ(3.2, .2, 2), ...fenceZ(-3.4, .2, 2), ['Bush_Common_Flowers', 2.2, 0, .4, 0, .9], ['Bush_Common_Flowers', 2.3, 0, -1.9, 2, .9], ['Flower_3_Group', -2.4, 0, 1.6, 0, 1.4], ['Flower_4_Group', -1.6, 0, 2.4, 1, 1.2], ['Flower_3_Group', 1.4, 0, 2.3, 2, 1.4], ['Flower_4_Group', 2.4, 0, 1.9, 1, 1.2], ['RockPath_Round_Small_1', -.2, .02, 2.0, 0, 1.2], ['RockPath_Round_Small_1', -.1, .02, 3.1, 1, 1.2], ['Bench', 1.6, 0, 1.2, .1, .7]], .95],
+  farm: [[...at([...house({ doorAt: 1 }), ['Prop_Chimney2', .9, 2.6, -.4, 0, 1]], -1.3, -1.5, .66), ...crops(1.0, -2.6, 3, 7), ...crops(-2.6, 1.4, 4, 2), ['Barrel', -2.8, 0, .4, 0, .9], ['Dummy', 1.8, 0, .5, .3, 1.3], ...fenceX(-2.1, 3.3, 3)], 1],
+  farm_2: [[...at([...house({ doorAt: 1, floors: 2, stone: 1 }), ['Prop_Chimney2', .9, 5.6, -.4, 0, 1.2], ['Prop_Vine2', -1.8, 5.4, 2.1, PI, 1.2]], -1.4, -1.6, .66), ...crops(.8, -3.0, 4, 7), ...crops(-2.9, 1.5, 3, 2), ['Stall_Cart_Empty', -.1, 0, 1.6, .5, 1.1], ['FarmCrate_Apple', .7, 0, 2.6, .2, 1.5], ['FarmCrate_Carrot', -.6, 0, 2.9, .2, 1.5], ['Dummy', 2.2, 0, .8, .3, 1.4], ...fenceX(-2.1, 3.5, 3), ...fenceZ(3.7, -2, 3)], 1],
+  woodcutter: [[...[[1.8, 1.8], [-1.8, 1.8], [1.8, -1.8], [-1.8, -1.8]].map(([x, z]) => ['Corner_Exterior_Wood', x, 0, z, 0, [1.5, .85, 1.5]]), ['Roof_RoundTiles_4x4', 0, 2.5, 0, 0, [.92, .85, .92]], ['Roof_Front_Brick4', 0, 2.5, 1.8, PI, [.92, .85, 1]], ['Workbench', .2, 0, .4, 0, 1.1], ['Wall_Plaster_Straight', -.9, 0, -1.8, 0, [.9, .85, 1]], ['Wall_Plaster_Straight', .9, 0, -1.8, 0, [.9, .85, 1]], ...logs(-1.5, 3.1, 3, PI / 2, .16), ...logs(3.0, .2, 6, 0, .16), ['Anvil_Log', 1.3, 0, 3.0, 0, 1.2], ['Axe_Bronze', 1.4, 1.1, 3.0, .5, 1.6, 0, 1.0]], .95],
+  woodcutter_2: [[...at([...house({ stone: 1 }), ['Prop_Chimney', .9, 2.7, -.4, .3, 1.1], ['Prop_Vine1', -1.8, 2.9, 2.1, PI, 1.2]], -.7, -1.0, .9), ...logs(-1.7, 2.6, 6, PI / 2, .2), ...logs(2.7, .2, 6, 0, .3), ['Prop_Wagon', 1.6, 0, 2.7, 1.3, .7], ['Axe_Bronze', .4, .9, 3.4, .5, 1.6, 0, 1]], .95],
+  sawmill: [[...at(house({ stone: 1, doorAt: 0 }), .4, -.6, .95), ...wheel(-2.2, 1.3, .2, 1.7), ...logs(1.0, 2.7, 3, PI / 2, .22), ['Prop_Crate', 2.9, 0, 1.6, .3, .9]], .92],
+  sawmill_2: [[...at([...house({ floors: 2, stone: 1, doorAt: 0 }), ['Prop_Chimney', 1, 5.7, -.4, .2, 1.1], ['Banner_1', 1.2, 3.6, 2.4, PI, 1.1]], .4, -.7, .9), ...wheel(-2.2, 1.6, .2, 2.1), ...logs(1.1, 2.7, 6, PI / 2, .24), ['Prop_Crate', 3.0, 0, 1.2, .3, .9], ['Workbench', 3.0, 0, -.8, PI / 2, .9]], .88],
+  bakery: [[...at([...house({ doorAt: 1 }), ['Prop_Chimney2', -1.0, 2.8, 0, .1, 1.5], ['Prop_Vine4', 1.8, 2.9, 2.1, PI, 1.2]], 0, -.7, .95), ['Stall_Cart_Empty', -1.5, 0, 2.4, .15, 1.2], ['Bag', .8, 0, 2.6, .2, 1.2], ['Bag', 2.5, 0, 1.8, 1, 1.1], ['FarmCrate_Apple', -.3, 0, 3.2, .1, 1.4]], .95],
+  bakery_2: [[...at([...house({ doorAt: 1, floors: 2, stone: 1 }), ['Prop_Chimney2', -1.0, 5.8, 0, .1, 1.5], ['Prop_Chimney2', 1.1, 5.6, -.5, .1, 1.2], ['Banner_2', -.9, 3.6, 2.4, PI, 1.1], ['Prop_Vine1', 1.8, 5.6, 2.1, PI, 1.3]], 0, -.8, .9), ['Stall_Cart_Empty', -2.0, 0, 2.2, .15, 1.2], ['Stall_Cart_Empty', 2.4, 0, 2.2, -.25, 1.2], ['FarmCrate_Apple', -.9, 0, 3.1, .1, 1.5], ['Bag', 1.1, 0, 3.0, .2, 1.2], ['Barrel_Apples', .3, 0, 3.2, 0, 1]], .9],
+  tavern: [[...at([...house({ floors: 2, doorAt: 0 }), ['Prop_Chimney', 1, 5.7, -.4, .2, 1.2], ['Banner_1', 1.1, 3.4, 2.4, PI, 1.4], ['Lantern_Wall', .1, 2.0, 2.15, PI, 1.6]], -.3, -.9, .88), ['Table_Large', 1.3, 0, 2.3, .15, .9], ['Stool', .5, 0, 3.2, 0, 1], ['Stool', 1.9, 0, 3.2, 0, 1], ['Barrel', 2.6, 0, .6, 0, 1.1], ['Barrel', 2.7, 0, -.4, 0, 1.1], ['Barrel', -2.6, 0, 1.5, 0, 1.1]], .9],
+  tavern_2: [[...at([...house({ w: 3, d: 2, floors: 2, doorAt: 1, roof: false }), ['Roof_RoundTiles_6x6', 0, 6, 0, 0, [1, 1, .7]], ['Roof_Front_Brick6', 0, 6, 2, PI], ['Prop_Chimney', 2.0, 6.6, -.4, .2, 1.3], ['Balcony_Simple_Straight', 0, 3.1, 2.7, PI], ['Banner_1', 2.1, 3.4, 2.4, PI, 1.5], ['Banner_2', -2.1, 3.4, 2.4, PI, 1.5], ['Lantern_Wall', 1.1, 2.0, 2.15, PI, 1.7], ['Lantern_Wall', -1.1, 2.0, 2.15, PI, 1.7]], 0, -1, .74), ['Table_Large', 1.8, 0, 2.2, .15, .9], ['Table_Large', -1.7, 0, 2.4, -.1, .9], ['Stool', 1.4, 0, 3.1, 0, 1], ['Stool', -1.5, 0, 3.3, 0, 1], ['Barrel', 3.0, 0, .4, 0, 1.2], ['Barrel', -3.0, 0, .6, 0, 1.2]], .92],
+  tannery: [[...at([...house({ stone: 1 }), ['Prop_Chimney2', .9, 2.8, -.2, 0, 1.4]], -.8, -1.3, .8), ['Cauldron', 1.9, 0, 1.9, 0, 1.4], ['Cauldron', .2, 0, 2.5, .4, 1.4], ['Barrel', 2.7, 0, .3, 0, 1.2], ['Banner_1', 2.3, .2, -1.2, PI / 2, 1.3], ['Banner_2', -2.2, .1, 1.6, 0, 1.3], ['Vase_2', -1.0, 0, 3.0, 0, 1.4]], .97],
+  tannery_2: [[...at([...house({ stone: 2, floors: 2 }), ['Prop_Chimney2', .9, 5.6, -.2, 0, 1.6], ['Prop_Chimney2', -.9, 5.6, -.6, 0, 1.4]], -.9, -1.3, .76), ['Cauldron', 2.1, 0, 2.2, 0, 1.6], ['Cauldron', .2, 0, 2.6, .4, 1.6], ['Cauldron', 2.4, 0, .4, .4, 1.5], ['Barrel', 1.4, 0, -.6, 0, 1.2], ['Banner_1', 2.5, .2, -1.6, PI / 2, 1.4], ['Banner_2', -2.2, .1, 1.7, 0, 1.4], ['Prop_Wagon', -1.6, 0, 2.6, 1.7, .55]], .95],
+  watchtower: [[...shell(2, 2, 2, (i, f) => f === 0 ? (i ? W.stone : W.sdoor) : W.swin, (j, f) => f && !j ? W.swin : W.stone, () => W.stone), ['Roof_Tower_RoundTiles', 0, 6, 0, 0, .9], ['Lantern_Wall', .2, 2.0, 2.15, PI, 1.6], ['Flower_3_Group', 1.6, 0, 3, 0, 1.2], ['Shield_Wooden', 1.0, 1.4, 2.3, PI, 1.4], ['WeaponStand', -2.9, 0, 2.2, .3, 1]], .74],
+  watchtower_2: [[...shell(2, 2, 3, (i, f) => f === 0 ? (i ? W.stone : W.sdoor) : f === 2 ? W.swin : W.stone, (j, f) => f === 2 ? W.swin : W.stone, () => W.stone), ['Roof_Tower_RoundTiles', 0, 9, 0, 0, .95], ['Banner_1', 0, 4, 2.4, PI, 2], ['Lantern_Wall', .2, 2.0, 2.15, PI, 1.6], ['Prop_Vine1', -1.7, 5, 2.1, PI, 1.6], ['Dummy', 3.0, 0, 1.6, .3, 1.2], ['WeaponStand', -3.0, 0, 2.2, .3, 1.1], ['Barrel', 3.0, 0, .2, 0, 1.1]], .72],
+  scaffold: [[...[-2.2, 2.2].flatMap(x => [-1.8, 1.8].map(z => ['Corner_Exterior_Wood', x, 0, z, 0, [1.3, 1.1, 1.3]])), ...[1.3, 2.7].flatMap(h => [['Wall_BottomCover', 0, h, 1.8, PI, [2.2, 1.6, .8]], ['Wall_BottomCover', 0, h, -1.8, 0, [2.2, 1.6, .8]], ['Wall_BottomCover', 2.2, h, 0, PI / 2, [1.8, 1.6, .8]], ['Wall_BottomCover', -2.2, h, 0, PI / 2, [1.8, 1.6, .8]]]), ['Floor_WoodLight', -1.1, 1.4, 0, 0, [1, 1, 1.6]], ['Floor_WoodDark', 0, .05, 0, 0, [2, 1, 1.7]], ...logs(.6, 3.0, 3, PI / 2, .16), ['Prop_Crate', -2.0, 0, 2.9, .3, .9], ['Prop_Crate', 1.0, .1, -.2, .5, .9]], .95],
+};
+const TREE = {
+  forest_0: [['Pine_2', -1.6, 0, -1.2, 0, .62], ['Pine_4', 1.5, 0, -1.5, 1, .55], ['Pine_5', .1, 0, 1.0, 2, .58], ['CommonTree_3', 2.0, 0, 1.1, 1, .5], ['Fern_1', -1.8, 0, 1.6, 0, .16], ['Mushroom_Common', -.9, 0, 2.2, 0, 1.6]],
+  forest_1: [['CommonTree_3', -1.5, 0, -1.0, 0, .62], ['CommonTree_4', 1.5, 0, -1.2, 2, .6], ['CommonTree_5', .2, 0, 1.2, 1, .7], ['Bush_Common', -1.9, 0, 1.6, 0, .7], ['Pine_5', 2.2, 0, 1.0, 1, .42]],
+  forest_2: [['CommonTree_4', -1.4, 0, -1.2, 4, .6], ['Pine_4', 1.6, 0, -1.0, 2, .6], ['CommonTree_3', .9, 0, 1.4, 5, .5], ['Pine_2', -1.7, 0, 1.0, 1, .48], ['Bush_Common_Flowers', 2.4, 0, 1.8, 0, .7]],
+};
+const MISC = {
+  bridge: { P: [...[-3, -1, 1, 3].map(x => ['Floor_WoodLight', x, .45, 0, PI / 2, [1, 6, 1]]), ...fenceX(-3, -.95, 4).map(q => (q[2] = .5, q)), ...fenceX(-3, .95, 4).map(q => (q[2] = .5, q)), ['Lantern_Wall', -4, .4, .9, 0, 1.2]], s: .98, yaw: 0 },
+  raft: { P: [['Floor_WoodDark', 0, .3, 0, 0, [1.1, 5, 1.6]], ['Barrel', -.5, .3, -.8, 0, .9], ['Prop_Crate', .4, .3, -.6, .3, .8], ['Banner_1', -.2, 1.0, .5, PI / 2, .9], ['Bag', .3, .3, .8, 0, 1]], s: 1, yaw: .2 },
+  floatlog: { P: [log(0, .1, 0, 0, .2)], s: 1, yaw: .25 },
+  find_crate: { P: [['Prop_Crate', 0, -.1, 0, 0, 1.3], ['Rope_1', 0, 1.25, 0, 0, 1]], s: 1.1, yaw: .5 },
+  find_barrel: { P: [['Barrel', 0, 0, 0, 0, 1.8]], s: 1.1, yaw: .2 },
+  find_chest: { P: [['Chest_Wood', 0, 0, 0, 0, 1.6]], s: 1.1, yaw: .4 },
+  cobble: { P: [['RockPath_Round_Wide', 0, 0, 0, 0, .95]], s: 1, yaw: 0 },
+  stall: { P: [['Stall_Cart_Empty', 0, 0, 0, 0, 1.4], ['FarmCrate_Apple', 1.5, 0, .4, .2, 1.4], ['Barrel', -1.6, 0, .1, 0, 1]], s: .8, yaw: -.3 },
+};
+const ICON = {
+  i_food: [[...[0,1,2,3,4,5,6,7,8].map(i => ['@crop', (i % 3 - 1) * .22, 0, ((i / 3 | 0) - 1) * .2, i, .8]), ['Bag', .75, 0, .4, 0, 1.1]], 2.6], i_wood: [[log(-.45, .4, 0, .9, .2), log(.45, .4, .3, .9, .2), log(0, 1.05, .15, .9, .2)], 3.4], i_coin: [[0, 1, 2, 3, 4, 5, 6].map(i => ['Coin_Pile', Math.cos(i) * .13 * (i > 0), i > 3 ? .07 : 0, Math.sin(i) * .11 * (i > 0), i, 1.2]), .62],
+  i_ledger: [[['Book_7', 0, 0, 0, .3, 1]], .55], i_build: [[['Workbench', 0, 0, 0, 0, 1], ['Axe_Bronze', .3, 1.0, .3, .4, 1.3, 0, .4]], 2.5], i_move: [[['Prop_Wagon', 0, 0, 0, .9, 1]], 4.6],
+};
+
+function shot(root, ppm, w, h, cz = 0, cy = 0, shadow = true, elev = ELEV) { // returns a full-frame canvas; caller trims
+  const s = world(9); s.add(root); if (shadow) s.add(shadowPlane());
+  const pw = Math.ceil(w * ppm), ph = Math.ceil(h * ppm); R.setPixelRatio(1); R.setSize(pw, ph, false); R.setClearColor(0, 0);
+  const c = camera(w, h, 0, cz, elev); c.position.y += cy; R.render(s, c); s.remove(root);
+  const o = document.createElement('canvas'); o.width = pw; o.height = ph; o.getContext('2d').drawImage(cv, 0, 0); return o;
+}
+function trim(c, ax, ay) { // crop to content, keep the anchor (ground centre) in pixels
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0); return { url: o.toDataURL('image/png'), w: o.width, h: o.height, ax: ax - x0, ay: ay - y0 };
+}
+const SS = 2; // supersample, then Pillow downsizes
+function sprite(parts, scale, yaw, tilePx, roof, W_ = 16, H_ = 18) {
+  const g = bake(parts, roof), r = new THREE.Group(); r.add(g); r.scale.setScalar(scale); r.rotation.y = yaw;
+  const ppm = tilePx * SS / TILE_M, up = 4; // aim above the ground so tall things fit
+  const c = shot(r, ppm, W_, H_, -up, 0); return trim(c, W_ * ppm / 2, (H_ / 2 + up * .75) * ppm);
+}
+
+window.bakeAll = async tilePx => {
+  await loadModels(); await loadCharacters(); const out = {};
+  for (const [k, [P, s]] of Object.entries(B)) out[k] = sprite(P, s, k === 'scaffold' ? .25 : /farm|garden/.test(k) ? .22 : .38, tilePx, ROOF[k.replace(/_2$/, '')]);
+  for (const [k, P] of Object.entries(TREE)) out[k] = sprite(P, 1, 0, tilePx);
+  for (const [k, m] of Object.entries(MISC)) out[k] = sprite(m.P, m.s, m.yaw, tilePx);
+  for (const [k, [P, w]] of Object.entries(ICON)) { const c = shot(bake(P), 256 / w, w, w, 0, k === 'i_coin' || k === 'i_ledger' ? 0 : .4, false, .6); out[k] = { ...trim(c, 0, 0), icon: 1 }; }
+  // villagers: two people, three facings, eight walking frames
+  for (const v of [0, 1]) { const f = makeFolk('peasant', v); f.play('Walk_Loop', 1, 0);
+    const clip = f.cur.getClip().duration;
+    for (const [d, yaw] of [['s', PI / 2 - .25], ['d', 0], ['u', PI]]) for (let i = 0; i < 8; i++) {
+      f.mixer.setTime(clip * i / 8); f.root.rotation.y = yaw; f.root.scale.setScalar(1.5); f.root.updateMatrixWorld(true);
+      const c = shot(f.root, tilePx * SS / TILE_M, 5, 6, -1.4, 0); out[`folk${v}_${d}${i}`] = trim(c, 2.5 * tilePx * SS / TILE_M, (3 + 1.4 * .75) * tilePx * SS / TILE_M); } }
+  return out;
+};
+
+// ---------- the river map, as one picture. murky = the same water, polluted, on a transparent background ----------
+const M = MARGIN;
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
+window.bakeGround = async (tilePx, murky) => {
+  const tl = new THREE.TextureLoader(), load = async n => { const t = await tl.loadAsync(`/assets/tex/${n}_Diffuse.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const [grass, sand, bed] = await Promise.all(['aerial_grass_rock', 'sandy_gravel_02', 'rocky_terrain_02'].map(load));
+  const w = COLS + M.L + M.R, h = ROWS + M.T + M.B, T = TILE_M, N = 256, rx = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) rx[i * 4] = riverX(i / (N - 1) * h - M.T);
+  const rt = new THREE.DataTexture(rx, N, 1, THREE.RGBAFormat, THREE.FloatType); rt.needsUpdate = true;
+  const mat = new THREE.MeshStandardMaterial({ map: grass, roughness: 1, transparent: !!murky });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uSand: { value: sand }, uBed: { value: bed }, uR: { value: rt }, uDim: { value: new THREE.Vector4(w, h, M.L, M.T) }, uMurk: { value: murky ? 1 : 0 } });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+      uniform sampler2D uSand, uBed, uR; uniform vec4 uDim; uniform float uMurk;
+      float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);} float fb(vec2 p){return ns(p)*.5+ns(p*2.1)*.3+ns(p*4.3)*.2;}
+      float rv(float y){float t=clamp((y+uDim.w)/uDim.y,0.,1.)*255.;float i=floor(t);return mix(texelFetch(uR,ivec2(int(i),0),0).r,texelFetch(uR,ivec2(int(min(i+1.,255.)),0),0).r,t-i);}`)
+      .replace('#include <map_fragment>', `
+      vec2 p = vec2(vMapUv.x*uDim.x-uDim.z, (1.-vMapUv.y)*uDim.y-uDim.w); float n=fb(p*1.6), n2=fb(p*.55+9.);
+      float slope=(rv(p.y+.1)-rv(p.y-.1))/.2; float d=abs(p.x-rv(p.y))/sqrt(1.+slope*slope)+(n-.5)*.13;
+      vec3 tg=textureLod(map,p*.55,2.6).rgb; float lum=dot(tg,vec3(.3,.6,.1));
+      vec3 g=mix(vec3(.165,.30,.055),vec3(.33,.43,.085),smoothstep(.25,.75,n2)); g=mix(g,vec3(.45,.47,.13),smoothstep(.6,.85,n)*.5); g*=.72+lum*2.2;
+      vec3 s=textureLod(uSand,p*.7,1.5).rgb*vec3(1.35,1.12,.82);
+      vec3 b=textureLod(uBed,p*.8,1.8).rgb; float dp=smoothstep(.40,.05,d);
+      vec3 clean=mix(vec3(.20,.50,.50),vec3(.035,.22,.32),dp), murk=mix(vec3(.38,.33,.13),vec3(.20,.17,.06),dp);
+      vec3 wa=mix(clean,murk,uMurk)*(.75+dot(b,vec3(.333))*1.3);
+      float rip=smoothstep(.62,.7,fb(vec2((p.x-rv(p.y))*9.,p.y*2.3)+3.)); wa+=rip*mix(vec3(.10,.15,.15),vec3(.09,.08,.02),uMurk);
+      float foam=smoothstep(.355,.385,d)*(1.-smoothstep(.40,.425,d)); wa=mix(wa,mix(vec3(.75,.85,.8),vec3(.6,.55,.35),uMurk),foam*.6);
+      vec3 col=mix(wa,s,smoothstep(.40,.43,d)); col=mix(col,s*.62,smoothstep(.43,.41,d)*step(.41,d)); col=mix(col,g,smoothstep(.47,.58,d+(n-.5)*.1));
+      diffuseColor.rgb=col; if(uMurk>.5) diffuseColor.a=1.-smoothstep(.36,.41,d);`);
+  };
+  const s = world(120); s.children[1].shadow.mapSize.set(8192, 8192);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(w * T, h * T), mat); pl.rotation.x = -PI / 2; pl.position.set((w / 2 - M.L) * T, 0, (h / 2 - M.T) * T); pl.receiveShadow = !murky; s.add(pl);
+  if (!murky) {
+    const P = [], pick = a => a[rnd() * a.length | 0], dist = (x, y) => Math.abs(x - riverX(y));
+    for (let i = 0; i < 1500; i++) { const x = rnd() * w - M.L, y = rnd() * h - M.T; if (dist(x, y) < .62) continue; P.push([pick(['Grass_Common_Short', 'Grass_Wispy_Short', 'Clover_1', 'Clover_2', 'Grass_Common_Short', 'Plant_7']), x * T, 0, y * T, rnd() * 6, .35 + rnd() * .3]); }
+    for (let i = 0; i < 260; i++) { const x = rnd() * w - M.L, y = rnd() * h - M.T; if (dist(x, y) < .62) continue; P.push([pick(['Flower_3_Single', 'Flower_4_Single', 'Flower_3_Group', 'Pebble_Round_1']), x * T, 0, y * T, rnd() * 6, .4 + rnd() * .25]); }
+    for (let y = -M.T; y < ROWS + M.B; y += .085) for (const sd of [-1, 1]) { const o = .43 + rnd() * .14, x = riverX(y) + sd * o; P.push(rnd() < .5 ? [pick(['Pebble_Round_1', 'Pebble_Round_3', 'Pebble_Square_2', 'Pebble_Square_4']), x * T, 0, y * T, rnd() * 6, 1 + rnd() * 1.6] : rnd() < .6 ? [pick(['Grass_Wispy_Tall', 'Grass_Common_Tall', 'Plant_1']), (x + sd * .07) * T, 0, y * T, rnd() * 6, .45 + rnd() * .3] : rnd() < .25 ? ['Rock_Medium_' + (1 + (rnd() * 3 | 0)), x * T, -.1, y * T, rnd() * 6, .2 + rnd() * .2] : ['Pebble_Round_1', x * T, 0, y * T, 0, 1]); }
+    // woods around the playable valley
+    for (let i = 0; i < 520; i++) { const x = rnd() * w - M.L, y = rnd() * h - M.T; const out = Math.max(-x, x - COLS, -y * .8, (y - ROWS) * .8 - .3); if (out < .3 || dist(x, y) < .95 || rnd() > .35 + out * .5) continue; P.push([pick(['Pine_2', 'Pine_4', 'Pine_5', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Bush_Common']), x * T, 0, y * T, rnd() * 6, .5 + rnd() * .22]); }
+    const g = bake(P); s.add(g);
+  }
+  const pw = w * tilePx, ph = Math.round(h * tilePx * .75); R.setPixelRatio(1); R.setSize(pw, ph, false); R.setClearColor(0, 0);
+  R.render(s, camera(w * T, h * T * .75, (w / 2 - M.L) * T, (h / 2 - M.T) * T)); return cv.toDataURL('image/png');
+};
+// a soft dirt patch cut from the gravel photo texture, and a warm glow
+window.bakeStamps = async () => {
+  const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = '/assets/tex/sandy_gravel_02_Diffuse.jpg'; }), mk = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d'), n); return { url: c.toDataURL(), w: n, h: n, ax: n / 2, ay: n / 2 }; };
+  const rad = (g, n, st) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); st.forEach(([o, c]) => r.addColorStop(o, c)); g.fillStyle = r; g.fillRect(0, 0, n, n); };
+  return { dirt: mk(128, (g, n) => { g.filter = 'brightness(1.25) sepia(.35)'; g.drawImage(img, 0, 0, 400, 400, 0, 0, n, n); g.filter = 'none'; g.globalCompositeOperation = 'destination-in'; rad(g, n, [[0, 'rgba(0,0,0,.9)'], [.55, 'rgba(0,0,0,.75)'], [1, 'rgba(0,0,0,0)']]); }),
+    glow: mk(128, (g, n) => rad(g, n, [[0, 'rgba(255,205,120,.85)'], [.35, 'rgba(255,170,70,.35)'], [1, 'rgba(255,140,40,0)']])), puff: mk(64, (g, n) => rad(g, n, [[0, 'rgba(250,244,232,.75)'], [.5, 'rgba(240,232,220,.4)'], [1, 'rgba(240,232,220,0)']])) };
+};
+window.ready = true;

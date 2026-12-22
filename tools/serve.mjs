@@ -1,0 +1,5 @@
+// Serves game/ on this machine and prints the address to open on a phone on the same Wi-Fi. No dependencies.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+const root = path.resolve(import.meta.dirname, '../game'), port = +process.env.PORT || 8080, mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+http.createServer((q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html')); if (!f.startsWith(root)) { r.statusCode = 403; return r.end(); }
+  fs.readFile(f, (e, b) => { if (e) { r.statusCode = 404; return r.end('Not found'); } r.setHeader('content-type', mime[path.extname(f)] || 'application/octet-stream'); r.setHeader('cache-control', 'no-store'); r.end(b); }); }).listen(port, () => { console.log(`http://localhost:${port}`); for (const a of Object.values(os.networkInterfaces()).flat()) if (a.family === 'IPv4' && !a.internal) console.log(`On your phone: http://${a.address}:${port}`); });
