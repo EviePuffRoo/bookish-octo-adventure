@@ -17,6 +17,11 @@ export function paths(s) {
     if (hit == null) { nodes.add(from); return; }
     for (let k = hit; k !== undefined; k = prev.get(k)) { nodes.add(k); const p = prev.get(k); if (p !== undefined) edges.set(Math.min(k, p) + ':' + Math.max(k, p), b.born); }
   });
+  // where the town is dense, streets run along the fronts and a lane opens between every other pair of houses
+  const born = new Map(list.map(b => [b.c + ',' + b.r, b.born])), old = (c, r) => born.get(c + ',' + r), add = (a, b, d) => { const k = Math.min(a, b) + ':' + Math.max(a, b); if (!edges.has(k)) edges.set(k, d); };
+  for (const b of list) { const { c, r } = b, e = old(c + 1, r); if (e == null || Math.abs(c + 1 - riverX(r + 1)) < 1.1) continue;
+    const j = r + 1; add(key(2 * c + 1, j), key(2 * c + 2, j), Math.max(b.born, e)); add(key(2 * c + 2, j), key(2 * c + 3, j), Math.max(b.born, e));
+    if (r > 0 && c % 2 && [0, .5, 1].every(t => Math.abs(c + 1 - riverX(r + t)) > .55) && (old(c, r - 1) != null || old(c + 1, r - 1) != null)) add(key(2 * c + 2, r), key(2 * c + 2, j), Math.max(b.born, e)); }
   const E = [...edges].map(([k, born]) => { const [a, b] = k.split(':').map(Number); return { a, b, x1: a % 100 / 2, y1: a / 100 | 0, x2: b % 100 / 2, y2: b / 100 | 0, born }; });
   const link = new Map(); for (const e of E) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) { if (!link.has(a)) link.set(a, []); link.get(a).push(b); }
   const bridges = [...new Set(E.filter(e => e.y1 === e.y2 && BRIDGES.includes(e.y1) && Math.abs((e.x1 + e.x2) / 2 - riverX(e.y1)) <= .62).map(e => e.y1))];

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rivertown</title>
-<meta name="claude:search" content="Rivertown is a cozy storybook city builder for phones. Place cottages, farms, bakeries and mills along a river, end each day with a button, and watch the town grow. Neighboring buildings help or hurt each other, and a ledger fills with discoveries. Seasons change what works, and raiders come by river. No timers, no ads.">
+<meta name="claude:search" content="Rivertown is a cozy storybook city builder for phones. Place cottages, farms, bakeries and mills along a river, end each day with a button, and watch the town grow. Neighboring buildings help or hurt each other, and a ledger fills with discoveries. Seasons change what works, raiders come by river, and a second valley opens upriver. No timers, no ads.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#5a3a20">
 <link rel="stylesheet" href="style.css">
@@ -13,14 +13,17 @@
   <canvas id="c" aria-label="The river valley"></canvas>
   <header id="top"><div id="res"></div><div id="goal"><span id="goaltext"></span><span id="bar"><i></i></span></div></header>
   <nav id="sky"><button id="bSeason"></button><button id="bRaid" hidden></button></nav>
+  <button id="bZoom" hidden></button>
   <p id="tip" role="status"></p>
   <footer id="dock">
     <button id="bBuild"><b></b><span>Build</span></button>
     <button id="bLedger"><b></b><span>Ledger</span><em id="new" hidden></em></button>
+    <button id="bCounty" hidden><b></b><span>County</span></button>
     <button id="bEnd"><span>End day</span><small id="jobs"></small></button>
   </footer>
   <section id="sheet" hidden></section>
   <section id="ledger" hidden></section>
+  <section id="county" hidden></section>
   <section id="card" hidden></section>
   <p id="load">Opening the valley…</p>
 </div>

@@ -3,10 +3,10 @@ import json, os, sys
 from PIL import Image
 src, dst, name = sys.argv[1:4]
 os.makedirs(dst, exist_ok=True)
-for a, b, q in [(f'_ground_{i}', f'ground_{i}', 74) for i in range(4)] + [('_murky', 'murky', 60)]:
-    f = f'{src}/{a}.png'
-    if os.path.exists(f):
-        im = Image.open(f); (im.convert('RGB') if a != '_murky' else im).save(f'{dst}/{b}.webp', quality=q, method=6)
+for f in sorted(os.listdir(src)):
+    if f.startswith('_'):
+        im = Image.open(f'{src}/{f}'); murky = 'murky' in f
+        (im if murky else im.convert('RGB')).save(f'{dst}/{f[1:-4]}.webp', quality=60 if murky else 66 if 'pine' in f else 74, method=6)
 if os.path.exists(f'{src}/meta.json'):
     items = []
     for k, m in json.load(open(f'{src}/meta.json')).items():

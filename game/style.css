@@ -46,3 +46,19 @@ ul{margin:4px 0;padding-left:20px;text-align:left;font-size:16px;line-height:1.2
 .row button{padding:8px 6px;font-size:17px}.way button{min-height:44px;padding:6px 10px;font-size:16px;background:var(--gold);box-shadow:none}.way .win{color:var(--ink)!important}.way .win .cost{flex-direction:row}
 #sheet{max-height:86%;overflow-y:auto}
 #card .cost{font-size:20px;margin-top:6px}
+#sky button{text-align:left}#sky small{display:block;font-weight:400;font-size:15px;color:var(--soft)}#sky{align-items:flex-start}
+#bZoom{position:absolute;right:10px;bottom:98px;width:48px;height:48px;border-radius:24px;padding:0;font-size:28px;line-height:1;box-shadow:0 2px 6px #2a170666}#tip{max-width:calc(100% - 130px)}
+#dock.four{grid-template-columns:1fr 1fr 1fr 1.35fr;gap:7px;padding-left:9px;padding-right:9px}#dock.four button{font-size:17px;padding:4px 2px}#dock.four #bEnd span{font-size:21px}#dock.four #bEnd small{font-size:14px;white-space:nowrap}
+.goal{background:var(--page2);border-radius:12px;padding:8px 11px;margin:8px 0}.goal em{font-style:normal;float:right;font-weight:700}.goal .meter{display:block;background:var(--page)}.goal p{margin:3px 0;font-size:16px}.goal .cost{vertical-align:middle}
+.here{color:var(--good)!important;font-weight:700!important}.wrap{flex-wrap:wrap}.wrap button{flex:1 1 40%}
+#county{position:absolute;inset:0;overflow:hidden;background:#9fb35c}#county .land{position:absolute;left:50%;top:0;transform:translateX(-50%);background:url(assets/county.webp) 0 0/100% 100%}
+#county header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:10px;padding:7px 10px 7px 14px;background:var(--wood);color:#fff4da}#county header span{flex:1;font-size:16px;color:#e6cf9d}#county header .x{color:var(--ink)}
+#county section{position:absolute;inset:auto 0 0;background:var(--page);border-radius:18px 18px 0 0;box-shadow:0 -4px 14px #2a170677;padding:12px 14px 14px}
+.pin{position:absolute;transform:translate(-50%,-62%);background:none;box-shadow:none;padding:0;display:grid;justify-items:center;gap:0}.pin:active{transform:translate(-50%,-60%);box-shadow:none}.pin .art{display:flex;align-items:flex-end}.pin .ic{margin:0 -9px}.pin b{background:var(--page);border-radius:14px;padding:4px 13px;font-size:18px;box-shadow:0 2px 6px #2a170666}.pin[aria-pressed=true] b{background:var(--gold)}
+.send{grid-template-columns:repeat(4,1fr)}.send small,#visit small{display:block;font-weight:400;font-size:15px}.row .go .cost{margin-left:8px}
+#county section{max-height:58%;overflow-y:auto}.part{display:grid;grid-template-columns:22px 1fr 96px;gap:8px;align-items:center;height:22px}.part small{text-align:right;font-size:14px}.work{position:absolute;transform:translate(-50%,-70%)}
+#app:has(#bZoom[hidden]) #tip{max-width:calc(100% - 24px)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px}.tabs button{background:var(--page2);box-shadow:none;min-height:44px}.tabs [aria-pressed=true]{background:var(--gold)}
+.tray button{height:156px;flex-basis:108px}.tray .cost{flex-wrap:wrap;justify-content:center;gap:0 6px;font-size:15px;line-height:1.1;max-width:100%}.tray .cost .ic{zoom:.8}
+#county section{max-height:66%;padding-top:10px}#county section p{margin:2px 0}#county .goal{margin:8px 0 0}#county .goal .row button{background:var(--gold);min-height:44px}
+@media (max-width:380px){#bEnd small{font-size:13px;letter-spacing:-.2px}#bEnd{padding-inline:2px}}
