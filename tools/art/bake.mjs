@@ -27,6 +27,7 @@ const meta = {}, keep = o => { for (const k in o) { save(k, o[k].url); delete o[
 if (what === 'sprites') { await batches('summer', '', 6); for (const k of ['spring', 'autumn']) await batches(k, '', 1); keep(await p.evaluate('bakeStamps()')); }
 else if (what.startsWith('raider')) { await batches(what === 'raider' ? 'summer' : 'winter', 'raider', 2); }
 else if (what.startsWith('pine_set')) { await batches(what === 'pine_set' ? 'summer' : 'winter', 'pine', 4); }
+else if (what.startsWith('lake_')) { const at = what.slice(5), load = f => `(async()=>{const m=await import("/src/models.js");if(!m.MODELS_READY.done)await m.loadModels();return bakeGround(${f})})()`; await open(at, '', 'home_lake'); save('_lake_' + SEASONS.indexOf(at), await p.evaluate(load('128,false'))); if (at === 'summer') save('_lake_murky', await p.evaluate(load('64,true'))); }
 else if (what === 'county' || what.startsWith('pine_')) {
   const pine = what !== 'county', at = pine ? what.slice(5) : 'summer', load = `(async()=>{const m=await import("/src/models.js");if(!m.MODELS_READY.done)await m.loadModels();return bakeGround(`;
   await open(at, '', pine ? 'pine' : 'county'); save(pine ? '_pine_' + SEASONS.indexOf(at) : '_county', await p.evaluate(`${load}${pine ? 128 : 72},false)})()`));
