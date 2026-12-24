@@ -3,13 +3,13 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Tenth test version: the long bridge.** Below Rivertown two small empty valleys share one river and one goal: feed a great bridge
-with stone, food and cloth, every day, before it opens on day 18. The needs are visible from the start. Each valley is given a purpose before anything
-is built, buildings cost only jobs and grow when they stand beside what they want, and the upper valley sends logs and mud over the falls to the lower.
-The bridge is always finished: modest, fine or magnificent, depending on the plan. It takes home one, two or three inventions that change how every town works and looks,
-and the valleys keep sending goods. Any number that stops short shows a "?" that says why and where. The question this version asks: did you stop and think before your first building?
+**Eleventh test version: under the hill.** Once the bridge is open, the road runs into a mountain, and you dig a tunnel through it, seen from the side.
+You dig plain rooms; daylight, warmth and water decide which of eight kinds each one becomes, so what you dig at the top changes everything below. Three questions
+are on the wall from day one, each with the invention that answers it: lamps (a workplace works nights), warm floors (a home holds more), cellars (two buildings
+across a gap share neighbors). Each has its own goal, and plain, fine or magnificent answers make the invention itself better, up to a new building.
+It always opens on day 18, and it can be dug again: only better answers count. The question this version asks: did you choose which invention you wanted before you dug your first room?
 
-Kept from before: each season a town may host a festival, and its stars earn traditions; Pinewood is a town of guests; stores have a limit and the extra goes
+Kept from before: the long bridge (two linked valleys feed it, and it brings home one to three inventions); each season a town may host a festival, and its stars earn traditions; Pinewood is a town of guests; stores have a limit and the extra goes
 into the county's works; a canal or a lake changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
 
 ## Play it
@@ -27,6 +27,8 @@ into the county's works; a canal or a lake changes Rivertown's map for good; unu
 |---|---|
 | `game/src/rules.js` | All rules and numbers, no drawing. Costs and unlocks are at the top. |
 | `game/src/guests.js` | Pinewood's guests: the cast, their wishes, talents and friends. |
+| `game/src/under.js` | Under the hill: light, warmth and water, the three questions and their marks. |
+| `game/src/hill.js` | The cutaway drawing of the hill, and its panels. |
 | `game/src/festivals.js` | Festivals, what they judge, and the traditions they leave behind. |
 | `game/src/crossing.js` | The two bridge valleys: needs, what each building wants, growth, grades, carts, inventions. Rules only. |
 | `game/src/bridge.js` | The screens for the bridge valleys. |

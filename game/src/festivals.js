@@ -1,7 +1,7 @@
 // Festivals and traditions. Each season a town may host one festival. Three things are judged on the season's last evening, a star each.
 // Stars earn a tradition: a lasting change to the rules, with a cost. A town keeps four, so what it celebrates decides what kind of town it is.
 import { isRiver, isCliff, level, inside, isCanal, isLake } from './map.js';
-import { TYPES, CRAFTS, SEASON_DAYS, near, isHome, treesBy, unlocked, season, murkyRows, waterRows, logSources, total, daysLeft, cap } from './rules.js';
+import { linkOf, TYPES, CRAFTS, SEASON_DAYS, near, isHome, treesBy, unlocked, season, murkyRows, waterRows, logSources, total, daysLeft, cap } from './rules.js';
 import { living, guestCount } from './guests.js';
 
 export const SLOTS = 4, GAIN = [0, .2, .4, .6], LOSS = .15;
@@ -34,6 +34,7 @@ export function beside(s, b) {
   for (const q of s.trad) { const T = tradition(q.id); if (T?.reach?.[0] === b.t) add(x => T.reach[1](x) && (q.lv === 1 ? steps(b, x) === 2 && (b.c === x.c || b.r === x.r) : steps(b, x) <= q.lv)); }
   if (s.form === 'canal' && work(b) && onCanal(b)) add(x => work(x) && onCanal(x));
   if (s.form === 'lake' && !isHome(b) && work(b) && onLake(b)) add(x => isHome(x) && onLake(x));
+  if (s.deep) { for (const e of s.b) if (linkOf(s, b) === e || linkOf(s, e) === b) { const q = near(s, e); add(x => x === e || q.includes(x)); } /* a cellar joins two streets: each end has the other's neighbors too */ for (const v of near(s, b)) if (v.t === 'vault') { const q = near(s, v); add(x => q.includes(x)); } }
   return L;
 }
 // is b beside one of these kinds, seen from either side?
