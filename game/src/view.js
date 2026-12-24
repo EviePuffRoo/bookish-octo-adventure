@@ -11,14 +11,13 @@ let sheet, meta, snow; const murky = {}; const extra = {}; // the raiders' colou
 const pair = n => extra[n] ||= Promise.all([img(`assets/${n}.webp`), fetch(`assets/${n}.json`).then(r => r.json())]); const grounds = {}; let hill = {}; // which pictures the highland draws in its own stone style
 // where a picture lives: [file, box]. A town in the highland shows its own version first
 let cast = null; // Pinewood's guests, fetched the first time somebody needs them
-let below = null; // rooms under the hill, and what they bring to the towns
+let below = null; // lamps, warm floors, cellars and their three buildings, fetched once a town has them
 let works = null; // the bridge and the inventions, fetched once the bridge is within reach
 export const bridgeArt = () => skin('span').then(q => { works = q; });
-export const underArt = () => skin('under').then(q => { below = q; });
+export const fitArt = () => skin('fits').then(q => { below = q; });
 export const people = () => skin('guests').then(q => { cast = q; });
-const UNDER = /^(w_|h_|c_)|^(vault|lantern|baths)$|^o_(hatch|lamp|steam)$/;
-export const raw = k => { const q = UNDER.test(k) ? below : [sheet, meta]; return q?.[1][k] ? [q[0], q[1][k]] : null; }; // a picture and where it sits on its sheet
-export const pic = (k, map = MAP) => UNDER.test(k) ? below?.[1][k] && ['under', below[1][k]] : /^(bridge|o)_/.test(k) ? works?.[1][k] && ['span', works[1][k]] : /^[pg]_/.test(k) ? cast?.[1][k] && ['guests', cast[1][k]] : (map === 'pine' && hill[k]) ? ['pine', hill[k]] : meta[k] ? ['sheet', meta[k]] : hill[k] ? ['pine', hill[k]] : null;
+const UNDER = /^(w_)?(vault|lantern|baths)$|^o_(hatch|lamp|steam)$/;
+export const pic = (k, map = MAP) => UNDER.test(k) ? below?.[1][k] && ['fits', below[1][k]] : /^(bridge|o)_/.test(k) ? works?.[1][k] && ['span', works[1][k]] : /^[pg]_/.test(k) ? cast?.[1][k] && ['guests', cast[1][k]] : (map === 'pine' && hill[k]) ? ['pine', hill[k]] : meta[k] ? ['sheet', meta[k]] : hill[k] ? ['pine', hill[k]] : null;
 const skins = {}, skin = n => skins[n] ||= Promise.all([img(`assets/${n}.webp`), fetch(`assets/${n}.json`).then(r => r.json())]).then(([i, m]) => [i, m, alpha(i)]);
 const alpha = i => { const c = document.createElement('canvas'); c.width = Math.ceil(i.width / 4); c.height = Math.ceil(i.height / 4); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, c.width, c.height); return { w: c.width, d: x.getImageData(0, 0, c.width, c.height).data }; };
 // only the current season's pictures are fetched; the next season's follow quietly in the background
@@ -38,7 +37,7 @@ export function makeView(cv) {
   const g = cv.getContext('2d'), V = { tw: 50, th: 37, ox: 0, oy: 0, w: 0, h: 0, ghost: null, focus: null, night: 0, lift: 0, liftTo: 0, calm: true, floats: [], pops: new Map() }, dirt = document.createElement('canvas');
   V.z = 1; V.tx = V.ty = 0;
   let s = null, ground = null, deco = [], S = 0, cold = null, red = null, P = null, murk = new Set(), folk = [], busy = [], own = null, flags = [], dpr = 1, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  V.still = still; V.size = (w, h, top, bottom) => { dpr = Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = h * dpr; V.w = w; V.h = h;
+  V.size = (w, h, top, bottom) => { dpr = Math.min(2, devicePixelRatio || 1); cv.width = w * dpr; cv.height = h * dpr; V.w = w; V.h = h;
     V.tw = Math.min(w / COLS, (h - top - bottom - 14) / (ROWS + .35) / .75); V.th = V.tw * .75; V.ox = (w - V.tw * COLS) / 2; V.oy = top + 14 + Math.max(0, (h - top - bottom - 14 - V.th * (ROWS + .35)) / 2) + V.th * .1; if (s) V.sync(s); };
   const X = x => V.ox + x * V.tw, Y = y => V.oy + y * V.th; V.X = X; V.Y = Y;
   // the camera: pinch to look closer. All drawing happens in map space; only these two turn screen points into map points
@@ -91,7 +90,7 @@ export function makeView(cv) {
   V.matches = () => s.b.filter(match);
   let clock = 0; V.no = (s, t, c, r, id) => s.map === 'span' ? Span.blocked(s, t, c, r, id) || (s.role[Span.valleyAt(r)] ? '' : 'No work chosen') : G.blocked(s, t, c, r, id);
   // what the bridge taught everyone, seen on the buildings that use it
-  // answers from under the hill show on the building that has them
+  // lamps, warm floors and cellars show on the building that has them
   function fittings(b, a, T) { const k = G.fitted(s, b), end = k === 'cellar' ? null : s.b.find(x => G.linkOf(s, x) === b); if (k === 'cellar' || end) put('o_hatch', b.c + .2, b.r + .92, { s: .82, a });
     if (k === 'lamp') { put('o_lamp', b.c + .4, b.r + .7, { s: .6, a }); g.globalCompositeOperation = 'lighter'; put('glow', b.c + .4, b.r + .42, { s: .5, a: a * (.62 + .08 * Math.sin(T * 5 + b.id)) }); g.globalCompositeOperation = 'source-over'; }
     if (k === 'heat') { put('o_steam', b.c + .8, b.r + .72, { s: .62, a }); if (!still) for (let i = 0; i < 3; i++) { const t = (T * .32 + i / 3 + b.id * .13) % 1; put('puff', b.c + .84 + Math.sin(t * 5 + b.id) * .05, b.r + .36 - t * .6, { s: .24 + t * .45, a: a * .85 * (1 - t) * Math.min(1, t * 5) }); } }

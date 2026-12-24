@@ -25,12 +25,12 @@ export const TYPES = {
   hall:       { name: 'River Hall', cost: { food: 30, wood: 60, coin: 60 }, days: 2, people: 40, one: true, does: 'The great work of your town, raised in four stages.', likes: 'Each stage gives the whole town something for good.' },
   runestone:  { name: 'Runestone',  cost: { wood: 30, coin: 45 }, days: 1, people: 0, gift: 'runestone', does: 'Buildings beside it ignore everything bad about the season.', likes: 'The raiders carve them for places they respect.' },
   market:     { name: 'Market',     cost: { food: 20, wood: 14, coin: 16 }, days: 2, people: 0, one: true, gift: 'market', does: 'Earns 2 coin for each different kind of building beside it.', likes: 'You can only have one.' },
-  // from under the hill, each the full form of one answer
+  // each the full form of one invention
   vault:      { name: 'Great cellar', cost: { food: 110, wood: 120, coin: 100 }, days: 2, people: 0, one: true, deep: 'cellar', does: 'Tunnels run out under every street around it. The buildings beside it all count as next door to each other.', likes: 'Put it where four buildings that would like each other meet.' },
   lantern:    { name: 'Lantern tower', cost: { food: 90, wood: 130, coin: 130 }, days: 2, people: 0, one: true, deep: 'lamp', does: 'Every workplace beside it works through the night and makes double. Its light is soft, so homes still sleep.', likes: 'Put it between your four best workplaces.' },
   baths:      { name: 'Hot baths', cost: { food: 120, wood: 110, coin: 120 }, days: 2, people: 0, one: true, deep: 'heat', does: 'Every home beside it gets warm floors, and brings in 6 coin a day.', likes: 'Put it in the middle of your homes.' },
 };
-// ---------- answers from under the hill (under.js): pieces you fit to buildings you already have. s.deep says how good each answer is, 0 to 3 ----------
+// ---------- lamps, warm floors and cellars: pieces you fit to buildings you already have. s.deep says how good each one is, 0 to 3 ----------
 export const FITS = {
   cellar: { name: 'Cellars',     one: 'a cellar',    does: 'Dig a cellar that joins a building to one two tiles away, straight across. Each has the other’s neighbors as well as its own.', art: 'o_hatch' },
   lamp:   { name: 'Lamps',       one: 'lamps',       does: 'Hang lamps on a workplace. It works through the night and makes double, but homes next door cannot sleep and pay nothing.', art: 'o_lamp' },
