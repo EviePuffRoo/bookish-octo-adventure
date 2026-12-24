@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rivertown</title>
-<meta name="claude:search" content="Rivertown is a cozy storybook city builder for phones. Place cottages, farms, bakeries and mills along a river, end each day with a button, and watch the town grow. Neighboring buildings help or hurt each other, and a ledger fills with discoveries. Each season you host a festival, and the traditions you win from it change the rules of your town for good. Raiders come by river, and a highland valley opens upriver, where travelers with a wish and a talent look for a home. Downriver, two linked valleys work toward one great bridge: choose what each valley is for, plan what floats down the river, and the grander the bridge, the more inventions come home to change your towns. Stores have a limit, the extra builds a canal or a lake, and quiet days can be skipped. Under the town a cave waits to be explored, and a schoolhouse works out what to do with the copper you find there. No timers, no ads.">
+<meta name="claude:search" content="Rivertown is a cozy storybook city builder for phones. Place cottages, farms, bakeries and mills along a river, end each day with a button, and watch the town grow. Neighboring buildings help or hurt each other, and a ledger fills with discoveries. Each season you host a festival, and the traditions you win from it change the rules of your town for good. Raiders come by river, and a highland valley opens upriver, where travelers with a wish and a talent look for a home. Downriver, two linked valleys work toward one great bridge: choose what each valley is for, plan what floats down the river, and the grander the bridge, the more inventions come home to change your towns. Stores have a limit, the extra builds a canal or a lake, and quiet days can be skipped. Under the town a cave waits to be explored, and a schoolhouse works out what to do with the copper you find there. When Rivertown outgrows its valley the map opens out to a whole bay you can drag and zoom, where you lay out quarters, link them with supply lines, build ships, and race the rival harbor of Skarn for prizes only one of you can have. A handbook explains every building and what goes well together. No timers, no ads.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#5a3a20">
 <link rel="stylesheet" href="style.css">
@@ -11,9 +11,10 @@
 <body>
 <div id="app">
   <canvas id="c" aria-label="The river valley"></canvas>
+  <canvas id="bay" aria-label="The bay" hidden></canvas>
   <canvas id="under" aria-label="The cave under the town" hidden></canvas>
   <header id="top"><div id="res"></div><div id="goal"><span id="goaltext"></span><span id="bar"><i></i></span><span id="goods" hidden></span></div></header>
-  <nav id="sky"><button id="bSeason"></button><button id="bRaid" hidden></button><button id="bGuest" hidden></button><button id="bCave" hidden></button></nav>
+  <nav id="sky"><button id="bSeason"></button><button id="bRaid" hidden></button><button id="bGuest" hidden></button><button id="bCave" hidden></button><button id="bBay" hidden></button></nav>
   <footer id="dock">
     <div id="aid"><p id="tip" role="status"></p><button id="bRest" hidden>Rest</button><button id="bFind" hidden aria-label="Find a building"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button id="bZoom" hidden></button></div>
     <button id="bBuild"><b></b><span>Build</span></button>

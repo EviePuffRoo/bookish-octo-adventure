@@ -3,7 +3,15 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Twelfth test version: the cave, copper and the schoolhouse.** Once Rivertown is a village a crack opens in the ground. Two torches a day light up a cave, one
+**Thirteenth test version: the bay, Skarn and the handbook.** The first step of a map that opens outward: town, then harbor, later the river and the country. Once
+Rivertown is a market town (and no bridge is being built) the map opens out to a bay several screens large. You lay out whole quarters there, and what counts is not who stands
+next door but who is in reach, by cart or by boat. Ships start the races: something only one harbor can have goes to whoever brings the most of one good in eight days.
+Mostly two prizes come at once, and the rival harbor of Skarn takes the one you leave. Losing costs the prize and nothing else. A handbook explains what everything does and
+what goes well together; its claims about neighbors are tested against the rules.
+
+Next, after feedback: short turn-based battles where you see the enemy's plan first, then more districts and the river.
+
+**Kept from version 12: the cave, copper and the schoolhouse.** Once Rivertown is a village a crack opens in the ground. Two torches a day light up a cave, one
 place at a time, and you choose which glint, smell or sound to follow. Down there is copper, which nobody understands. A schoolhouse studies it, and what the school
 stands beside (a smithy, homes, workshops) decides what the children can work out: copper tools, warm floors or lamps. Each costs copper to use in town, and each opens
 one more way down. Every new thing has to come from exploring, be useful in town, and lead somewhere new. No deadline, no grade, nothing is ever used up.
@@ -39,11 +47,14 @@ into the county's works; a canal or a lake changes Rivertown's map for good; unu
 | `game/src/bridge.js` | The screens for the bridge valleys. |
 | `game/src/cave.js` | The cave, copper and the schoolhouse: places, doors, studies. Rules only. |
 | `game/src/below.js` | The cave on screen: one lit picture, kept dark except where somebody has been. |
+| `game/src/bay.js` | The bay: land, quarters, supply lines, ships, races with Skarn, great works. Rules only. |
+| `game/src/bayview.js`, `bayui.js` | The bay on screen (drag, pinch, zoom) and its screens. |
+| `game/src/handbook.js` | The handbook. Facts come from the rules; which neighbors help whom is listed at the top. |
 | `game/src/channels.js` | Paints the canal out of the valley's own picture. |
 | `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
 | `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works, great works, resting. |
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |
 | `game/src/view.js`, `main.js`, `sound.js` | Drawing, screens and touch, sound. |
 | `game/assets/` | Every picture, font and sound. See `CREDITS.md`. |
-| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `span`, `span_ground`, `all`) (needs Playwright and Pillow). |
+| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `harbor`, `bay_ground`, `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `span`, `span_ground`, `all`) (needs Playwright and Pillow). |
 | `test/` | `npm test` |

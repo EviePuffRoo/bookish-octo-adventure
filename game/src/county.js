@@ -5,6 +5,7 @@ import { stars } from './festivals.js';
 import { MAPS, useMap } from './map.js';
 import { evening } from './crossing.js';
 import * as Cave from './cave.js';
+import * as Bay from './bay.js';
 export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Travelers arrive by raft, each with a wish for a home', 'Give them what they want and they stay, with a talent that helps the town', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
 export const wrap = (s, album = [], seen = 0) => ({ v: 2, cur: 'home', towns: { home: { s, album, seen } } });
@@ -71,7 +72,7 @@ export function drain(W, id) { const s = W.towns[id].s; if (!otherOf(W, id) || !
 export const other = (W, id) => otherOf(W, id);
 const otherOf = (W, id) => Object.keys(W.towns).find(k => k !== id);
 export function endDay(W) {
-  const ids = Object.keys(W.towns), away = !!W.at, me = town(W).s, left = me.jobs, ev = away ? { made: [], opened: [], grew: [], found: [], unlocked: [], season: null } : there(W, W.cur, G.endDay); if (!away) me.jobs = Math.max(me.jobs, Math.min(4 * G.jobsPerDay(me) + (me.bank || 0), left + G.jobsPerDay(me))); // jobs you did not use are saved, up to four days of them
+  const ids = Object.keys(W.towns), away = !!W.at || !!W.out, me = town(W).s, left = me.jobs, ev = away ? { made: [], opened: [], grew: [], found: [], unlocked: [], season: null } : there(W, W.cur, G.endDay); if (!away) me.jobs = Math.max(me.jobs, Math.min(4 * G.jobsPerDay(me) + (me.bank || 0), left + G.jobsPerDay(me))); // jobs you did not use are saved, up to four days of them
   for (const id of ids) if (away || id !== W.cur) there(W, id, s => { const left = s.jobs; if (s.raid) s.raid.plan = 'pass'; const e = G.endDay(s, true); ev.idle ||= {}; ev.idle[id] = e; s.jobs = Math.min(G.jobsPerDay(s) * 4 + (s.bank || 0), left + G.jobsPerDay(s)); if (away) ev.season ??= e.season; if (e.rank) s.news.push(['rank', e.rank]); if (e.fest) s.news.push(['fest', e.fest]); for (const f of e.found) s.news.push(['found', f]); }); // raiders row past a town whose mayor is away
   // goods go straight to the town that can use them
   ev.asks = [];
@@ -81,14 +82,14 @@ export function endDay(W) {
   for (const l of loads) { l.n = Math.min(l.n, W.towns[l.id].s[l.k]); W.towns[l.id].s[l.k] -= l.n; W.towns[l.to].s[l.k] += l.n; ev.cargo.push(l); }
   if (loads.length && !away && !town(W).s.found.includes('caravan')) { G.discover(town(W).s, 'caravan'); ev.found.push('caravan'); }
   ev.span = evening(W); land(W); const sp = spill(W); ev.spill = sp.n; ev.work = sp.work; ev.great = openGreat(W);
-  ev.cave = Cave.evening(W); share(W); return ev;
+  ev.cave = Cave.evening(W); ev.bay = Bay.evening(W); share(W); return ev;
 }
 // quiet days in one go. It stops the moment anything asks for you, or at the end of the season; unused jobs are saved up meanwhile
 export function rest(W, max = 6) {
   const { s } = town(W), was = { food: s.food, wood: s.wood, coin: s.coin }, old = new Set(s.b.filter(G.ready).map(b => b.id)); let ev, days = 0, spillt = 0, got = 0, why = '', album = false; const opened = [];
   while (days < max && !why) { ev = endDay(W); days++; spillt += ev.spill; opened.push(...ev.opened); album ||= ev.album;
     for (const f of [...s.finds]) { G.collect(s, f.id); got++; } ev.find = null;
-    why = ev.span?.done ? 'The long bridge is open' : ev.cave.learned ? 'The school has worked it out' : ev.cave.opened ? 'Something has opened' : ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.fest ? 'The festival' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : s.fest && G.daysLeft(s) === 1 && stars(s) < 3 ? 'The festival is tonight' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
+    why = ev.span?.done ? 'The long bridge is open' : ev.cave.learned ? 'The school has worked it out' : ev.cave.opened ? 'Something has opened' : ev.bay.war === 'offer' ? 'News from the bay' : ev.bay.war === 'won' || ev.bay.war === 'lost' ? 'The race is over' : ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.fest ? 'The festival' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : s.fest && G.daysLeft(s) === 1 && stars(s) < 3 ? 'The festival is tonight' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
   return Object.assign(ev, { opened, album, rested: days, why, got, spill: spillt, net: Object.fromEntries(Object.entries(was).map(([k, v]) => [k, s[k] - v])) });
 }
 // what one town learns, all of them know

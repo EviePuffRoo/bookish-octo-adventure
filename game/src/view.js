@@ -17,9 +17,11 @@ export const bridgeArt = () => skin('span').then(q => { works = q; });
 export const fitArt = () => skin('fits').then(q => { below = q; });
 export const people = () => skin('guests').then(q => { cast = q; });
 const UNDER = /^(w_)?(vault|lantern|baths|school)$|^o_(hatch|lamp|steam|tools|crack)$|^d_|^i_copper$/;
-export const sprite = k => { const s = UNDER.test(k) ? below : [sheet, meta]; return s?.[1][k] ? [s[0], s[1][k]] : null; }; // a picture and its box, for the cave
+const SHORE = /^(z|ship|skarn|flag|slip|pier)_|^i_(fish|ship|skarn)$|^(crates|racks|cloths|stack)$/; let shore = null, reds = null;
+export const bayArt = () => Promise.all([skin('harbor').then(q => { shore = q; }), pair('raider').then(q => { reds = q; }), below || fitArt(), extra.bay ||= img('assets/bay.webp'), extra.wall ||= img('assets/bay_wall.webp')]).then(q => [q[3], q[4]]);
+export const sprite = k => { const s = SHORE.test(k) ? shore : /^r_/.test(k) ? reds : UNDER.test(k) ? below : [sheet, meta]; return s?.[1][k] ? [s[0], s[1][k]] : null; }; // a picture and its box, for the cave
 let caved = null; export const caveArt = () => caved ||= img('assets/cave.webp');
-export const pic = (k, map = MAP) => UNDER.test(k) ? below?.[1][k] && ['fits', below[1][k]] : /^(bridge|o)_/.test(k) ? works?.[1][k] && ['span', works[1][k]] : /^[pg]_/.test(k) ? cast?.[1][k] && ['guests', cast[1][k]] : (map === 'pine' && hill[k]) ? ['pine', hill[k]] : meta[k] ? ['sheet', meta[k]] : hill[k] ? ['pine', hill[k]] : null;
+export const pic = (k, map = MAP) => SHORE.test(k) ? shore?.[1][k] && ['harbor', shore[1][k]] : UNDER.test(k) ? below?.[1][k] && ['fits', below[1][k]] : /^(bridge|o)_/.test(k) ? works?.[1][k] && ['span', works[1][k]] : /^[pg]_/.test(k) ? cast?.[1][k] && ['guests', cast[1][k]] : (map === 'pine' && hill[k]) ? ['pine', hill[k]] : meta[k] ? ['sheet', meta[k]] : hill[k] ? ['pine', hill[k]] : null;
 const skins = {}, skin = n => skins[n] ||= Promise.all([img(`assets/${n}.webp`), fetch(`assets/${n}.json`).then(r => r.json())]).then(([i, m]) => [i, m, alpha(i)]);
 const alpha = i => { const c = document.createElement('canvas'); c.width = Math.ceil(i.width / 4); c.height = Math.ceil(i.height / 4); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, c.width, c.height); return { w: c.width, d: x.getImageData(0, 0, c.width, c.height).data }; };
 // only the current season's pictures are fetched; the next season's follow quietly in the background
