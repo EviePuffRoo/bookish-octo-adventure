@@ -6,7 +6,7 @@ export const valleyAt = r => r < 6 ? 'up' : r > 7 ? 'low' : null;
 export const GOODS = ['stone', 'food', 'cloth'], NEED = { stone: 45, food: 80, cloth: 50 }, DAYS = 18, GROW = 2, HANDS = 4, CART = 4;
 // what each kind makes at its first, second and third size. A building gains a size for each of its two wants
 export const KINDS = {
-  quarry:     { name: 'Quarry',     k: 'stone', make: [2, 4, 7], must: 'cliff', wants: ['forge', 'cliffs'] },
+  quarry:     { name: 'Quarry',     k: 'stone', make: [2, 4, 7], must: 'cliff', wants: ['forge'] }, // a second size with a smithy. The third is only for deep rock, a gift of the land,
   farm:       { name: 'Farm',       k: 'food',  make: [1, 3, 6], wants: ['clean', 'bakery'] },
   fishery:    { name: 'Fishery',    k: 'food',  make: [2, 4, 8], must: 'water', wants: ['clean', 'logs'] },
   weaver:     { name: 'Weaver',     k: 'cloth', make: [1, 3, 6], wants: ['farm', 'cottage'] },
@@ -29,11 +29,14 @@ export function logs(x) { // which building gets its logs from which woodcutter:
   for (const w of L.filter(b => b.t === 'woodcutter').sort((a, b) => top(b) - top(a) || a.id - b.id)) { let n = LOADS; for (const m of takers) if (n && !got.has(m.id) && m.r > w.r && !(m.t === 'smithy' && near(x, m).some(q => q.t === 'woodcutter'))) { got.set(m.id, w); n--; } }
   return got; }
 export const lit = (x, m) => near(x, m).some(n => n.t === 'woodcutter') || logs(x).has(m.id);
-const want = { logs: (x, b, n) => n.some(q => q.t === 'woodcutter') || logs(x).has(b.id), forge: (x, b, n) => n.some(q => q.t === 'smithy' && lit(x, q)), cliffs: (x, b) => cliffs(b) > 1, clean: (x, b, n, m) => water(b).some(r => !m.has(r)) };
+const want = { logs: (x, b, n) => n.some(q => q.t === 'woodcutter') || logs(x).has(b.id), forge: (x, b, n) => n.some(q => q.t === 'smithy' && lit(x, q)), clean: (x, b, n, m) => water(b).some(r => !m.has(r)) };
 export const wants = (x, b, m = murky(x)) => { const n = near(x, b); return (KINDS[b.t].wants || []).map(w => [w, want[w] ? want[w](x, b, n, m) : n.some(q => q.t === w)]); };
 export const served = (x, b) => { const K = KINDS[b.t], n = near(x, b).filter(q => K.serves.includes(q.t)).length; return K.fuel && !lit(x, b) ? 0 : n + (b.t === 'woodcutter' ? [...logs(x).values()].filter(q => q.id === b.id).length : 0); };
+// what the land itself allows: a quarry between two cliffs has deep rock to cut, and only a building on the bank can have clean water
+export const deep = b => b.t === 'quarry' && cliffs(b) > 1, dry = b => !water(b).length;
+export const top = b => KINDS[b.t].serves ? 3 : 1 + KINDS[b.t].wants.filter(w => w !== 'clean' || !dry(b)).length + deep(b);
 // the size a building is growing toward, given its neighbors
-export const size = (x, b, m) => KINDS[b.t].serves ? Math.max(1, Math.min(3, served(x, b))) : 1 + wants(x, b, m).filter(q => q[1]).length;
+export const size = (x, b, m) => KINDS[b.t].serves ? Math.max(1, Math.min(3, served(x, b))) : 1 + wants(x, b, m).filter(q => q[1]).length + deep(b);
 const HUB = { quarry: 'smithy', farm: 'bakery', tannery: 'woodcutter' }; // whose grand neighbor counts for whom
 export const out = (x, b, lvl, grown) => { const K = KINDS[b.t]; if (!K.k || b.wait) return 0; const h = HUB[b.t], grand = h && near(x, b).some(q => q.t === h && (grown ? size(x, q) : q.lvl) > 2); return Math.round(K.make[lvl - 1] * (x.role[valleyAt(b.r)] === K.k ? 1.5 : 1) * (grand ? 1.25 : 1)); };
 // what the bridge gets a day: now, or once everything has finished growing
@@ -57,6 +60,18 @@ export function tick(x) { const ev = { opened: [], grew: [], shrank: [], made: [
   for (const b of x.b) { const n = aim.get(b.id); if (b.wait || ev.opened.includes(b.id)) continue; if (b.lvl > n) { b.lvl--; b.grow = 0; ev.shrank.push(b.id); } else if (b.lvl === n) b.grow = 0; else if (++b.grow >= GROW) { b.lvl++; b.grow = 0; ev.grew.push(b.id); } }
   for (const b of x.b) { const n = out(x, b, b.lvl); if (n) ev.made.push({ id: b.id, [KINDS[b.t].k]: n }); }
   x.jobs += jobsADay(x); ev.last = x.left <= 0; return ev; }
+// opening day as things stand, if nothing more is built: small new buildings may not have time to grow
+export function forecast(x) { if (x.done) return { t: total(x), x }; const q = structuredClone(x); while (q.left > 0) tick(q); return { t: total(q), x: q }; }
+// why a good is not growing any further: [{ why, t, w, ids, gain }], the most useful first
+export function holding(x, k) { const m = murky(x), end = forecast(x).x, L = [], up = b => b.wait, mine = x.b.filter(b => KINDS[b.t].k === k && !up(b)), add = (why, t, L2, more = {}) => L2.length && L.push({ why, t, ids: L2.map(b => b.id), ...more });
+  const gain = L2 => L2.reduce((n, b) => { const s = size(x, b, m); return n + (s < 3 ? out(x, b, s + 1, true) - out(x, b, s, true) : 0); }, 0);
+  for (const t in KINDS) if (KINDS[t].k === k) { const all = mine.filter(b => b.t === t); for (const w of KINDS[t].wants || []) { const miss = all.filter(b => !wants(x, b, m).find(q => q[0] === w)[1]), far = w === 'clean' ? miss.filter(dry) : [], rest = miss.filter(b => !far.includes(b)); add('lacks', t, rest, { w, gain: gain(rest) }); add('dry', t, far, { gain: gain(far) }); } }
+  if (k === 'stone') add('cold', 'smithy', x.b.filter(b => b.t === 'smithy' && !up(b) && !lit(x, b)));
+  for (const [t, h] of Object.entries(HUB)) if (KINDS[t].k === k) add('hub', t, x.b.filter(b => b.t === h && !up(b) && (h !== 'smithy' || lit(x, b)) && near(x, b).some(n => n.t === t) && served(x, b) < 3), { h });
+  L.sort((a, b) => (b.gain || 0) - (a.gain || 0)); const all = x.b.filter(b => KINDS[b.t].k === k); add('late', null, all.filter(b => { const e = end.b.find(q => q.id === b.id); return e.wait || e.lvl < size(end, e); })); add('growing', null, all.filter(b => { const e = end.b.find(q => q.id === b.id); return !e.wait && (b.wait || e.lvl > b.lvl) && e.lvl === size(end, e); })); add('full', null, mine.filter(b => b.lvl >= top(b)));
+  return L; }
+export const spots = (x, t) => { const n = { up: 0, low: 0 }; for (let r = 0; r < ROWS; r++) for (let c = 0; c < 7; c++) if (!blocked(x, t, c, r)) n[valleyAt(r)]++; return n; };
+export const lasts = lvl => 1 + GROW * (lvl - 1); // evenings until a building put up now has reached this size
 // how far along the bridge looks: 0 is stone feet and a crane
 export const stage = x => { if (x.done) return x.done; const t = total(x), q = Math.min(...GOODS.map(k => t[k] / NEED[k])); return q >= 1 ? 3 : q >= FINE ? 2 : q >= .4 ? 1 : 0; };
 // what one change does to each valley, once everything has grown: { up: { stone: 6 }, low: { food: -8 } }
@@ -66,6 +81,9 @@ export const OPEN_RANK = 1, OPEN_DAY = 9;
 export const open = W => !!W.span || (W.towns.home.s.rank >= OPEN_RANK && W.towns.home.s.day >= OPEN_DAY);
 export function begin(W) { if (W.span || !open(W)) return false; W.span = start(W.towns.home.s.day); return true; }
 export function again(W) { if (!W.span?.done || picks(W)) return false; W.span = start(W.towns.home.s.day); return true; } // new plans for the same valleys. The bridge you have stays until a better one replaces it
+// once, if the bridge could be grander: the builders stay for a few more days, and the valleys go on from where they are
+export const MORE = 6, canStay = W => !!W.span?.done && !W.stayed && !picks(W) && W.bridge < 3;
+export function stay(W) { if (!canStay(W)) return false; W.stayed = 1; W.span.done = 0; W.span.left = MORE; return true; }
 // full stores at home send helpers. Each cart costs more than the last, so anybody can afford a few and nobody can buy the bridge
 export const cartCost = x => Math.round(60 * 1.5 ** x.carts / 10) * 10, SPARE = 20;
 const RES = ['food', 'wood', 'coin'], piles = W => Object.values(W.towns).flatMap(({ s }) => RES.map(k => [s, k]));

@@ -63,3 +63,16 @@ test('a town founded after the bridge knows the inventions too', () => { const W
 test('careful plans beat careless ones: a worked-out layout reaches the magnificent bridge in time', () => {
   useMap('span'); const PLAN = [['quarry',0,5],['fishery',1,9],['fishery',5,9],['woodcutter',3,1],['fishery',2,8],['fishery',3,12],['fishery',5,12],['woodcutter',5,1],['fishery',4,8],['fishery',3,13],['fishery',1,10],['quarry',1,4],['smithy',1,5],['fishery',5,10],['quarry',6,2],['quarry',3,5],['quarry',4,5],['quarry',5,5],['quarry',0,2],['quarry',1,3],['quarry',6,5],['smithy',5,2],['fishery',2,11],['quarry',1,8],['smithy',1,2],['woodcutter',1,1],['tannery',5,13],['weaver',2,1],['farm',2,2],['weaver',2,3],['cottage',2,0],['weaver',4,2],['farm',4,3],['weaver',5,3],['weaver',4,4],['cottage',5,4],['farm',4,11],['weaver',5,11],['cottage',6,11],['weaver',6,10],['farm',6,9],['weaver',6,12],['weaver',0,9],['farm',0,10],['weaver',0,11],['cottage',1,11],['weaver',1,12],['farm',0,12],['quarry',5,8],['bakery',2,12],['farm',2,13],['farm',3,4]], x = X.start(1); x.role = { up: 'stone', low: 'food' }; let i = 0; for (let d = 0; d < X.DAYS; d++) { while (i < PLAN.length && x.jobs) { assert.ok(X.build(x, ...PLAN[i])); i++; } X.tick(x); } assert.equal(i, PLAN.length); assert.equal(X.grade(x), 3);
 });
+test('a quarry stops at two sizes, except on the one spot with deep rock, and the game says so', () => {
+  const x = valley('stone', 'food', [['quarry', 0, 5], ['quarry', 6, 2], ['smithy', 5, 2], ['woodcutter', 5, 3]]); assert.deepEqual(x.b.slice(0, 2).map(X.top), [3, 2]);
+  for (let i = 0; i < 6; i++) X.tick(x); assert.equal(x.b[1].lvl, X.top(x.b[1])); const L = X.holding(x, 'stone'); assert.deepEqual(L.find(q => q.why === 'full').ids, [2]); assert.deepEqual(L.find(q => q.why === 'lacks').ids, [1]); assert.ok(L.find(q => q.why === 'hub').ids.includes(3));
+  let deep = 0; for (let r = 0; r < 14; r++) for (let c = 0; c < 7; c++) if (!X.blocked(X.start(1), 'quarry', c, r) && X.deep({ t: 'quarry', c, r })) deep++; assert.equal(deep, 1);
+});
+test('the promised number for opening day is what really happens', () => {
+  const x = valley('stone', 'food', [['farm', 1, 9], ['bakery', 0, 9], ['quarry', 6, 2]]); x.left = 5; X.build(x, 'fishery', 5, 9); const f = X.forecast(x); assert.equal(x.left, 5); while (x.left > 0) X.tick(x); assert.deepEqual(X.total(x), f.t); assert.equal(X.grade(x), X.grade(f.x));
+  const y = valley('stone', 'food', [['farm', 1, 9], ['bakery', 0, 9]]); y.left = 1; assert.deepEqual(X.holding(y, 'food').find(q => q.why === 'late').ids.includes(1), true);
+});
+test('the builders stay six more days, once, and only while the bridge could be grander', () => {
+  const W = county(); X.begin(W); useMap('span'); assert.equal(X.stay(W), false); W.span.role = { up: 'stone', low: 'food' }; X.build(W.span, 'farm', 1, 9); W.span.left = 1; X.tick(W.span); X.finish(W); assert.equal(X.stay(W), false); X.invent(W, 'glass'); assert.ok(X.stay(W)); assert.equal(W.span.left, X.MORE); assert.equal(W.span.b.length, 1); assert.equal(W.bridge, 1);
+  while (W.span.left > 0) X.tick(W.span); X.finish(W); assert.equal(X.stay(W), false); W.stayed = 0; W.bridge = 3; for (const k of ['wheel', 'crane']) X.invent(W, k); assert.equal(X.canStay(W), false);
+});

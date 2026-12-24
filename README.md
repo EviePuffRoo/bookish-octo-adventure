@@ -7,7 +7,7 @@ and what you put upstream. No real-time waiting, no ads, no pay walls.
 with stone, food and cloth, every day, before it opens on day 18. The needs are visible from the start. Each valley is given a purpose before anything
 is built, buildings cost only jobs and grow when they stand beside what they want, and the upper valley sends logs and mud over the falls to the lower.
 The bridge is always finished: modest, fine or magnificent, depending on the plan. It takes home one, two or three inventions that change how every town works and looks,
-and the valleys keep sending goods. The question this version asks: did you stop and think before your first building?
+and the valleys keep sending goods. Any number that stops short shows a "?" that says why and where. The question this version asks: did you stop and think before your first building?
 
 Kept from before: each season a town may host a festival, and its stars earn traditions; Pinewood is a town of guests; stores have a limit and the extra goes
 into the county's works; a canal or a lake changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
