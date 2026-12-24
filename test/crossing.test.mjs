@@ -76,3 +76,8 @@ test('the builders stay six more days, once, and only while the bridge could be 
   const W = county(); X.begin(W); useMap('span'); assert.equal(X.stay(W), false); W.span.role = { up: 'stone', low: 'food' }; X.build(W.span, 'farm', 1, 9); W.span.left = 1; X.tick(W.span); X.finish(W); assert.equal(X.stay(W), false); X.invent(W, 'glass'); assert.ok(X.stay(W)); assert.equal(W.span.left, X.MORE); assert.equal(W.span.b.length, 1); assert.equal(W.bridge, 1);
   while (W.span.left > 0) X.tick(W.span); X.finish(W); assert.equal(X.stay(W), false); W.stayed = 0; W.bridge = 3; for (const k of ['wheel', 'crane']) X.invent(W, k); assert.equal(X.canStay(W), false);
 });
+test('with two inventions already chosen, staying on to a magnificent bridge brings home the last one', () => {
+  const W = county(); X.begin(W); W.span.done = 2; W.span.left = 0; W.bridge = 2; X.invent(W, 'wheel'); X.invent(W, 'crane'); assert.equal(X.picks(W), 0); assert.ok(X.stay(W)); assert.equal(X.picks(W), 0);
+  useMap('span'); const x = W.span, need = { ...X.NEED }; x.role = { up: 'stone', low: 'food' }; try { for (const k of X.GOODS) X.NEED[k] = 1; x.jobs = 9; X.build(x, 'quarry', 6, 2); X.build(x, 'farm', 1, 9); X.build(x, 'weaver', 0, 9); while (x.left > 0) X.tick(x); assert.equal(X.finish(W), 3); } finally { Object.assign(X.NEED, need); }
+  assert.ok(W.better); assert.equal(X.picks(W), 1); assert.ok(X.invent(W, 'glass')); assert.equal(X.picks(W), 0);
+});
