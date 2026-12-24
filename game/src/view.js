@@ -18,7 +18,10 @@ export const fitArt = () => skin('fits').then(q => { below = q; });
 export const people = () => skin('guests').then(q => { cast = q; });
 const UNDER = /^(w_)?(vault|lantern|baths|school)$|^o_(hatch|lamp|steam|tools|crack)$|^d_|^i_copper$/;
 const SHORE = /^(z|ship|skarn|flag|slip|pier)_|^i_(fish|ship|skarn)$|^(crates|racks|cloths|stack)$/; let shore = null, reds = null;
-export const bayArt = () => Promise.all([skin('harbor').then(q => { shore = q; }), pair('raider').then(q => { reds = q; }), below || fitArt(), extra.bay ||= img('assets/bay.webp'), extra.wall ||= img('assets/bay_wall.webp')]).then(q => [q[3], q[4]]);
+export const bayArt = (S = 1) => Promise.all([skin('harbor').then(q => { shore = q; }), pair('raider').then(q => { reds = q; }), below || fitArt(), ...bayGround(S)]).then(q => [q[3], q[4]]);
+const bayGround = S => { const n = S === 1 ? '' : '_' + S; return [extra['bay' + n] ||= img(`assets/bay${n}.webp`), extra['wall' + n] ||= img(`assets/bay_wall${n}.webp`), S === 3 && (snow ||= Promise.all([img('assets/winter.webp'), fetch('assets/winter.json').then(r => r.json())])).then(q => { frost = q; }), S === 3 && pair('raider_winter').then(q => { coldReds = q; })]; };
+let coldReds = null, frost = null; // the snowy sheet, for the bay
+export const seasonal = (k, S) => { if (S === 3 && coldReds?.[1][k]) return [coldReds[0], coldReds[1][k]]; if (S === 3 && frost?.[1][k]) return [frost[0], frost[1][k]]; const leaf = S !== 1 && k.startsWith('forest') && k + ['_spring', '', '_autumn', ''][S]; return leaf && meta[leaf] ? [sheet, meta[leaf]] : sprite(k); };
 export const sprite = k => { const s = SHORE.test(k) ? shore : /^r_/.test(k) ? reds : UNDER.test(k) ? below : [sheet, meta]; return s?.[1][k] ? [s[0], s[1][k]] : null; }; // a picture and its box, for the cave
 let caved = null; export const caveArt = () => caved ||= img('assets/cave.webp');
 export const pic = (k, map = MAP) => SHORE.test(k) ? shore?.[1][k] && ['harbor', shore[1][k]] : UNDER.test(k) ? below?.[1][k] && ['fits', below[1][k]] : /^(bridge|o)_/.test(k) ? works?.[1][k] && ['span', works[1][k]] : /^[pg]_/.test(k) ? cast?.[1][k] && ['guests', cast[1][k]] : (map === 'pine' && hill[k]) ? ['pine', hill[k]] : meta[k] ? ['sheet', meta[k]] : hill[k] ? ['pine', hill[k]] : null;

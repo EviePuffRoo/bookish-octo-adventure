@@ -6,8 +6,8 @@ os.makedirs(dst, exist_ok=True)
 for f in sorted(os.listdir(src)):
     if f.startswith('_'):
         im = Image.open(f'{src}/{f}'); murky = 'murky' in f
-        if f == '_wall_full.png':  # only the corner that changes
-            q = 96; im.convert('RGB').crop((6 * q, round(14 * q * .75), 12 * q, round(19 * q * .75))).save(f'{dst}/bay_wall.webp', quality=80, method=6); continue
+        if f.startswith('_wall_full'):  # only the corner that changes
+            q = 96; im.convert('RGB').crop((6 * q, round(14 * q * .75), 12 * q, round(19 * q * .75))).save(f'{dst}/bay_wall{f[10:-4]}.webp', quality=80, method=6); continue
         (im if murky else im.convert('RGB')).save(f'{dst}/{f[1:-4]}.webp', quality=60 if murky else 66 if 'pine' in f else 74, method=6)
 if os.path.exists(f'{src}/meta.json'):
     items = []

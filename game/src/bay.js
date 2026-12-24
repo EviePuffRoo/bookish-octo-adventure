@@ -95,10 +95,33 @@ export const PRIZES = {
   forest: { name: 'The old forest rights', text: 'Signed by a king nobody remembers.', perk: 'Every timber yard cuts 6 more.', k: 'wood', art: 'z_forest' },
   holds:  { name: 'The deep hulls', text: 'Drawings for a ship with a cellar.', perk: 'Every ship carries 2 more.', k: 'cloth', art: 'z_holds' },
 };
-export const DAYS = 8, GAP = 4;
+// what Skarn and you race for once every one of those has found a home: colors to wear, and shiploads that somebody at home can use
+Object.assign(PRIZES, {
+  sail_leaf:  { type: 'look', of: 'sails', name: 'Green sails', text: 'Dyed with something the dyer will not name.', perk: 'Your ships may wear them.', k: 'cloth', art: 'ship_se' },
+  sail_gold:  { type: 'look', of: 'sails', name: 'Golden sails', text: 'You can see them from the next country.', perk: 'Your ships may wear them.', k: 'coin', art: 'ship_se' },
+  sail_plum:  { type: 'look', of: 'sails', name: 'Purple sails', text: 'Ten thousand sea snails, and one very patient family.', perk: 'Your ships may wear them.', k: 'food', art: 'ship_se' },
+  sail_night: { type: 'look', of: 'sails', name: 'Night sails', text: 'Nobody sees them come home, only the lanterns.', perk: 'Your ships may wear them.', k: 'wood', art: 'ship_se' },
+  roof_slate: { type: 'look', of: 'roofs', name: 'Slate roofs', text: 'Blue in the rain, silver in the sun.', perk: 'Every home on the bay may wear them.', k: 'wood', art: 'rowhouse' },
+  roof_moss:  { type: 'look', of: 'roofs', name: 'Moss roofs', text: 'The goats approve.', perk: 'Every home on the bay may wear them.', k: 'food', art: 'rowhouse' },
+  roof_plum:  { type: 'look', of: 'roofs', name: 'Plum roofs', text: 'A whole harbor the color of evening.', perk: 'Every home on the bay may wear them.', k: 'coin', art: 'rowhouse' },
+  roof_straw: { type: 'look', of: 'roofs', name: 'Golden thatch', text: 'Warm, dry, and full of sparrows.', perk: 'Every home on the bay may wear them.', k: 'cloth', art: 'rowhouse' },
+  load_stone: { type: 'load', name: 'A barge of cut stone', text: 'Already squared, and looking for a town with plans.', good: 'stone', k: 'food', art: 'z_salt' },
+  load_cloth: { type: 'load', name: 'Bolts of fine cloth', text: 'Woven for a wedding that was called off.', good: 'cloth', k: 'wood', art: 'z_flax' },
+  load_cargo: { type: 'load', name: 'A merchant’s whole cargo', text: 'She wants to sell all of it, today, to one buyer.', good: 'cargo', k: 'coin', art: 'crates' },
+  load_sails: { type: 'load', name: 'A shipwreck’s timbers', text: 'Good oak, floating just off the point.', good: 'cargo', k: 'cloth', art: 'stack' },
+});
+export const UNIQUE = Object.keys(PRIZES).filter(p => !PRIZES[p].type), lookOf = p => p?.split('_')[1];
+export const loadSize = B => 10 + 3 * (B.level || 0); // a stronger Skarn means a better shipload
+export const perk = (B, p) => { const P = PRIZES[p], n = loadSize(B); return P.perk || (P.good === 'stone' ? `${n} stone for Rivertown’s masterworks.` : P.good === 'cloth' ? `${n} cloth for Pinewood’s masterworks.` : `${6 * n} wood and ${3 * n} sailcloth for the harbor.`); };
+export const DAYS = 8, GAP = 12, FIRST = 14;
+// the year on the bay: each season favors one kind of work, so what you can win depends on when the race is run
+export const season = B => G.season({ day: B.day });
+export const YEAR = [['Spring', 'The herring run', 'Each shoal gives 3 more fish.'], ['Summer', 'Fair winds', 'Every ship carries 1 more.'], ['Autumn', 'The flax harvest', 'Every sail loft weaves 4 more.'], ['Winter', 'Hard ground, cold water', 'Every timber yard cuts 4 more. Docks catch 1 less for each plot on the water.']];
 
 // ---------- a new bay ----------
-export const start = (day, seed = 7) => ({ v: 1, day, b: [{ id: 1, k: 'landing', c: 4, r: 10, w: 2, h: 2, n: PLOTS, born: 0 }], next: 2, food: 20, wood: 70, cloth: 0, coin: 80, bring: 'wood', crews: 2, jobs: [], known: ['homes', 'docks'], land: ['mouth'], picks: 0, rank: 0, ships: 0, hull: 0, send: 0, seed, deck: null, round: 0, war: null, mine: [], theirs: [], news: ['open'] });
+export const start = (day, seed = 7) => ({ v: 1, day, b: [{ id: 1, k: 'landing', c: 4, r: 10, w: 2, h: 2, n: PLOTS, born: 0 }], next: 2, food: 20, wood: 70, cloth: 0, coin: 80, bring: 'wood', crews: 2, jobs: [], known: ['homes', 'docks'], land: ['mouth'], picks: 0, rank: 0, ships: 0, hull: 0, send: 0, seed, deck: null, round: 0, level: 0, best: 0, slump: 0, war: null, mine: [], theirs: [], looks: [], wear: {}, trade: 'coin', news: ['open', 'reach'] });
+// harbors from before Skarn learned to be a fair rival
+export function fix(B) { if (!B || B.level != null) return; B.level = B.mine.length; if (B.mine.includes('crew')) B.crews++; B.best = 0; B.slump = 0; B.looks = []; B.wear = {}; B.trade = 'coin'; if (B.war?.wait) B.war.wait = Math.max(B.war.wait, GAP); if (B.ships) B.news.push('fair'); }
 export const OPEN_RANK = 3;
 const busyBridge = W => !!W.span && !W.span.done;
 export const ready = W => !W.bay && W.towns.home.s.rank >= OPEN_RANK && !busyBridge(W);
@@ -144,8 +167,12 @@ export const seaWay = (from, to) => { const S = spread([V(...from)], seaNext, 60
 export const linked = (B, b) => [...links(B).values()].filter(q => q.a === b.id || q.b === b.id).map(q => ({ ...q, to: B.b.find(x => x.id === (q.a === b.id ? q.b : q.a)) })).sort((x, y) => x.d - y.d);
 
 // ---------- a day's work, worked out from the map ----------
-export const cargo = W => { const h = W.towns.home.s; return 6 + 2 * h.rank; };
-export function flow(B, carry = 8) {
+// what comes down the river: 6 from the traders every day, and the rest out of the towns' own stores, as long as they can spare it
+export const SPARE = 60, TRADERS = 6;
+export const hauls = W => { const B = W.bay, o = []; if (!B) return o; const h = W.towns.home.s, p = W.towns.pine?.s; if (B.bring) o.push({ id: 'home', k: B.bring, n: Math.max(0, Math.min(4 * h.rank, (h[B.bring] || 0) - SPARE)) }); if (p && B.pine) o.push({ id: 'pine', k: B.pine, n: Math.max(0, Math.min(4 * p.rank, (p[B.pine] || 0) - SPARE)) }); return o; };
+export const draws = (W, id) => { const o = {}; for (const q of hauls(W)) if (q.id === id && q.n) o[q.k] = (o[q.k] || 0) + q.n; return o; };
+export const cargo = W => { const o = {}; if (W.bay?.bring) o[W.bay.bring] = TRADERS; for (const q of hauls(W)) o[q.k] = (o[q.k] || 0) + q.n; return o; };
+export function flow(B, carry = 8) { if (typeof carry === 'number') carry = B.bring ? { [B.bring]: carry } : {}; const S = season(B);
   const L = [...links(B).values()].sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b), by = new Map(B.b.map(b => [b.id, b])), Q = new Map(B.b.map(b => [b.id, { b, f: Math.min(1, b.n / PLOTS), want: {}, got: {}, out: {}, from: [], near: [], tidy: [] }]));
   for (const q of L) { Q.get(q.a).near.push(by.get(q.b)); Q.get(q.b).near.push(by.get(q.a)); }
   const moves = [], share = (k, have, want) => { for (const q of L) for (const [s, t] of [[q.a, q.b], [q.b, q.a]]) { const n = Math.min(have.get(s) || 0, (want.get(t) || 0) - (Q.get(t).got[k] || 0)); if (n < .01) continue; have.set(s, have.get(s) - n); const o = Q.get(t); o.got[k] = (o.got[k] || 0) + n; moves.push({ k, from: s, to: t, n, by: q.by, way: q.a === s ? q.way : [...q.way].reverse(), via: q.via }); } return have; };
@@ -153,11 +180,11 @@ export function flow(B, carry = 8) {
   share('hands', each(q => q.b.k === 'homes' ? Math.round(q.f * ((q.b.as === 'a' ? 18 : 12) + (has(B, 'bell') ? 4 : 0))) : 0), ask('hands', q => q.b.k !== 'homes' && q.b.k !== 'landing' ? q.b.n : 0));
   const plus = (q, k, n, t) => { if (n) q.tidy.push([k, n, t]); return n; };
   for (const q of Q.values()) { const { b, f } = q, w = met(q, 'hands'), raw = (k, L) => { let n = L.reduce((m, [x, t]) => m + plus(q, k, x, t), 0); q.full = n; q.out[k] = Math.round(n * f * w); };
-    if (b.k === 'docks') { const L = [[3 * wet(b), `${wet(b)} plot${wet(b) > 1 ? "s" : ""} on the water`], [5 * shoals(b), shoals(b) > 1 ? `${shoals(b)} shoals` : 'a shoal'], [has(B, 'nets') ? 4 : 0, 'the herring charter']], n = L.reduce((m, x) => m + x[0], 0); raw('food', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'smokehouses']]); if (has(B, 'salt')) q.out.coin = Math.round(3 * f * w); }
-    if (b.k === 'timber') { const t = woods(B, b), L = [[2 * t, `${t} forest tiles`], [has(B, 'forest') ? 6 : 0, 'the old forest rights']], n = L.reduce((m, x) => m + x[0], 0); raw('wood', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'great saws']]); }
-    if (b.k === 'loft') { const t = meadow(B, b), L = [[t, `${t} open meadow tiles`], [has(B, 'flax') ? 5 : 0, 'flax from the far isles']], n = L.reduce((m, x) => m + x[0], 0); raw('cloth', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'broad looms']]); if (b.as === 'b') q.out.coin = q.out.cloth; }
+    if (b.k === 'docks') { const L = [[S === 3 ? -wet(b) : 0, 'cold water'], [S === 0 ? 3 * shoals(b) : 0, 'the herring run'], [3 * wet(b), `${wet(b)} plot${wet(b) > 1 ? "s" : ""} on the water`], [5 * shoals(b), shoals(b) > 1 ? `${shoals(b)} shoals` : 'a shoal'], [has(B, 'nets') ? 4 : 0, 'the herring charter']], n = L.reduce((m, x) => m + x[0], 0); raw('food', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'smokehouses']]); if (has(B, 'salt')) q.out.coin = Math.round(3 * f * w); }
+    if (b.k === 'timber') { const t = woods(B, b), L = [[2 * t, `${t} forest tiles`], [S === 3 ? 4 : 0, 'hard ground'], [has(B, 'forest') ? 6 : 0, 'the old forest rights']], n = L.reduce((m, x) => m + x[0], 0); raw('wood', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'great saws']]); }
+    if (b.k === 'loft') { const t = meadow(B, b), L = [[t, `${t} open meadow tiles`], [S === 2 ? 4 : 0, 'the flax harvest'], [has(B, 'flax') ? 5 : 0, 'flax from the far isles']], n = L.reduce((m, x) => m + x[0], 0); raw('cloth', [...L, [b.as === 'a' ? Math.round(n / 2) : 0, 'broad looms']]); if (b.as === 'b') q.out.coin = q.out.cloth; }
     if (b.k === 'market') { const N = q.near.filter(x => x.n > 0), kinds = new Set(N.map(x => x.k)).size, homes = N.filter(x => x.k === 'homes').length, L = [[kinds, `${kinds} kinds of quarter in reach`], [3 * homes, `${homes} quarter${homes > 1 ? 's' : ''} of homes`], [has(B, 'guild') ? 6 : 0, 'the guild’s seal']], n = L.reduce((m, x) => m + x[0], 0); raw('coin', [...L, [b.as === 'a' ? n : 0, 'the guildhall']]); }
-    if (b.k === 'landing' && B.bring) { q.out[B.bring] = carry; q.full = carry; } }
+    if (b.k === 'landing') Object.assign(q.out, carry); }
   const left = {}, spare = (k, want) => { const h = share(k, each(q => q.out[k] || 0), want); left[k] = [...h.values()].reduce((n, x) => n + x, 0); };
   spare('food', ask('food', q => q.b.k === 'homes' ? q.b.n : 0)); spare('wood', ask('wood', q => q.b.k === 'yard' ? Math.round(8 * q.f) : 0)); spare('cloth', ask('cloth', q => q.b.k === 'yard' ? Math.round(5 * q.f) : 0));
   left.coin = 1; let hull = 0;
@@ -168,13 +195,25 @@ export function flow(B, carry = 8) {
   return { Q, moves, left, hull }; }
 export const berths = B => B.b.reduce((n, b) => n + (b.n < PLOTS ? 0 : b.k === 'landing' || b.k === 'yard' ? 1 : b.k === 'docks' ? b.as === 'b' ? 3 : 1 : 0), 0) + (did(B, 'quay') ? 4 : 0);
 export const did = (B, g) => !!B.great?.includes(g);
-export const hullOf = B => B.ships ? 5 + Math.floor(B.ships / 3) : 3, hold = B => CARRY + (has(B, 'holds') ? 2 : 0) + (B.b.some(b => b.k === 'yard' && b.as === 'a') ? 2 : 0), fare = B => FARE + (has(B, 'mail') ? 3 : 0);
+export const hullOf = B => B.ships ? 5 + Math.floor(B.ships / 3) : 3, hold = B => CARRY + (has(B, 'holds') ? 2 : 0) + (B.b.some(b => b.k === 'yard' && b.as === 'a') ? 2 : 0) + (season(B) === 1 ? 1 : 0), fare = B => FARE + (has(B, 'mail') ? 3 : 0);
 export const cap = B => 150 + 60 * B.rank, plots = B => B.b.reduce((n, b) => n + (b.k === 'landing' ? 0 : b.n + (b.as ? 3 : 0)), 0);
 export const fleet = B => B.ships + (did(B, 'flag') ? 4 : 0); // the flagship counts as four
 export const sending = B => B.war && !B.war.wait ? Math.min(B.send, fleet(B)) : 0, racing = B => sending(B) + (B.war && !B.war.wait ? B.war.hired || 0 : 0);
-export const hireCost = B => 30 + 25 * (B.war?.hired || 0) + 10 * B.round;
+export const home = B => Math.floor((fleet(B) - sending(B)) / 3); // stone or cloth a day: one for every three ships
+export const trading = B => fleet(B) - sending(B); // ships that are not racing earn coin, or carry something home
+export const hireCost = B => 30 + 25 * (B.war?.hired || 0) + 10 * B.level;
 export function hire(B) { const c = hireCost(B); if (!B.war || B.war.wait || B.coin < c) return false; B.coin -= c; B.war.hired = (B.war.hired || 0) + 1; return true; }
-export function total(B, carry) { const F = flow(B, carry), t = { ...F.left }; t.coin += (fleet(B) - sending(B)) * fare(B); for (const k of GOODS) t[k] = Math.round(t[k] || 0); return t; }
+export function total(B, carry) { const F = flow(B, carry), t = { ...F.left }; if (B.trade !== 'stone' && B.trade !== 'cloth') t.coin += trading(B) * fare(B); for (const k of GOODS) t[k] = Math.round(t[k] || 0); return t; }
+
+// ---------- where a quarter would have all it needs: worked out from every quarter that has something to spare ----------
+export function reachOf(B, b) { lay(B); const own = new Map(); for (const x of B.b) for (const [c, r] of cells(x)) own.set(r * 64 + c, x.id); const S = spread(spots(b), streets(own), cartReach(B)), q = b.quayless ? [] : quays(b), sea = q.length ? spread(q, seaNext, boatReach(B)) : null;
+  return b2 => spots(b2).some(k => S.dist.has(k)) || (!!sea && quays(b2).some(k => sea.dist.has(k) && sea.dist.get(k) <= boatReach(B))); }
+export const NEED = { hands: PLOTS, food: PLOTS, wood: 8 };
+export function goodSpots(B, k, carry, only = null) { const all = { ...B, b: B.b.map(b => ({ ...b, n: PLOTS })) }, F = flow(all, carry), out = new Map(), used = new Map(); for (const m of F.moves) if (!m.undone) used.set(m.from + m.k, (used.get(m.from + m.k) || 0) + m.n);
+  const hands = b => (b.as === 'a' ? 18 : 12) + (has(B, 'bell') ? 4 : 0), free = (b, g) => (g === 'hands' ? b.k === 'homes' ? hands(b) : 0 : F.Q.get(b.id).out[g] || 0) - (used.get(b.id + g) || 0), test = new Map(), reach = b => { if (!test.has(b.id)) test.set(b.id, reachOf(all, b)); return test.get(b.id); };
+  const wants = KINDS[k].needs.filter(g => g !== 'cloth'), givers = Object.fromEntries(wants.map(g => [g, all.b.filter(b => b.id !== only && free(b, g) > 0)])), short = k === 'homes' ? all.b.filter(b => { const q = F.Q.get(b.id); return b.id !== only && q.want.hands && q.met('hands') < .99; }) : [], list = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) for (const [w, h] of [[3, 2], [2, 3]]) { if (blocked(only ? lifted(B, only) : B, k, c, r, w, h)) continue; const b = { c, r, w, h }; list.push([c, r, w, h, wants.every(g => givers[g].filter(x => reach(x)(b)).reduce((n, x) => n + free(x, g), 0) >= NEED[g] - .01) && (!short.length || short.some(x => reach(x)(b)))]); }
+  return list; }
 
 // ---------- building ----------
 export const cost = (B, k) => { const n = B.b.filter(b => b.k === k).length, c = {}; for (const [g, v] of Object.entries(KINDS[k].cost)) c[g] = Math.round(v * (1 + .45 * n + .04 * B.b.length)); return c; };
@@ -186,6 +225,10 @@ export function found(B, k, c, r, w, h) { const q = cost(B, k); if (!B.known.inc
 export const canGrow = (B, b) => b.n >= PLOTS && !b.as && !!PURPOSE[b.k] && !B.jobs.some(j => j.id === b.id) && B.rank > 0;
 export function grow(B, id, as) { const b = B.b.find(x => x.id === id), q = growCost(B); if (!b || !canGrow(B, b) || !PURPOSE[b.k][as] || idle(B) < 1 || !canPay(B, q)) return false; pay(B, q); for (const k in q) b.paid[k] = (b.paid[k] || 0) + q[k]; B.jobs.push({ what: 'grow', id, as, left: daysFor(B, 'grow'), of: daysFor(B, 'grow') }); return true; }
 export function remove(B, id) { const b = B.b.find(x => x.id === id); if (!b || b.k === 'landing') return false; const all = !b.n; for (const k in b.paid) B[k] += all ? b.paid[k] : Math.floor(b.paid[k] / 2); B.b = B.b.filter(x => x !== b); B.jobs = B.jobs.filter(j => j.id !== id); return true; }
+// a quarter can be moved, purpose and all: it costs a crew two days and nothing else
+export const MOVE = 2, lifted = (B, id) => ({ ...B, b: B.b.filter(x => x.id !== id) });
+export const canMove = (B, b) => b.k !== 'landing' && b.n >= PLOTS && !B.jobs.some(j => j.id === b.id) && idle(B) > 0;
+export function move(B, id, c, r, w, h) { const b = B.b.find(x => x.id === id); if (!b || !canMove(B, b) || blocked(lifted(B, id), b.k, c, r, w, h) || (b.c === c && b.r === r && b.w === w)) return false; Object.assign(b, { c, r, w, h, n: 0 }); B.jobs.push({ what: 'move', id, left: MOVE, of: MOVE }); return true; }
 export const claimable = B => ['pines', 'beach', 'head'].filter(a => !B.land.includes(a) && !B.jobs.some(j => j.area === a));
 export function claim(B, a) { if (!B.picks || idle(B) < 1 || !claimable(B).includes(a)) return false; B.picks--; B.jobs.push({ what: 'land', area: a, left: daysFor(B, 'land'), of: daysFor(B, 'land') }); return true; }
 
@@ -199,31 +242,41 @@ export const canGreat = (B, g) => B.rank >= GREAT[g].rank && !did(B, g) && !B.jo
 export function startGreat(B, g) { if (!canGreat(B, g) || idle(B) < 1 || !canPay(B, GREAT[g].cost)) return false; pay(B, GREAT[g].cost); const d = GREAT[g].days - quick(B); B.jobs.push({ what: 'great', g, left: d, of: d }); return true; }
 
 // ---------- Skarn, and the prizes ----------
-const RATE = { food: 4.5, wood: 4.2, cloth: 3.4, coin: 5 };
-export const skarnRate = (B, k, round = B.round) => Math.round((RATE[k] * (1 + round + .28 * round * round) + B.theirs.filter(p => PRIZES[p].k === k).length * 1.5) * 10) / 10;
+const RATE = { food: 4.5, wood: 4.2, cloth: 3.4, coin: 6 };
+// Skarn answers to how you do, and to nothing else: a win makes it send more next time, a loss makes it send less
+export const skarnRate = (B, k, l = B.level || 0) => Math.round(RATE[k] * (1 + .9 * l + .24 * l * l) * 10) / 10;
 export const surging = w => w.surge > 0;
 export const skarnDay = B => B.war ? Math.round(skarnRate(B, B.war.k) * (surging(B.war) ? 2 : 1)) : 0;
-function shuffle(B) { const r = rng(B), first = ['nets', 'crew', 'road', 'forest'][Math.floor(r() * 4)], rest = Object.keys(PRIZES).filter(p => p !== first).map(p => [r(), p]).sort((a, b) => a[0] - b[0]).map(q => q[1]), out = [[first]]; // two prizes in the same week ask for different goods
+function shuffle(B) { const r = rng(B), first = ['nets', 'crew', 'road', 'forest'][Math.floor(r() * 4)], rest = UNIQUE.filter(p => p !== first).map(p => [r(), p]).sort((a, b) => a[0] - b[0]).map(q => q[1]), out = [[first]]; // two prizes in the same week ask for different goods
   while (rest.length) { const a = rest.shift(), i = Math.max(0, rest.findIndex(p => PRIZES[p].k !== PRIZES[a].k)); out.push(rest.length ? [a, rest.splice(i, 1)[0]] : [a]); } return out; }
 export const offer = (B, n = 0) => B.deck?.[B.round + n] || null;
+// after the last of those, the races go on: something Skarn holds can be won back, next to a color or a shipload
+function deal(B, W) { const r = rng(B), any = L => L[Math.floor(r() * L.length)], due = () => B.deck.slice(B.round).flat();
+  while (B.deck && B.deck.length < B.round + 3) { const up = due(), far = (p, q) => !p || PRIZES[p].k !== PRIZES[q].k, home = W.towns.home.s, ok = p => !up.includes(p) && (PRIZES[p].good !== 'stone' || home.linked) && (PRIZES[p].good !== 'cloth' || !!W.towns.pine);
+    const a = any(B.theirs.filter(p => !PRIZES[p].type && !up.includes(p))), looks = Object.keys(PRIZES).filter(p => PRIZES[p].type === 'look' && !B.looks.includes(p) && ok(p) && far(a, p)), loads = Object.keys(PRIZES).filter(p => PRIZES[p].type === 'load' && ok(p) && far(a, p));
+    const b = looks.length && (!a || r() < .6 || !loads.length) ? any(looks) : any(loads), out = [a, b].filter(Boolean); if (!a) { const c = any(Object.keys(PRIZES).filter(p => PRIZES[p].type === 'load' && ok(p) && far(b, p))); if (c) out.push(c); } B.deck.push(out); if (!out.length) { B.deck.pop(); break; } } }
+export const soon = B => { if (!B.war?.wait || (offer(B).length > 1 && !B.war.p)) return false; B.war.wait = 1; return true; }; // ready early? Then it can start tomorrow
 export function pick(B, p) { const w = B.war; if (!w?.wait || !offer(B)?.includes(p)) return false; w.p = p; w.k = PRIZES[p].k; return true; }
 // the most you could still deliver: what is in the stores and coming in, or what the ships can carry
-export function forecast(B, carry) { const w = B.war; if (!w || w.wait) return null; const n = racing(B), can = n * hold(B); let you = w.you, them = w.them, have = B[w.k], make = total(B, carry)[w.k], surge = w.surge, warn = w.warn; for (let d = w.left; d > 0; d--) { have += make; const x = Math.min(can, Math.max(0, have)); have -= x; you += x; if (warn) { warn = 0; surge = 3; } them += Math.round(skarnRate(B, w.k) * (surge > 0 ? 2 : 1)); if (surge > 0) surge--; } return { you: Math.round(you), them: Math.round(them), can, make }; }
+export function forecast(B, carry) { const w = B.war; if (!w || w.wait) return null; const n = racing(B), at = {}, day = i => { const D = { ...B, day: B.day + i }, S = season(D); return at[S] ||= { can: n * hold(D), make: total(D, carry)[w.k] }; }, { can, make: now } = day(1); let you = w.you, them = w.them, have = B[w.k], make = now, surge = w.surge, warn = w.warn; for (let d = w.left; d > 0; d--) { const q = day(w.left - d + 1); have = Math.min(cap(B) * (w.k === 'coin' ? 2 : 1), have) + q.make; const x = Math.min(q.can, Math.max(0, have)); have -= x; you += x; if (warn) { warn = 0; surge = 3; } them += Math.round(skarnRate(B, w.k) * (surge > 0 ? 2 : 1)); if (surge > 0) surge--; } return { you: Math.round(you), them: Math.round(them), can, make }; }
 
 // ---------- one evening ----------
 export function evening(W) {
-  const B = W.bay; if (B) lay(B); const ev = { built: [], ships: 0, rank: 0, known: [], land: [], war: null, sold: 0, sent: 0, free: 0 }; if (!B) return ev; B.day = W.towns.home.s.day; const F = flow(B, cargo(W)), t = total(B, cargo(W));
-  for (const k of GOODS) B[k] = Math.max(0, B[k] + t[k]); ev.made = t; ev.moves = F.moves.length;
+  const B = W.bay; if (B) lay(B); const ev = { built: [], ships: 0, rank: 0, known: [], land: [], war: null, sold: 0, sent: 0, free: 0 }; if (!B) return ev; fix(B); const S0 = season(B); deal(B, W); B.day = W.towns.home.s.day; const F = flow(B, cargo(W)), t = total(B, cargo(W));
+  for (const k of GOODS) B[k] = Math.max(0, B[k] + t[k]); ev.made = t; ev.moves = F.moves.length; for (const q of hauls(W)) W.towns[q.id].s[q.k] -= q.n; if (season(B) !== S0) { ev.season = season(B); B.news.push('season'); }
+  { const n = home(B); if (B.trade === 'stone') W.towns.home.s.stone = (W.towns.home.s.stone || 0) + n; else if (B.trade === 'cloth' && W.towns.pine) W.towns.pine.s.cloth = (W.towns.pine.s.cloth || 0) + n; }
   // the race for the prize
   const w = B.war; if (w && !w.wait) { const n = Math.min(racing(B) * hold(B), B[w.k]); B[w.k] -= n; w.you += n; ev.sent = n; if (w.warn) { w.warn = 0; w.surge = 3; ev.war = 'surge'; } w.them += skarnDay(B); if (w.surge > 0) w.surge--; w.left--;
     if (w.left === 4 && w.you > w.them) { w.warn = 1; ev.war = 'warn'; }
-    if (w.left <= 0) { const won = w.you >= w.them && w.you > 0, both = offer(B), other = both.find(p => p !== w.p); (won ? B.mine : B.theirs).push(w.p); if (other) B.theirs.push(other); if (won && w.p === 'gull') { B.land.push('gull'); } B.last = { p: w.p, won, you: w.you, them: w.them, other }; B.round++; B.war = null; B.gap = offer(B) ? GAP : 0; ev.war = won ? 'won' : 'lost'; B.news.push('result'); } }
+    if (w.left <= 0) { const won = w.you >= w.them && w.you > 0, both = offer(B), other = both.find(p => p !== w.p); const perkNow = perk(B, w.p), keep = p => { if (!PRIZES[p].type && !B.theirs.includes(p)) B.theirs.push(p); };
+      if (!won) keep(w.p); else if (PRIZES[w.p].type === 'look') { B.looks.push(w.p); B.wear[PRIZES[w.p].of] = w.p; } else if (PRIZES[w.p].type === 'load') { const n = loadSize(B), g = PRIZES[w.p].good; if (g === 'stone') W.towns.home.s.stone = (W.towns.home.s.stone || 0) + n; else if (g === 'cloth') { const p = W.towns.pine?.s; if (p) p.cloth = (p.cloth || 0) + n; } else { B.wood += 6 * n; B.cloth += 3 * n; } } else { B.theirs = B.theirs.filter(p => p !== w.p); B.mine.push(w.p); if (w.p === 'crew') B.crews++; if (w.p === 'gull') B.land.push('gull'); }
+      if (other) keep(other); B.last = { p: w.p, won, you: w.you, them: w.them, other, perk: perkNow }; if (won) { B.level += w.you >= 2 * w.them ? 2 : 1; B.best = Math.max(B.best, B.level); B.slump = 0; } else { B.slump = (B.slump || 0) + 1; B.level = Math.max(0, B.level - Math.min(3, B.slump)); } B.round++; B.war = null; deal(B, W); ev.war = won ? 'won' : 'lost'; B.news.push('result'); } }
   else if (w?.wait) { w.wait--; if (!w.wait) { if (!w.p) { w.p = offer(B)[0]; w.k = PRIZES[w.p].k; } w.left = DAYS; ev.war = 'go'; } }
-  else if (B.deck && offer(B)) { B.war = { wait: GAP, p: offer(B).length < 2 ? offer(B)[0] : null, k: offer(B).length < 2 ? PRIZES[offer(B)[0]].k : null, you: 0, them: 0, left: DAYS, surge: 0, warn: 0 }; ev.war = 'offer'; B.news.push('offer'); }
+  else if (B.deck && offer(B)) { B.war = { wait: B.round ? GAP : FIRST, p: offer(B).length < 2 ? offer(B)[0] : null, k: offer(B).length < 2 ? PRIZES[offer(B)[0]].k : null, you: 0, them: 0, left: DAYS, surge: 0, warn: 0 }; ev.war = 'offer'; B.news.push('offer'); }
   // ships, as long as there is a berth for the next one
-  if (B.ships < berths(B)) { B.hull += F.hull; while (B.hull >= hullOf(B) && B.ships < berths(B)) { B.hull -= hullOf(B); B.ships++; ev.ships++; if (B.ships === 1) { B.send = 1; B.deck = shuffle(B); B.news.push('ship'); } else if (B.send === fleet(B) - 1) B.send++; } } B.hull = Math.min(B.hull, hullOf(B));
+  if (B.ships < berths(B)) { B.hull += F.hull; while (B.hull >= hullOf(B) && B.ships < berths(B)) { B.hull -= hullOf(B); B.ships++; ev.ships++; if (B.ships === 1) { B.send = 1; B.deck = shuffle(B); deal(B, W); B.news.push('ship'); } else if (B.send === fleet(B) - 1) B.send++; } } B.hull = Math.min(B.hull, hullOf(B));
   // the crews
-  for (const j of [...B.jobs]) { j.left--; const b = j.id && B.b.find(x => x.id === j.id); if (j.what === 'found') { b.n = Math.round(PLOTS * (1 - j.left / j.of)); if (b.n) ev.built.push(b.id); } if (j.left > 0) continue; B.jobs = B.jobs.filter(x => x !== j); ev.free++; if (j.what === 'grow') { b.as = j.as; ev.grown = b.id; } if (j.what === 'great') { (B.great ||= []).push(j.g); ev.great = j.g; lay(B); B.news.push('great_' + j.g); if (j.g === 'flag') B.send += 4; } if (j.what === 'land') { B.land.push(j.area); ev.land.push(j.area); } }
+  for (const j of [...B.jobs]) { j.left--; const b = j.id && B.b.find(x => x.id === j.id); if (j.what === 'found' || j.what === 'move') { b.n = Math.round(PLOTS * (1 - j.left / j.of)); if (b.n) ev.built.push(b.id); } if (j.left > 0) continue; B.jobs = B.jobs.filter(x => x !== j); ev.free++; if (j.what === 'grow') { b.as = j.as; ev.grown = b.id; } if (j.what === 'great') { (B.great ||= []).push(j.g); ev.great = j.g; lay(B); B.news.push('great_' + j.g); if (j.g === 'flag') B.send += 4; } if (j.what === 'land') { B.land.push(j.area); ev.land.push(j.area); } }
   while (B.rank < RANKS.length - 1 && plots(B) >= RANKS[B.rank + 1][0]) { B.rank++; ev.rank = B.rank; if (B.rank < 4) B.picks++; if (B.rank === 2 || B.rank === 4) B.crews++; B.news.push('rank' + B.rank); }
   for (const k of learn(B)) { B.known.push(k); ev.known.push(k); B.news.push('kind_' + k); }
   for (const k of ['food', 'wood', 'cloth']) if (B[k] > cap(B)) { const x = B[k] - cap(B); B[k] = cap(B); ev.sold += x / 4; } B.coin = Math.min(cap(B) * 2, B.coin + Math.floor(ev.sold)); for (const k of GOODS) B[k] = Math.round(B[k]);

@@ -66,7 +66,7 @@ export function tie(W) { if (!W.towns.pine) return W; for (const t of Object.val
 // saves from before the stores had a limit: the old piles become the county chest
 export function limits(W) { if (W.six) return 0; W.six = 1; const { n } = spill(W); return n; }
 // what the caravans change each day: + arrives, - leaves
-export function flow(W, id) { const o = { food: 0, wood: 0, coin: 0 }, to = otherOf(W, id); if (!to) return o; for (const [a, sign] of [[id, -1], [to, 1]]) { const s = W.towns[a].s; if (s.send) o[s.send] += sign * Math.min(Math.max(0, s[s.send] + there(W, a, G.total)[s.send]), there(W, a, G.cargo)); } return o; }
+export function flow(W, id) { const o = { food: 0, wood: 0, coin: 0 }, to = otherOf(W, id); for (const [k, n] of Object.entries(Bay.draws(W, id))) o[k] -= n; if (!to) return o; for (const [a, sign] of [[id, -1], [to, 1]]) { const s = W.towns[a].s; if (s.send) o[s.send] += sign * Math.min(Math.max(0, s[s.send] + there(W, a, G.total)[s.send]), there(W, a, G.cargo)); } return o; }
 // a town that gives away what it is short of itself
 export function drain(W, id) { const s = W.towns[id].s; if (!otherOf(W, id) || !s.send) return null; const k = s.send, make = there(W, id, G.total)[k], net = make + flow(W, id)[k]; return s[k] + net < Math.max(30, make) && s[k] < 100 && there(W, id, G.cargo) >= make ? k : null; }
 export const other = (W, id) => otherOf(W, id);

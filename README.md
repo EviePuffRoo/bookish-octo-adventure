@@ -3,7 +3,12 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Thirteenth test version: the bay, Skarn and the handbook.** The first step of a map that opens outward: town, then harbor, later the river and the country. Once
+**Fourteenth test version: a fair rival, a year on the bay, and towns that feed the harbor.** Skarn's strength answers only to how you do: up after your wins, down after your
+losses. Races never run out: what Skarn holds can be won back, next to colors and shiploads. There are at least twelve days before each race, or you start it early. Gold ground
+shows where a new quarter would have all it needs in reach, quarters can be moved, and gold arrows show what can be improved. Boats take goods out of the towns' own stores, and
+ships that are not racing can bring stone and cloth back for masterworks. Each season looks different on the bay and favors one kind of work.
+
+**From version 13: the bay, Skarn and the handbook.** The first step of a map that opens outward: town, then harbor, later the river and the country. Once
 Rivertown is a market town (and no bridge is being built) the map opens out to a bay several screens large. You lay out whole quarters there, and what counts is not who stands
 next door but who is in reach, by cart or by boat. Ships start the races: something only one harbor can have goes to whoever brings the most of one good in eight days.
 Mostly two prizes come at once, and the rival harbor of Skarn takes the one you leave. Losing costs the prize and nothing else. A handbook explains what everything does and
@@ -56,5 +61,5 @@ into the county's works; a canal or a lake changes Rivertown's map for good; unu
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |
 | `game/src/view.js`, `main.js`, `sound.js` | Drawing, screens and touch, sound. |
 | `game/assets/` | Every picture, font and sound. See `CREDITS.md`. |
-| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `harbor`, `bay_ground`, `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `span`, `span_ground`, `all`) (needs Playwright and Pillow). |
+| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `harbor`, `bay_ground`, `bay_spring`, `bay_autumn`, `bay_winter`, `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `span`, `span_ground`, `all`) (needs Playwright and Pillow). |
 | `test/` | `npm test` |
