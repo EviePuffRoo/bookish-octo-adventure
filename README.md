@@ -3,11 +3,14 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Ninth test version.** Each season a town may host one festival, judged on the last evening: two things about the layout and one gift, a star
-each. Stars earn a tradition, a lasting change to the rules with a cost. A town keeps four, so festivals decide what kind of town it becomes.
-They replace season goals and season plans. Great works need only Rivertown, and the canal joins every workplace on its banks. Pinewood is a town
-of guests: travelers with a wish, a talent and an old friend, and its ranks count guests instead of people. Kept from the sixth: stores have a limit and the extra
-goes into the county's works; one great work, a canal or a lake, changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
+**Tenth test version: the long bridge.** Below Rivertown two small empty valleys share one river and one goal: feed a great bridge
+with stone, food and cloth, every day, before it opens on day 18. The needs are visible from the start. Each valley is given a purpose before anything
+is built, buildings cost only jobs and grow when they stand beside what they want, and the upper valley sends logs and mud over the falls to the lower.
+The bridge is always finished: modest, fine or magnificent, depending on the plan. It takes home one, two or three inventions that change how every town works and looks,
+and the valleys keep sending goods. The question this version asks: did you stop and think before your first building?
+
+Kept from before: each season a town may host a festival, and its stars earn traditions; Pinewood is a town of guests; stores have a limit and the extra goes
+into the county's works; a canal or a lake changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
 
 ## Play it
 `npm start`, then open the printed address on a phone on the same Wi-Fi. No install step and no dependencies.
@@ -25,11 +28,13 @@ goes into the county's works; one great work, a canal or a lake, changes Riverto
 | `game/src/rules.js` | All rules and numbers, no drawing. Costs and unlocks are at the top. |
 | `game/src/guests.js` | Pinewood's guests: the cast, their wishes, talents and friends. |
 | `game/src/festivals.js` | Festivals, what they judge, and the traditions they leave behind. |
+| `game/src/crossing.js` | The two bridge valleys: needs, what each building wants, growth, grades, carts, inventions. Rules only. |
+| `game/src/bridge.js` | The screens for the bridge valleys. |
 | `game/src/channels.js` | Paints the canal out of the valley's own picture. |
 | `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
 | `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works, great works, resting. |
 | `game/src/paths.js` | Tracks and bridges that appear by themselves. |
 | `game/src/view.js`, `main.js`, `sound.js` | Drawing, screens and touch, sound. |
 | `game/assets/` | Every picture, font and sound. See `CREDITS.md`. |
-| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `all`) (needs Playwright and Pillow). |
+| `tools/art/` | Rebuilds the pictures: `node tools/art/bake.mjs sprites` (or `guests`, `pine_set`, `pine_set_winter`, `raider`, `raider_winter`, `winter`, `spring`, `summer`, `autumn`, `pine_spring` and `lake_spring` and so on, `county`, `span`, `span_ground`, `all`) (needs Playwright and Pillow). |
 | `test/` | `npm test` |
