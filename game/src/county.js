@@ -4,6 +4,7 @@ import { arrive } from './guests.js';
 import { stars } from './festivals.js';
 import { MAPS, useMap } from './map.js';
 import { evening } from './crossing.js';
+import * as Cave from './cave.js';
 export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Travelers arrive by raft, each with a wish for a home', 'Give them what they want and they stay, with a talent that helps the town', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
 export const wrap = (s, album = [], seen = 0) => ({ v: 2, cur: 'home', towns: { home: { s, album, seen } } });
@@ -16,7 +17,7 @@ export const land = (W, id) => !id && W.at === 'span' ? useMap(W.at) : useMap(id
 export function there(W, id, f) { land(W, id); try { return f(W.towns[id].s); } finally { land(W); } }
 export function settle(W) {
   if (!canSettle(W)) return false; const h = W.towns.home.s; for (const k in SETTLE) h[k] -= SETTLE[k];
-  const s = Object.assign(G.newGame('pine'), { day: h.day, food: 25, wood: 35, coin: 30, bank: 10, found: [...h.found], gifts: [...h.gifts], known: [...h.known], inv: [...h.inv], deep: h.deep && { ...h.deep }, works: h.works, nextRaid: h.day + 14, linked: true }); s.jobs = G.jobsPerDay(s) + s.bank; h.linked = true; arrive(s);
+  const s = Object.assign(G.newGame('pine'), { day: h.day, food: 25, wood: 35, coin: 30, bank: 10, found: [...h.found], gifts: [...h.gifts], known: [...h.known], inv: [...h.inv], deep: h.deep && { ...h.deep }, learn: [...(h.learn || [])], works: h.works, nextRaid: h.day + 14, linked: true }); s.jobs = G.jobsPerDay(s) + s.bank; h.linked = true; arrive(s);
   W.towns.pine = { s, album: [], seen: s.found.length }; newAsks(W); return true;
 }
 // ---------- county works: big shared projects, paid for bit by bit by every town, that show on the map ----------
@@ -80,14 +81,14 @@ export function endDay(W) {
   for (const l of loads) { l.n = Math.min(l.n, W.towns[l.id].s[l.k]); W.towns[l.id].s[l.k] -= l.n; W.towns[l.to].s[l.k] += l.n; ev.cargo.push(l); }
   if (loads.length && !away && !town(W).s.found.includes('caravan')) { G.discover(town(W).s, 'caravan'); ev.found.push('caravan'); }
   ev.span = evening(W); land(W); const sp = spill(W); ev.spill = sp.n; ev.work = sp.work; ev.great = openGreat(W);
-  share(W); return ev;
+  ev.cave = Cave.evening(W); share(W); return ev;
 }
 // quiet days in one go. It stops the moment anything asks for you, or at the end of the season; unused jobs are saved up meanwhile
 export function rest(W, max = 6) {
   const { s } = town(W), was = { food: s.food, wood: s.wood, coin: s.coin }, old = new Set(s.b.filter(G.ready).map(b => b.id)); let ev, days = 0, spillt = 0, got = 0, why = '', album = false; const opened = [];
   while (days < max && !why) { ev = endDay(W); days++; spillt += ev.spill; opened.push(...ev.opened); album ||= ev.album;
     for (const f of [...s.finds]) { G.collect(s, f.id); got++; } ev.find = null;
-    why = ev.span?.done ? 'The long bridge is open' : ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.fest ? 'The festival' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : s.fest && G.daysLeft(s) === 1 && stars(s) < 3 ? 'The festival is tonight' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
+    why = ev.span?.done ? 'The long bridge is open' : ev.cave.learned ? 'The school has worked it out' : ev.cave.opened ? 'Something has opened' : ev.season != null ? 'A new season' : ev.raid === 'here' ? 'The raiders are here' : ev.raid === 'spotted' ? 'Raiders on the river' : ev.great ? 'The great work is finished' : ev.work ? 'A county work is finished' : ev.rank ? 'The town has grown' : ev.fest ? 'The festival' : ev.found.length ? 'A discovery' : ev.unlocked.length ? 'A new building' : ev.guest ? 'A guest has come' : s.fest && G.daysLeft(s) === 1 && stars(s) < 3 ? 'The festival is tonight' : ev.asks.length ? 'An order is filled' : s.map !== 'pine' && s.b.some(b => G.ready(b) && !old.has(b.id)) ? 'Something is ready to grow' : opened.length ? 'A building is finished' : ''; }
   return Object.assign(ev, { opened, album, rested: days, why, got, spill: spillt, net: Object.fromEntries(Object.entries(was).map(([k, v]) => [k, s[k] - v])) });
 }
 // what one town learns, all of them know

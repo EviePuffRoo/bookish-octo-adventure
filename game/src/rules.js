@@ -25,6 +25,7 @@ export const TYPES = {
   hall:       { name: 'River Hall', cost: { food: 30, wood: 60, coin: 60 }, days: 2, people: 40, one: true, does: 'The great work of your town, raised in four stages.', likes: 'Each stage gives the whole town something for good.' },
   runestone:  { name: 'Runestone',  cost: { wood: 30, coin: 45 }, days: 1, people: 0, gift: 'runestone', does: 'Buildings beside it ignore everything bad about the season.', likes: 'The raiders carve them for places they respect.' },
   market:     { name: 'Market',     cost: { food: 20, wood: 14, coin: 16 }, days: 2, people: 0, one: true, gift: 'market', does: 'Earns 2 coin for each different kind of building beside it.', likes: 'You can only have one.' },
+  school:     { name: 'Schoolhouse', cost: { food: 8, wood: 14, coin: 12 }, days: 1, people: 0, place: 'home', one: true, does: 'What it stands beside gives the children their ideas. Homes beside it pay 2 more coin.', likes: 'A smithy, a home and a workshop each give a different one.' },
   // each the full form of one invention
   vault:      { name: 'Great cellar', cost: { food: 110, wood: 120, coin: 100 }, days: 2, people: 0, one: true, deep: 'cellar', does: 'Tunnels run out under every street around it. The buildings beside it all count as next door to each other.', likes: 'Put it where four buildings that would like each other meet.' },
   lantern:    { name: 'Lantern tower', cost: { food: 90, wood: 130, coin: 130 }, days: 2, people: 0, one: true, deep: 'lamp', does: 'Every workplace beside it works through the night and makes double. Its light is soft, so homes still sleep.', likes: 'Put it between your four best workplaces.' },
@@ -34,14 +35,16 @@ export const TYPES = {
 export const FITS = {
   cellar: { name: 'Cellars',     one: 'a cellar',    does: 'Dig a cellar that joins a building to one two tiles away, straight across. Each has the other’s neighbors as well as its own.', art: 'o_hatch' },
   lamp:   { name: 'Lamps',       one: 'lamps',       does: 'Hang lamps on a workplace. It works through the night and makes double, but homes next door cannot sleep and pay nothing.', art: 'o_lamp' },
+  tools:  { name: 'Copper tools', one: 'copper tools', does: 'Give a workplace copper tools. It makes a quarter more, and another quarter for each neighbor with copper tools.', art: 'o_tools' },
   heat:   { name: 'Warm floors', one: 'warm floors', does: 'Lay hot pipes under a home. It has room for 3 more people, and in winter the snow melts for everything beside it.', art: 'o_steam' },
-}, PIECES = [0, 3, 6, 6], ANSWER = { cellar: 'vault', lamp: 'lantern', heat: 'baths' };
+}, COPPER = { tools: 2, heat: 2, lamp: 3 }, PIECES = [0, 3, 6, 6], ANSWER = { cellar: 'vault', lamp: 'lantern', heat: 'baths' };
 const deep = (s, k) => s.deep?.[k] || 0;
+export const learned = (s, k) => !!s.learn?.includes(k) || deep(s, k) > 0, inventive = s => !!s.deep || !!s.learn?.length;
 export const linkOf = (s, b) => { const x = b.link && s.b.find(q => q.id === b.link), d = x && [Math.abs(x.c - b.c), Math.abs(x.r - b.r)]; return b.fit === 'cellar' && x && ((d[0] === 2 && !d[1]) || (d[1] === 2 && !d[0])) ? x : null; }; // moving either end closes the cellar, and the piece is free again
 export const fitted = (s, b) => b.fit === 'cellar' ? (linkOf(s, b) ? 'cellar' : '') : b.fit || '';
 export const spareFits = (s, k) => PIECES[deep(s, k)] - s.b.filter(b => fitted(s, b) === k).length;
 export const cellarSpots = (s, b) => s.b.filter(x => x !== b && !x.wait && ((Math.abs(x.c - b.c) === 2 && x.r === b.r) || (Math.abs(x.r - b.r) === 2 && x.c === b.c)) && linkOf(s, x) !== b);
-export const canFit = (s, b, k) => !b.wait && !fitted(s, b) && spareFits(s, k) > 0 && (k === 'heat' ? isHome(b) : k === 'lamp' ? !!CRAFTS[b.t] || b.t === 'weaver' : cellarSpots(s, b).length > 0);
+export const canFit = (s, b, k) => !b.wait && !fitted(s, b) && (spareFits(s, k) > 0 || (!!COPPER[k] && learned(s, k) && s.known.includes('school'))) && (k === 'heat' ? isHome(b) : k === 'lamp' || k === 'tools' ? !!CRAFTS[b.t] || b.t === 'weaver' : cellarSpots(s, b).length > 0);
 export function fit(s, id, k, to) { const b = s.b.find(q => q.id === id); if (!b || s.jobs < 1 || !canFit(s, b, k)) return false; if (k === 'cellar') { if (!cellarSpots(s, b).some(x => x.id === to)) return false; b.link = to; } b.fit = k; s.jobs--; noteBest(s); return true; }
 export function unfit(s, id) { const b = s.b.find(q => q.id === id); if (!b?.fit) return false; delete b.fit; delete b.link; return true; }
 export function fitGain(s, id, k, to) { const q = structuredClone(s); q.jobs = 9; if (!fit(q, id, k, to)) return null; const A = total(s), B = total(q), o = {}; for (const m of ['food', 'wood', 'coin', 'stone', 'cloth']) if (B[m] !== A[m]) o[m] = B[m] - A[m]; const n = people(q) - people(s); if (n) o.people = n; return o; }
@@ -169,10 +172,10 @@ export const jobsPerDay = s => 3 + (has(s, 'watch') ? 1 : 0) + (hall(s) > 1 ? 1 
 // Stores have a limit. What does not fit is never lost: the county puts it into its next great work (see county.js)
 export const cap = s => 150 + 150 * s.rank + 50 * hall(s) + talents(s, 'store');
 export const peopleIn = b => b.wait || !isHome(b) ? 0 : b.master ? GRAND[b.form].people + 4 : b.form === 'long' ? 8 : b.form ? (b.lvl > 1 ? GRAND[b.form].people : b.form === 'row' ? 6 : 4) : 2;
-export const housed = (s, b) => { const n = peopleIn(b); return n && s.deep && warm(s, b) ? n + 3 : n; };
+export const housed = (s, b) => { const n = peopleIn(b); return n && inventive(s) && warm(s, b) ? n + 3 : n; };
 export const people = s => s.b.reduce((n, b) => n + housed(s, b), 0);
 // buildings from another valley can be used here once somebody has learned them
-export const offered = (s, t) => TYPES[t].deep ? deep(s, TYPES[t].deep) > 2 : TYPES[t].linked ? s.linked && s.map === TYPES[t].place : !TYPES[t].place || TYPES[t].place === s.map || s.known.includes(t);
+export const offered = (s, t) => t === 'school' ? s.map === 'home' && s.known.includes(t) : TYPES[t].deep ? deep(s, TYPES[t].deep) > 2 : TYPES[t].linked ? s.linked && s.map === TYPES[t].place : !TYPES[t].place || TYPES[t].place === s.map || s.known.includes(t);
 export const unlocked = (s, t) => !offered(s, t) ? false : s.known.includes(t) ? true : TYPES[t].gift ? s.gifts.includes(TYPES[t].gift) : s.best >= TYPES[t].people || people(s) >= TYPES[t].people;
 
 // river rows spoiled by tanneries: from where each one touches the water, 4 rows downstream
@@ -204,8 +207,8 @@ export function rates(s) {
   for (const b of s.b) {
     const o = { food: 0, wood: 0, coin: 0, stone: 0, cloth: 0, grow: 0, why: [] }; out.set(b.id, o); if (b.wait) continue; const A = b.craft === 'a', C = b.craft === 'b';
     const add = (k, n, t) => { if (n) { o[k] += n; o.why.push([k, n, t]); } }, nb0 = near(s, b), nb = beside(s, b), n = t => nb.filter(x => x.t === t).length, big = b.lvl > 1;
-    const calm = nb.some(x => x.t === 'runestone') || (inv(s, 'glass') && GLASS.includes(b.t)) || (S === WINTER && !!s.deep && nb0.some(x => warm(s, x))), wet = waterRows(b), clean = wet.some(r => !murk.has(r));
-    if (isHome(b)) { add('coin', b.form && b.lvl > 1 ? GRAND[b.form].rent : b.form === 'row' ? 3 : b.form ? 2 : 1, 'rent'); if (b.form === 'long' && has(s, 'kin')) add('coin', 3, 'shared hearths'); if (b.form === 'long') add('food', -2, 'the clan eats'); if (hall(s) > 2) add('coin', 1, 'the hall bell'); } if (isHome(b) && S === WINTER && (n('bakery') || n('tavern'))) add('coin', 1, 'warm neighbors');
+    const calm = nb.some(x => x.t === 'runestone') || (inv(s, 'glass') && GLASS.includes(b.t)) || (S === WINTER && inventive(s) && nb0.some(x => warm(s, x))), wet = waterRows(b), clean = wet.some(r => !murk.has(r));
+    if (isHome(b)) { add('coin', b.form && b.lvl > 1 ? GRAND[b.form].rent : b.form === 'row' ? 3 : b.form ? 2 : 1, 'rent'); if (b.form === 'long' && has(s, 'kin')) add('coin', 3, 'shared hearths'); if (b.form === 'long') add('food', -2, 'the clan eats'); if (hall(s) > 2) add('coin', 1, 'the hall bell'); } if (isHome(b) && S === WINTER && (n('bakery') || n('tavern'))) add('coin', 1, 'warm neighbors'); if (isHome(b) && n('school')) add('coin', 2, 'the school next door');
     if (b.t === 'farm') { add('food', pine && !wet.length ? 1 : big ? 4 : 2, pine && !wet.length ? 'thin hill soil' : 'fields'); if (clean) add('food', big ? 4 : 2, 'clean river'); else if (wet.length) add('food', -1, 'muddy river');
       if (A) add('food', 8, 'granary'); if (C) add('food', 3, 'winter greens'); if (S === SUMMER && clean) add('food', 1, 'summer sun'); if (S === AUTUMN) add('food', 2, 'harvest');
       if (S === SPRING && clean && !calm) add('food', -1, 'soggy banks'); if (S === SUMMER && !clean && !calm && !C) add('food', -1, 'dry soil');
@@ -237,8 +240,9 @@ export function rates(s) {
     if (!done(b)) { add('grow', 1, 'time'); if (S === SPRING) add('grow', 1, 'spring'); if (isHome(b)) { add('grow', Math.min(1, n('bakery')), 'warm bread'); add('grow', Math.min(1, n('tavern')), 'company'); } add('grow', Math.min(1, nb.filter(x => x.form === 'garden').length), 'garden house'); }
     if (s.inv?.length && !isHome(b)) { const base = { ...o }; for (const [id, on, t] of [['wheel', wet.length > 0, 'the water wheel'], ['glass', GLASS.includes(b.t), 'glasshouse']]) if (on && inv(s, id)) for (const k of MAKES) if (base[k] > 0) add(k, Math.max(1, Math.round(base[k] / 2)), t); }
     if (b.t === 'baths') add('coin', 6 * nb0.filter(isHome).length, 'bathers');
-    if (s.deep && !isHome(b) && lit(s, b)) { const base = { ...o }; for (const k of MAKES) if (base[k] > 0) add(k, base[k], 'working by lamplight'); }
-    if (s.deep && isHome(b) && o.coin > 0 && nb0.some(x => x.fit === 'lamp')) add('coin', -o.coin, 'nobody can sleep for the lamps');
+    if (b.fit === 'tools') { const base = { ...o }, m = nb0.filter(x => x.fit === 'tools').length; for (const k of MAKES) if (base[k] > 0) { add(k, Math.max(1, Math.round(base[k] / 4)), 'copper tools'); if (m) add(k, Math.max(m, Math.round(base[k] * m / 4)), 'copper tools next door'); } }
+    if (inventive(s) && !isHome(b) && lit(s, b)) { const base = { ...o }; for (const k of MAKES) if (base[k] > 0) add(k, base[k], 'working by lamplight'); }
+    if (inventive(s) && isHome(b) && o.coin > 0 && nb0.some(x => x.fit === 'lamp')) add('coin', -o.coin, 'nobody can sleep for the lamps');
     if (s.trad.length) { const base = { ...o }, tot = {}; for (const q of s.trad) { const T = TRADITIONS.find(t => t.id === q.id), f = T.fits(s, b, nb0); if (f == null) continue; // shares of what the building makes, so a tradition matters as much in a city as in a hamlet
       for (const k of MAKES) if (base[k] > 0) { const m = f ? Math.max(1, Math.round(base[k] * GAIN[q.lv])) : -Math.min(base[k] + Math.min(0, tot[k] || 0), Math.round(base[k] * LOSS)); tot[k] = (tot[k] || 0) + m; add(k, m, T.name.toLowerCase()); } } }
   }
@@ -249,7 +253,7 @@ export const mealCost = s => season(s) === WINTER ? Math.ceil(people(s) / (has(s
 export const total = s => { // 2 wood and 1 coin always drift in, so you can never be stuck
   const t = { food: 0, wood: 2, coin: 1, stone: 0, cloth: 0, meal: 0 }; for (const o of rates(s).values()) for (const k of MAKES) t[k] += o[k];
   const m = mealCost(s); if (m && s.food + t.food >= m) { t.food -= m; t.meal = m; t.coin += s.b.filter(b => isHome(b) && !b.wait).length; } return t; };
-export const done = b => TYPES[b.t].cost && (b.t === 'hall' ? b.lvl > 3 : ['runestone', 'green', 'grove', 'vault', 'lantern', 'baths'].includes(b.t) || b.form === 'long' ? true : isHome(b) ? !!b.form && b.lvl > 1 : b.lvl > 2);
+export const done = b => TYPES[b.t].cost && (b.t === 'hall' ? b.lvl > 3 : ['runestone', 'green', 'grove', 'vault', 'lantern', 'baths', 'school'].includes(b.t) || b.form === 'long' ? true : isHome(b) ? !!b.form && b.lvl > 1 : b.lvl > 2);
 // a finished building can go one step further, with goods that only the other valley makes
 export const canMaster = (s, b) => s.linked && !b.wait && !b.master && (isHome(b) ? (b.form === 'row' || b.form === 'garden') && b.lvl > 1 : !!b.craft);
 export const masterCost = s => { const n = s.b.filter(b => b.master).length; return { [NEEDS[s.map]]: 8 + 2 * n, food: 80 + 8 * n, wood: 50 + 5 * n, coin: 110 + 12 * n }; };

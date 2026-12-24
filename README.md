@@ -3,13 +3,18 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Tenth test version: the long bridge.** Below Rivertown two small empty valleys share one river and one goal: feed a great bridge
+**Twelfth test version: the cave, copper and the schoolhouse.** Once Rivertown is a village a crack opens in the ground. Two torches a day light up a cave, one
+place at a time, and you choose which glint, smell or sound to follow. Down there is copper, which nobody understands. A schoolhouse studies it, and what the school
+stands beside (a smithy, homes, workshops) decides what the children can work out: copper tools, warm floors or lamps. Each costs copper to use in town, and each opens
+one more way down. Every new thing has to come from exploring, be useful in town, and lead somewhere new. No deadline, no grade, nothing is ever used up.
+
+Kept from version 10, the long bridge: Below Rivertown two small empty valleys share one river and one goal: feed a great bridge
 with stone, food and cloth, every day, before it opens on day 18. Each valley is given a purpose before anything is built, buildings cost only jobs and grow when
 they stand beside what they want, and the upper valley sends logs and mud over the falls to the lower. The bridge is always finished: modest, fine or magnificent,
 and brings home one, two or three inventions. Any number that stops short shows a "?" that says why and where.
 
 Tried and taken out: digging a tunnel under the hill (version 11). It was a lot to learn at once and a jarring change of pace. Its three inventions (lamps, warm floors,
-cellars) stay in the towns of anyone who won them. Underground comes back as something to explore.
+cellars) stay in the towns of anyone who won them.
 
 Kept from before: each season a town may host a festival, and its stars earn traditions; Pinewood is a town of guests; stores have a limit and the extra goes
 into the county's works; a canal or a lake changes Rivertown's map for good; unused jobs are saved; Rest skips quiet days.
@@ -32,6 +37,8 @@ into the county's works; a canal or a lake changes Rivertown's map for good; unu
 | `game/src/festivals.js` | Festivals, what they judge, and the traditions they leave behind. |
 | `game/src/crossing.js` | The two bridge valleys: needs, what each building wants, growth, grades, carts, inventions. Rules only. |
 | `game/src/bridge.js` | The screens for the bridge valleys. |
+| `game/src/cave.js` | The cave, copper and the schoolhouse: places, doors, studies. Rules only. |
+| `game/src/below.js` | The cave on screen: one lit picture, kept dark except where somebody has been. |
 | `game/src/channels.js` | Paints the canal out of the valley's own picture. |
 | `game/src/map.js` | The valleys: river, lake, forests, cliffs, stairs, bridges. |
 | `game/src/county.js` | Everything between towns: settling, caravans, goods, orders, county works, great works, resting. |
