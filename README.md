@@ -3,7 +3,13 @@
 A cozy river-valley city builder for Android phones. The city itself is your strategy: what you place beside what,
 and what you put upstream. No real-time waiting, no ads, no pay walls.
 
-**Fourteenth test version: a fair rival, a year on the bay, and towns that feed the harbor.** Skarn's strength answers only to how you do: up after your wins, down after your
+**Fifteenth test version: the coast, the first fights, and orders for the towns.** Pinch out from the bay and there is a coast with seven places Skarn took. Each gives the
+harbor something for as long as you hold it. You land with three people on a field of six by eight tiles, and see what every raider is about to do before you move. Blows belong to
+raiders, not tiles, so shoving one aside can turn its blow on its own friends. Moves can be taken back until the round ends, and nothing is left to chance. Losing costs the supplies
+of that trip and a few days of rest, never anything you built. Skarn comes back for places, with five days' warning. The four fighters get better through what you build in
+Rivertown, Pinewood and the harbor. Once a season you give the towns their orders (which goods to send, or to drill a fighter), and then it runs by itself.
+
+**From version 14: a fair rival, a year on the bay, and towns that feed the harbor.** Skarn's strength answers only to how you do: up after your wins, down after your
 losses. Races never run out: what Skarn holds can be won back, next to colors and shiploads. There are at least twelve days before each race, or you start it early. Gold ground
 shows where a new quarter would have all it needs in reach, quarters can be moved, and gold arrows show what can be improved. Boats take goods out of the towns' own stores, and
 ships that are not racing can bring stone and cloth back for masterworks. Each season looks different on the bay and favors one kind of work.
@@ -14,7 +20,7 @@ next door but who is in reach, by cart or by boat. Ships start the races: someth
 Mostly two prizes come at once, and the rival harbor of Skarn takes the one you leave. Losing costs the prize and nothing else. A handbook explains what everything does and
 what goes well together; its claims about neighbors are tested against the rules.
 
-Next, after feedback: short turn-based battles where you see the enemy's plan first, then more districts and the river.
+Next, after feedback: more districts and the river.
 
 **Kept from version 12: the cave, copper and the schoolhouse.** Once Rivertown is a village a crack opens in the ground. Two torches a day light up a cave, one
 place at a time, and you choose which glint, smell or sound to follow. Down there is copper, which nobody understands. A schoolhouse studies it, and what the school

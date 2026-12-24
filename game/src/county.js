@@ -6,6 +6,7 @@ import { MAPS, useMap } from './map.js';
 import { evening } from './crossing.js';
 import * as Cave from './cave.js';
 import * as Bay from './bay.js';
+import * as Coast from './coast.js';
 export const PLACES = { home: { name: 'Rivertown', about: 'Open meadows and a slow river.' }, pine: { name: 'Pinewood', about: 'Three high terraces, a lake and two waterfalls.', rules: ['Travelers arrive by raft, each with a wish for a home', 'Give them what they want and they stay, with a talent that helps the town', 'Quarries cut stone from the cliffs, for Rivertown', 'Farms away from the water make only 1 food'] } };
 export const SETTLE = { food: 120, wood: 60, coin: 150 };
 export const wrap = (s, album = [], seen = 0) => ({ v: 2, cur: 'home', towns: { home: { s, album, seen } } });
@@ -82,7 +83,7 @@ export function endDay(W) {
   for (const l of loads) { l.n = Math.min(l.n, W.towns[l.id].s[l.k]); W.towns[l.id].s[l.k] -= l.n; W.towns[l.to].s[l.k] += l.n; ev.cargo.push(l); }
   if (loads.length && !away && !town(W).s.found.includes('caravan')) { G.discover(town(W).s, 'caravan'); ev.found.push('caravan'); }
   ev.span = evening(W); land(W); const sp = spill(W); ev.spill = sp.n; ev.work = sp.work; ev.great = openGreat(W);
-  ev.cave = Cave.evening(W); ev.bay = Bay.evening(W); share(W); return ev;
+  ev.cave = Cave.evening(W); ev.bay = Bay.evening(W); if (W.bay) { ev.coast = Coast.evening(W); W.bay.held = W.coast ? [...W.coast.mine] : []; } share(W); return ev;
 }
 // quiet days in one go. It stops the moment anything asks for you, or at the end of the season; unused jobs are saved up meanwhile
 export function rest(W, max = 6) {
